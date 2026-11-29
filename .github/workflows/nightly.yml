@@ -96,6 +96,18 @@ jobs:
           path: .agent/qol/app-composition-flash.csv
           include-hidden-files: true
           if-no-files-found: error
+      - name: Measure the hand through the App renderer
+        run: |
+          python3 scripts/run-exact-test.py --package numinous-app --bin numinous-app --ignored \
+            tests::room_hand_report::composed_room_hand_flash_report
+      - name: Keep room drag, hold and release measurements
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: app-room-hand-flash-report
+          path: .agent/qol/app-room-hand-flash.csv
+          include-hidden-files: true
+          if-no-files-found: error
       - name: Multi-room soak and catalog scorecard
         run: |
           python3 scripts/test-gate-cli.py

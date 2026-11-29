@@ -183,6 +183,32 @@ pub(crate) fn eases_hand(room_id: &str, verb: &str) -> bool {
             || room_id == "strange-loop")
 }
 
+/// Retain the down that a dial release must undo, along with an earlier
+/// plant if it still fits. Once the input history is full, an older move
+/// inside the open gesture can give up its slot to the next one. Always
+/// leave the newest visible trail intact.
+pub(crate) fn reserve_dial_move(inputs: &mut Vec<RoomInput>) {
+    if inputs.len() < numinous_core::MAX_ROOM_INPUTS {
+        return;
+    }
+    let keep_from = inputs.len() - numinous_core::MAX_ROOM_POKES;
+    let open = inputs.iter().rposition(|input| {
+        matches!(
+            input,
+            RoomInput::PointerDown { .. } | RoomInput::PointerUp { .. } | RoomInput::PointerCancel
+        )
+    });
+    if let Some(down) = open
+        && matches!(inputs[down], RoomInput::PointerDown { .. })
+        && down + 1 < keep_from
+        && let Some(offset) = inputs[down + 1..keep_from]
+            .iter()
+            .position(|input| matches!(input, RoomInput::PointerMove { .. }))
+    {
+        inputs.remove(down + 1 + offset);
+    }
+}
+
 /// Record the lift that completes a gesture, stamped with the room phase.
 ///
 /// - [`ReleaseMode::Dial`]: a drag is dropped so the room resumes ambient
@@ -200,23 +226,23 @@ pub(crate) fn record_pointer_up(
         keep_newest_inputs(inputs);
         return false;
     };
-    let drag = last_open_gesture_had_move(inputs);
+    let drag_start = open_drag_start(inputs);
     match mode {
         ReleaseMode::Fling => {
             inputs.push(RoomInput::PointerUp { x, y, t });
         }
         ReleaseMode::Dial => {
-            if drag {
-                strip_last_open_gesture(inputs);
+            if let Some(start) = drag_start {
+                inputs.truncate(start);
                 keep_newest_inputs(inputs);
                 return true;
             }
             inputs.push(RoomInput::PointerUp { x, y, t });
         }
         ReleaseMode::Plant => {
-            if drag {
+            if let Some(start) = drag_start {
                 // Drop move samples so CLICK rooms add one plant, not a trail.
-                strip_last_open_gesture(inputs);
+                inputs.truncate(start);
                 inputs.push(RoomInput::PointerDown { x, y, t });
             }
             inputs.push(RoomInput::PointerUp { x, y, t });
@@ -226,38 +252,19 @@ pub(crate) fn record_pointer_up(
     true
 }
 
-/// True when the open gesture (newest down without a later up/cancel) has moves.
-fn last_open_gesture_had_move(inputs: &[RoomInput]) -> bool {
+/// Find the open drag that the release discards. When earlier events have
+/// already aged out, all retained moves since the opening belong to it.
+fn open_drag_start(inputs: &[RoomInput]) -> Option<usize> {
     let mut saw_move = false;
-    for input in inputs.iter().rev() {
-        match input {
-            RoomInput::PointerMove { .. } => saw_move = true,
-            RoomInput::PointerDown { .. } => return saw_move,
-            RoomInput::PointerUp { .. } | RoomInput::PointerCancel => return false,
-            RoomInput::Wheel { .. } | RoomInput::Key { .. } => {}
-            _ => {}
-        }
-    }
-    false
-}
-
-/// Drop the open gesture (from its down through trailing moves) without a lift.
-fn strip_last_open_gesture(inputs: &mut Vec<RoomInput>) {
-    let mut cut = None;
     for (index, input) in inputs.iter().enumerate().rev() {
         match input {
-            RoomInput::PointerDown { .. } => {
-                cut = Some(index);
-                break;
-            }
-            RoomInput::PointerMove { .. } | RoomInput::Wheel { .. } | RoomInput::Key { .. } => {}
-            RoomInput::PointerUp { .. } | RoomInput::PointerCancel => break,
-            _ => break,
+            RoomInput::PointerMove { .. } => saw_move = true,
+            RoomInput::PointerDown { .. } => return saw_move.then_some(index),
+            RoomInput::Wheel { .. } | RoomInput::Key { .. } => {}
+            _ => return None,
         }
     }
-    if let Some(cut) = cut {
-        inputs.truncate(cut);
-    }
+    saw_move.then_some(0)
 }
 
 /// Rooms whose completed gestures must persist, including flings and edits.
@@ -480,6 +487,42 @@ mod tests {
             inputs.is_empty(),
             "dial drags must not leave sticky hands: {inputs:?}"
         );
+    }
+
+    #[test]
+    fn a_truncated_move_trail_still_uses_its_rooms_release_policy() {
+        use numinous_core::RoomInput;
+
+        let trail = vec![
+            RoomInput::PointerMove {
+                x: 0.2,
+                y: 0.5,
+                t: 0.1
+            };
+            numinous_core::MAX_ROOM_INPUTS
+        ];
+        for mode in [ReleaseMode::Dial, ReleaseMode::Plant, ReleaseMode::Fling] {
+            let mut inputs = trail.clone();
+            assert!(record_pointer_up(&mut inputs, (0.8, 0.5), 0.3, mode));
+            match mode {
+                ReleaseMode::Dial => assert!(inputs.is_empty()),
+                ReleaseMode::Plant => assert!(matches!(
+                    inputs.as_slice(),
+                    [
+                        RoomInput::PointerDown { x: 0.8, .. },
+                        RoomInput::PointerUp { x: 0.8, .. }
+                    ]
+                )),
+                ReleaseMode::Fling => {
+                    assert_eq!(inputs.len(), numinous_core::MAX_ROOM_INPUTS);
+                    assert_eq!(inputs[..inputs.len() - 1], trail[1..]);
+                    assert!(matches!(
+                        inputs.last(),
+                        Some(RoomInput::PointerUp { x: 0.8, .. })
+                    ));
+                }
+            }
+        }
     }
 
     #[test]

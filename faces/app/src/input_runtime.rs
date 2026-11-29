@@ -573,6 +573,12 @@ impl App {
         }
         if held && self.poking && room_input::extend_poke_trail(&mut self.pokes, point) {
             self.compact_room_inputs();
+            let room = &self.rooms[self.current];
+            if room_input::release_mode(room.meta().id, room.verb().unwrap_or(""))
+                == room_input::ReleaseMode::Dial
+            {
+                room_input::reserve_dial_move(&mut self.inputs);
+            }
             let accepted = room_input::record_pointer_move(&mut self.inputs, point, self.t);
             self.maybe_announce_room_goal();
             self.sync_times_tables_aha();

@@ -555,6 +555,8 @@ sampled speeds and eras for a repeated drag, rapid beats and a 240 BPM pulse.
 Beat warnings describe how the core room responds to a trail of musical
 points. In the App, GPU Julia follows that trail. CPU rooms read the player's
 own input. Reduced motion leaves the music playing and stops it planting points.
+The App also replays real drags through Rule 30, Interference and Halvorsen.
+For Rule 30 it checks the settled hand and the release back to the tour.
 [Measurements and limits](MATHEMATICS.md#scripted-input-and-flashing)
 
 The App's optional study surface preserves Unicode case and mathematical
