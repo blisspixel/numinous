@@ -13,7 +13,7 @@ tool ran.
 
 ## Quick start
 
-Install [Ollama](https://docs.ollama.com/) and install at least one model that
+Run a local [Ollama](https://docs.ollama.com/) server at version 0.12.6 or later and install a model that
 declares native tool support. The harness never downloads a model for you.
 Then run:
 
@@ -23,7 +23,7 @@ python scripts/local-agent-playtest.py
 
 Automatic selection tries installed tool-capable models from smallest to
 largest. The default visit is intentionally modest: three model turns, four
-Numinous calls, an 8,192-token context, and the first-contact palette. Select a
+Numinous calls, a 32,768-token context, and the first-contact palette. Select a
 known local model for a deeper visit:
 
 ```text
@@ -31,13 +31,20 @@ python scripts/local-agent-playtest.py \
   --model devstral-small-2:24b \
   --turns 6 \
   --tool-calls 8 \
-  --context 16384
+  --context 65536
 ```
 
 On Windows PowerShell, put the command on one line or replace each `\` with a
 PowerShell backtick. Larger models and larger tool schemas can be very slow on
 CPU-only hardware. Start with the default, then expand only if the first run is
 useful.
+
+The complete packaged guide and the selected tool definitions enter the first
+turn. Tool results and conversation history also occupy space on later turns.
+The runner checks the actual rendered prompt with the model's tokenizer.
+Every turn, including the closing reflection, requests complete history and
+disables context shifting. This requires the [chat controls introduced in
+Ollama v0.12.6](https://github.com/ollama/ollama/pull/12582).
 
 ## Participant budget contract
 
@@ -47,7 +54,7 @@ Every visit has an inspectable bound. The default and hard ceiling are:
 | --- | ---: | ---: |
 | Model turns | 3 | 24 |
 | Numinous tool calls | 4 | 40 |
-| Context tokens | 8,192 | 65,536 |
+| Context tokens | 32,768 | 65,536 |
 | Inference timeout per request | 300 seconds | 1,800 seconds |
 | Model-visible tool result | 32,768 characters | 32,768 characters |
 | Visible model response | 12,000 characters | 12,000 characters |
@@ -86,8 +93,8 @@ The harness has a hard local-only contract:
 
 - the endpoint must be a literal loopback IP over plain HTTP with an explicit
   port;
-- proxy settings are ignored;
-- cloud model selectors and models without local weight payloads are rejected;
+- proxy settings are ignored and HTTP redirects are refused;
+- cloud selectors, aliases marked as remote in the inventory or manifest, and models without local weight payloads are rejected;
 - only models already listed by the local Ollama server are eligible;
 - API keys, remote fallbacks, and implicit downloads are absent.
 
@@ -107,6 +114,19 @@ that no action happened and offers one choice: make a real call or leave.
 If a later inference times out or fails, witnessed actions remain in a partial
 report and an explicitly requested transcript. The process exits nonzero so an
 automation caller still sees the model failure.
+
+If the prompt exceeds the available context, the report records
+`exitReason: "context_overflow"` and the process exits with status 2.
+The summary's `contextOverflow` object identifies the turn, whether it was
+play or reflection, and the requested context. Its `promptTokens` and
+`availableContextTokens` describe the rejected request. Each is null when
+the runtime omits the counts. The summary's `promptTokens`
+adds usage across completed turns. Earlier witnessed calls remain in the
+report. For another visit, try the first-contact palette or a larger
+`--context` within the model's capacity and the harness ceiling.
+If generation starts and the runtime reports that it hit an output length
+limit, the result is `output_limit` with exit status 2. The harness keeps
+the reported token usage and discards the incomplete message and tool calls.
 
 Private model reasoning is neither printed nor written to the optional
 transcript. The report can support product debugging and qualitative review,

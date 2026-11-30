@@ -5,10 +5,15 @@ from __future__ import annotations
 
 import copy
 import importlib.util
+import io
 import json
 import sys
 import tempfile
 import unittest
+import urllib.error
+from contextlib import redirect_stdout
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from threading import Thread
 from pathlib import Path
 from unittest import mock
 
@@ -160,6 +165,76 @@ class BoundaryTests(unittest.TestCase):
                 with self.assertRaises(HARNESS.LocalPlaytestError):
                     HARNESS.validate_endpoint(invalid)
 
+    def test_chat_refuses_truncation_and_shift_on_play_and_reflection(self) -> None:
+        client = HARNESS.OllamaClient(HARNESS.DEFAULT_ENDPOINT, 1)
+        for tools in [[tool_definition("play_room")], []]:
+            with mock.patch.object(client, "_request") as send:
+                client.chat("local:2b", [], tools, seed=7, context_tokens=32768)
+                payload = send.call_args.kwargs["payload"]
+                self.assertIs(payload["truncate"], False)
+                self.assertIs(payload["shift"], False)
+                self.assertEqual(payload["options"]["num_ctx"], 32768)
+
+    def test_runtime_can_enforce_complete_history(self) -> None:
+        client = HARNESS.OllamaClient(HARNESS.DEFAULT_ENDPOINT, 1)
+        for version in ["0.12.6", "0.40.7", "0.12.6+build"]:
+            with mock.patch.object(client, "_request", return_value={"version": version}):
+                client.require_full_context_support()
+        for version in ["0.12.5", "0.12.6-rc1", "unknown", None]:
+            with mock.patch.object(client, "_request", return_value={"version": version}):
+                with self.assertRaisesRegex(HARNESS.LocalPlaytestError, "0.12.6"):
+                    client.require_full_context_support()
+
+    def test_chat_errors_expose_only_recognized_context_counts(self) -> None:
+        cases = [
+            (400, "request (10276 tokens) exceeds the available context size (8192 tokens), try increasing it", (10276, 8192)),
+            (413, "the input length exceeds the context length", None),
+            (400, "the prompt is longer than the context length currently available to the model; shorten the prompt", None),
+            (400, "invalid request: PRIVATE BODY", False),
+            (503, "the input length exceeds the context length", False),
+        ]
+        client = HARNESS.OllamaClient(HARNESS.DEFAULT_ENDPOINT, 1)
+        for status, message, counts in cases:
+            with self.subTest(message=message):
+                body = io.BytesIO(json.dumps({"error": message}).encode())
+                failure = urllib.error.HTTPError("", status, "PRIVATE REASON", {}, body)
+                with mock.patch.object(client._opener, "open", side_effect=failure):
+                    with self.assertRaises(HARNESS.LocalPlaytestError) as caught:
+                        client.chat("local:2b", [], [], seed=0, context_tokens=8192)
+                self.assertNotIn("PRIVATE", str(caught.exception))
+                self.assertTrue(body.closed)
+                if counts is False:
+                    self.assertNotIsInstance(caught.exception, HARNESS.ContextOverflow)
+                    self.assertEqual(str(caught.exception), f"Ollama returned HTTP {status}")
+                else:
+                    self.assertIsInstance(caught.exception, HARNESS.ContextOverflow)
+                    self.assertEqual(caught.exception.counts, counts)
+
+    def test_inventory_requests_stop_at_the_selected_origin(self) -> None:
+        requests = []
+
+        class Redirect(BaseHTTPRequestHandler):
+            def do_GET(self):
+                requests.append(self.path)
+                self.send_response(302 if self.path == "/api/tags" else 200)
+                self.send_header("Location", "/next")
+                self.end_headers()
+
+            def log_message(self, *args):
+                pass
+
+        with HTTPServer(("127.0.0.1", 0), Redirect) as server:
+            thread = Thread(target=server.serve_forever, kwargs={"poll_interval": 0.01})
+            thread.start()
+            try:
+                client = HARNESS.OllamaClient(f"http://127.0.0.1:{server.server_port}", 2)
+                with self.assertRaisesRegex(HARNESS.LocalPlaytestError, "HTTP 302"):
+                    client.installed_models()
+            finally:
+                server.shutdown()
+                thread.join()
+        self.assertEqual(requests, ["/api/tags"])
+
     def test_cloud_and_malformed_model_names_are_rejected(self) -> None:
         self.assertEqual(
             HARNESS.validate_model_name("devstral-small-2:24b"),
@@ -207,6 +282,27 @@ class BoundaryTests(unittest.TestCase):
             HARNESS.choose_local_model(client, "missing:1b")
         with self.assertRaisesRegex(HARNESS.LocalPlaytestError, "cloud models"):
             HARNESS.choose_local_model(client, "model:cloud")
+
+    def test_local_alias_to_a_remote_model_is_skipped_before_chat(self) -> None:
+        for source in ("inventory", "manifest"):
+            for field in ("remote_model", "remote_host"):
+                with self.subTest(source=source, field=field):
+                    client = mock.Mock()
+                    alias = {"model": "alias:small", "size": 1, "digest": "a" * 64}
+                    local = {"model": "local:2b", "size": 2, "digest": "b" * 64}
+                    alias_details = {"capabilities": ["tools"]}
+                    (alias if source == "inventory" else alias_details)[field] = "remote"
+                    client.installed_models.return_value = [alias, local]
+                    client.show_model.side_effect = lambda name: (
+                        alias_details if name == "alias:small" else {"capabilities": ["tools"]}
+                    )
+                    with self.assertRaisesRegex(HARNESS.LocalPlaytestError, "remote runtime"):
+                        HARNESS.choose_local_model(client, "alias:small")
+                    chosen, _, _ = HARNESS.choose_local_model(client, None)
+                    self.assertEqual(chosen, "local:2b")
+                    if source == "inventory":
+                        client.show_model.assert_called_once_with("local:2b")
+                    client.chat.assert_not_called()
 
     def test_selected_model_requires_a_valid_local_digest(self) -> None:
         class InventoryClient:
@@ -413,6 +509,66 @@ class LoopTests(unittest.TestCase):
         self.assertEqual(report["result"]["successfulToolCalls"], 1)
         self.assertEqual(report["result"]["modelError"], "local inference timed out")
         self.assertEqual(report["events"][-1]["type"], "model_error")
+
+    def test_overflow_preserves_only_completed_turns_including_at_reflection(self) -> None:
+        for stage, prior, turns in [("play", False, 2), ("play", True, 2), ("closing", True, 1)]:
+            with self.subTest(stage=stage, prior=prior):
+                replies = [assistant_response(calls=[call("list_rooms", {})])] if prior else []
+                client = FakeClient([*replies, HARNESS.ContextOverflow((8340, 4096))])
+                profile = FakeProfile()
+                report = self.execute_playtest(client, profile, max_turns=turns)
+                result = report["result"]
+                self.assertEqual(result["exitReason"], "context_overflow")
+                self.assertEqual(result["inferenceTurns"], int(prior))
+                self.assertEqual(result["promptTokens"], 100 * int(prior))
+                self.assertEqual(profile.calls, [("list_rooms", {})] if prior else [])
+                self.assertEqual(len(client.requests), len(replies) + 1)
+                event = report["events"][-1]
+                self.assertEqual((event["type"], event["stage"], event["turn"]),
+                                 ("context_overflow", stage, len(replies) + 1))
+                self.assertEqual((event["promptTokens"], event["availableContextTokens"]),
+                                 (8340, 4096))
+                self.assertEqual(result["finalResponse"], "")
+                self.assertEqual(result["contextOverflow"], {
+                    "stage": stage, "turn": len(replies) + 1, "requestedContextTokens": 4096,
+                    "promptTokens": 8340, "availableContextTokens": 4096,
+                })
+                self.assertIn("--context", result["modelError"])
+
+    def test_generation_cut_short_records_usage_without_executing_partial_calls(self) -> None:
+        for stage in ["play", "closing"]:
+            incomplete = assistant_response(content="unfinished", calls=[call("play_room", {})])
+            incomplete["done_reason"] = "length"
+            replies = [assistant_response(calls=[call("list_rooms", {})])] if stage == "closing" else []
+            profile = FakeProfile()
+            report = self.execute_playtest(FakeClient([*replies, incomplete]), profile, max_turns=1)
+            self.assertEqual(report["result"]["exitReason"], "output_limit")
+            self.assertEqual(report["events"][-1]["stage"], stage)
+            self.assertEqual(report["result"]["promptTokens"], 100 * (len(replies) + 1))
+            self.assertEqual(report["result"]["successfulToolCalls"], len(replies))
+            self.assertNotIn("unfinished", json.dumps(report))
+            self.assertNotIn(("play_room", {}), profile.calls)
+
+    def test_overflow_exits_nonzero_and_prints_the_reason(self) -> None:
+        class Client(FakeClient):
+            def require_full_context_support(self):
+                pass
+
+        client = Client([HARNESS.ContextOverflow()])
+        output = io.StringIO()
+        with (
+            mock.patch.object(HARNESS, "OllamaClient", return_value=client),
+            mock.patch.object(HARNESS, "choose_local_model", return_value=("local:2b", {}, {})),
+            mock.patch.object(HARNESS.mcp, "IsolatedMcpProfile") as profile,
+            redirect_stdout(output),
+        ):
+            profile.return_value.__enter__.return_value = FakeProfile()
+            self.assertEqual(HARNESS.main([]), 2)
+        summary = json.loads(output.getvalue().split("--- playtest summary ---")[1])
+        self.assertEqual(summary["exitReason"], "context_overflow")
+        self.assertIsNone(summary["contextOverflow"]["promptTokens"])
+        self.assertIsNone(summary["contextOverflow"]["availableContextTokens"])
+        self.assertEqual(len(client.requests), 1)
 
     def test_invalid_usage_and_limits_fail_closed(self) -> None:
         invalid = assistant_response(content="done")

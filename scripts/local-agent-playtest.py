@@ -12,6 +12,7 @@ directory.
 from __future__ import annotations
 
 import argparse
+import http.client
 import importlib.util
 import ipaddress
 import json
@@ -34,7 +35,7 @@ PLAYER_SKILL = ROOT / "plugins" / "numinous" / "skills" / "play-numinous" / "SKI
 DEFAULT_ENDPOINT = "http://127.0.0.1:11434"
 DEFAULT_TURNS = 3
 DEFAULT_TOOL_CALLS = 4
-DEFAULT_CONTEXT_TOKENS = 8_192
+DEFAULT_CONTEXT_TOKENS = 32_768
 DEFAULT_TIMEOUT_SECONDS = 300
 MAX_TURNS = 24
 MAX_TOOL_CALLS = 40
@@ -67,6 +68,57 @@ EXCLUDED_FULL_PLAYER_TOOLS = frozenset(
 
 class LocalPlaytestError(RuntimeError):
     """A bounded local-runtime, model, protocol, or report failure."""
+
+
+class ContextOverflow(LocalPlaytestError):
+    """The local chat runner refused a request at its context boundary."""
+
+    def __init__(self, counts: tuple[int, int] | None = None) -> None:
+        self.counts = counts
+        detail = (
+            f" ({counts[0]} prompt tokens, {counts[1]} available)"
+            if counts else ""
+        )
+        super().__init__(
+            f"Local chat exceeded its context{detail}. Try a larger --context "
+            "within the model limit or a smaller palette."
+        )
+
+
+class RefuseRedirects(urllib.request.HTTPRedirectHandler):
+    """Keep requests on the explicitly selected loopback origin."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def chat_http_error(error: urllib.error.HTTPError) -> LocalPlaytestError:
+    """Recognize runtime limit messages without copying response bodies into reports."""
+    generic = LocalPlaytestError(f"Ollama returned HTTP {error.code}")
+    if error.code not in {400, 413, 500}:
+        return generic
+    try:
+        body = error.read(4097)
+        if len(body) > 4096:
+            return generic
+        data = strict_json_loads(body.decode("utf-8"), "Ollama chat error")
+    except (OSError, http.client.HTTPException, UnicodeError, LocalPlaytestError):
+        return generic
+    reason = data.get("error") if isinstance(data, dict) else None
+    if not isinstance(reason, str):
+        return generic
+    match = re.fullmatch(
+        r"request \(([0-9]{1,10}) tokens\) exceeds the available context "
+        r"size \(([0-9]{1,10}) tokens\), try increasing it",
+        reason,
+    )
+    if match:
+        return ContextOverflow((int(match[1]), int(match[2])))
+    if reason == "the input length exceeds the context length" or reason.startswith(
+        "the prompt is longer than the context length currently available to the model"
+    ):
+        return ContextOverflow()
+    return generic
 
 
 def is_redirecting_path(path: Path) -> bool:
@@ -151,7 +203,9 @@ class OllamaClient:
         if not 1 <= timeout_seconds <= 1_800:
             raise LocalPlaytestError("model timeout must be between 1 and 1800 seconds")
         self.timeout_seconds = timeout_seconds
-        self._opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        self._opener = urllib.request.build_opener(
+            urllib.request.ProxyHandler({}), RefuseRedirects()
+        )
 
     def _request(
         self, path: str, *, method: str, payload: dict[str, Any] | None = None
@@ -170,24 +224,42 @@ class OllamaClient:
             with self._opener.open(request, timeout=self.timeout_seconds) as response:
                 body = response.read(MAX_HTTP_RESPONSE_BYTES + 1)
         except urllib.error.HTTPError as error:
-            detail = error.read(4097).decode("utf-8", errors="replace")
-            if len(detail) > 4096:
-                detail = detail[:4096] + "..."
+            with error:
+                if path == "/api/chat":
+                    raise chat_http_error(error) from None
+                raise LocalPlaytestError(f"Ollama returned HTTP {error.code}") from None
+        except (OSError, http.client.HTTPException) as error:
             raise LocalPlaytestError(
-                f"Ollama returned HTTP {error.code}: {detail or error.reason}"
-            ) from error
-        except (OSError, TimeoutError, urllib.error.URLError) as error:
-            raise LocalPlaytestError(f"could not reach local Ollama: {error}") from error
+                f"local Ollama request failed ({type(error).__name__})"
+            ) from None
         if len(body) > MAX_HTTP_RESPONSE_BYTES:
             raise LocalPlaytestError("Ollama response exceeds the size limit")
         try:
             text = body.decode("utf-8")
         except UnicodeDecodeError as error:
             raise LocalPlaytestError("Ollama returned invalid UTF-8") from error
-        value = strict_json_loads(text, f"Ollama {path} response")
+        try:
+            value = strict_json_loads(text, f"Ollama {path} response")
+        except LocalPlaytestError:
+            raise LocalPlaytestError(f"Ollama {path} returned invalid JSON") from None
         if not isinstance(value, dict):
             raise LocalPlaytestError(f"Ollama {path} returned a non-object response")
         return value
+
+    def require_full_context_support(self) -> None:
+        """Older servers can silently ignore the chat truncation policy."""
+        value = self._request("/api/version", method="GET").get("version")
+        version = re.fullmatch(
+            r"([0-9]{1,8})\.([0-9]{1,8})\.([0-9]{1,8})(-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?",
+            value if isinstance(value, str) else "",
+        )
+        if version:
+            release = tuple(int(part) for part in version.groups()[:3])
+            if release > (0, 12, 6) or (release == (0, 12, 6) and not version[4]):
+                return
+        raise LocalPlaytestError(
+            "Complete chat history requires a local Ollama server version 0.12.6 or newer."
+        )
 
     def installed_models(self) -> list[dict[str, Any]]:
         """Return the bounded local model inventory."""
@@ -223,6 +295,8 @@ class OllamaClient:
                 "messages": messages,
                 "tools": tools,
                 "stream": False,
+                "truncate": False,
+                "shift": False,
                 "keep_alive": "5m",
                 "options": {
                     "temperature": 0.2,
@@ -231,6 +305,10 @@ class OllamaClient:
                 },
             },
         )
+
+
+def points_to_remote_runtime(metadata: dict[str, Any]) -> bool:
+    return bool(metadata.get("remote_model") or metadata.get("remote_host"))
 
 
 def choose_local_model(
@@ -290,7 +368,15 @@ def choose_local_model(
             if requested is not None:
                 raise LocalPlaytestError("selected model has no valid local digest")
             continue
-        details = client.show_model(selected)
+        # A local tag can name a remote manifest. Check inventory before
+        # asking for model details, then check the manifest before inference.
+        details = metadata
+        if not points_to_remote_runtime(metadata):
+            details = client.show_model(selected)
+        if points_to_remote_runtime(details):
+            if requested is not None:
+                raise LocalPlaytestError("selected model points to a remote runtime")
+            continue
         capabilities = details.get("capabilities")
         if (
             isinstance(capabilities, list)
@@ -579,28 +665,52 @@ def run_playtest(
     started = datetime.now(timezone.utc)
     wall_started = time.monotonic()
 
-    for turn in range(max_turns):
-        print(f"local-agent-playtest: model turn {turn + 1}/{max_turns}", flush=True)
+    def request_turn(
+        history: list[dict[str, Any]],
+        palette_tools: list[dict[str, Any]],
+        turn_seed: int,
+        stage: str,
+    ) -> dict[str, Any] | None:
+        nonlocal exit_reason, model_error, inference_turns
         try:
             response = client.chat(
-                model,
-                messages,
-                tools,
-                seed=seed + turn,
-                context_tokens=context_tokens,
+                model, history, palette_tools, seed=turn_seed, context_tokens=context_tokens
             )
             usage = usage_from(response)
             message = normalize_message(response)
         except LocalPlaytestError as error:
-            model_error, _truncated = bounded_text(str(error), 4096)
-            exit_reason = "model_error"
-            events.append({"type": "model_error", "message": model_error})
-            break
+            exit_reason = "context_overflow" if isinstance(error, ContextOverflow) else "model_error"
+            model_error, _ = bounded_text(str(error), 4096)
+            event: dict[str, Any] = {
+                "type": exit_reason,
+                "message": model_error,
+                "stage": stage,
+                "turn": inference_turns + 1,
+            }
+            if isinstance(error, ContextOverflow) and error.counts is not None:
+                event["promptTokens"], event["availableContextTokens"] = error.counts
+            events.append(event)
+            return None
         inference_turns += 1
         usage_totals["promptTokens"] += usage["prompt_eval_count"]
         usage_totals["outputTokens"] += usage["eval_count"]
         usage_totals["totalDurationNanoseconds"] += usage["total_duration"]
         usage_totals["loadDurationNanoseconds"] += usage["load_duration"]
+        if response.get("done_reason") == "length":
+            exit_reason = "output_limit"
+            model_error = "Local generation reached its length limit before completing the turn."
+            events.append({
+                "type": exit_reason, "message": model_error,
+                "stage": stage, "turn": inference_turns,
+            })
+            return None
+        return message
+
+    for turn in range(max_turns):
+        print(f"local-agent-playtest: model turn {turn + 1}/{max_turns}", flush=True)
+        message = request_turn(messages, tools, seed + turn, "play")
+        if message is None:
+            break
         messages.append(message)
         public_event = public_assistant_event(message)
         content = public_event["content"].strip()
@@ -703,26 +813,8 @@ def run_playtest(
 
     if exit_reason in {"turn_limit", "tool_limit"}:
         print("local-agent-playtest: requesting bounded closing reflection", flush=True)
-        try:
-            response = client.chat(
-                model,
-                closing_message(messages),
-                [],
-                seed=seed + max_turns,
-                context_tokens=context_tokens,
-            )
-            usage = usage_from(response)
-            message = normalize_message(response)
-        except LocalPlaytestError as error:
-            model_error, _truncated = bounded_text(str(error), 4096)
-            exit_reason = "model_error"
-            events.append({"type": "model_error", "message": model_error})
-        else:
-            inference_turns += 1
-            usage_totals["promptTokens"] += usage["prompt_eval_count"]
-            usage_totals["outputTokens"] += usage["eval_count"]
-            usage_totals["totalDurationNanoseconds"] += usage["total_duration"]
-            usage_totals["loadDurationNanoseconds"] += usage["load_duration"]
+        message = request_turn(closing_message(messages), [], seed + max_turns, "closing")
+        if message is not None:
             event = public_assistant_event(message)
             event["type"] = "closing_reflection"
             events.append(event)
@@ -791,6 +883,15 @@ def run_playtest(
         },
         "events": events,
     }
+    if exit_reason == "context_overflow":
+        failure = events[-1]
+        report["result"]["contextOverflow"] = {
+            "stage": failure["stage"],
+            "turn": failure["turn"],
+            "requestedContextTokens": context_tokens,
+            "promptTokens": failure.get("promptTokens"),
+            "availableContextTokens": failure.get("availableContextTokens"),
+        }
     return report
 
 
@@ -898,6 +999,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser().parse_args(argv)
     try:
         client = OllamaClient(args.endpoint, args.timeout)
+        client.require_full_context_support()
         model, inventory, details = choose_local_model(client, args.model)
         capabilities = details.get("capabilities", [])
         print(
@@ -924,7 +1026,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"local-agent-playtest: transcript written to {path}", flush=True)
         print("\n--- playtest summary ---")
         print(json.dumps(report["result"], ensure_ascii=False, indent=2))
-        return 2 if report["result"]["exitReason"] == "model_error" else 0
+        return 2 if report["result"]["exitReason"] in {"model_error", "context_overflow", "output_limit"} else 0
     except (LocalPlaytestError, mcp.McpPlayError) as error:
         print(f"local-agent-playtest: {error}", file=sys.stderr)
         return 1
