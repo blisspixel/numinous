@@ -301,6 +301,7 @@ fn baseline_changes(
 
 fn run_report(
     rooms: &[RoomMeta],
+    make_room: impl Fn(&str) -> Option<Box<dyn Room>> + Sync,
     size: (usize, usize),
     directory: &Path,
     selected: Option<&str>,
@@ -315,7 +316,7 @@ fn run_report(
         "unknown interaction schedule: {selected:?}"
     );
     let rows = measure_rooms(rooms, |meta| {
-        let room = crate::room_by_id(meta.id).expect("catalog room");
+        let room = make_room(meta.id).expect("report room");
         let mut rows = Vec::new();
         for &trace in &traces {
             for speed in REGIONAL_FLASH_SPEEDS {
@@ -348,6 +349,7 @@ fn interaction_room_flash_report() {
     let directory = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.agent/qol");
     let changes = run_report(
         crate::ROOM_CATALOG,
+        crate::room_by_id,
         FLASH_REFERENCE,
         &directory,
         selected.as_deref(),
@@ -385,13 +387,49 @@ fn scripted_sweeps_and_beats_span_real_time_at_every_playback_speed() {
 
 #[test]
 fn finite_report_checks_the_selected_schedules_after_writing_their_evidence() {
-    let rooms = [crate::room_meta_by_id("rule-30").unwrap()];
+    // A known change of light lets the report gate distinguish new, resolved
+    // and unspaced overages even as the real rooms' renderers improve.
+    struct Pulse;
+    impl crate::RoomMetadata for Pulse {
+        fn meta(&self) -> RoomMeta {
+            RoomMeta {
+                id: "pulse",
+                title: "Pulse",
+                wing: "Test",
+                blurb: "Alternates on each new point.",
+                accent: [220; 3],
+            }
+        }
+    }
+    impl Room for Pulse {
+        fn reveal(&self) -> &'static str {
+            "One change of light per point."
+        }
+        fn render(&self, _: &mut dyn crate::Surface, _: f64) {}
+        fn render_poked(&self, canvas: &mut dyn crate::Surface, _: f64, pokes: &[(f64, f64)]) {
+            if pokes.len() % 2 == 1 {
+                let (w, h) = canvas.draw_bounds();
+                for y in 0..h as i32 {
+                    canvas.line(0, y, w as i32 - 1, y, '#');
+                }
+            }
+        }
+    }
+    let rooms = [crate::RoomMetadata::meta(&Pulse)];
+    let make_room = |_: &str| Some(Box::new(Pulse) as Box<dyn Room>);
     let directory =
         std::env::temp_dir().join(format!("numinous-interaction-flash-{}", std::process::id()));
     std::fs::create_dir(&directory).unwrap();
-    let changes = run_report(&rooms, (12, 9), &directory, None, &[]);
-    let stale = [("rule-30", [30, 4, 0], [0; 3]), ("retired", [5; 3], [0; 3])];
-    let dense_changes = run_report(&rooms, (12, 9), &directory, Some("dense-beat"), &stale);
+    let changes = run_report(&rooms, make_room, (12, 9), &directory, None, &[]);
+    let stale = [("pulse", [11, 4, 0], [0; 3]), ("retired", [5; 3], [0; 3])];
+    let dense_changes = run_report(
+        &rooms,
+        make_room,
+        (12, 9),
+        &directory,
+        Some("dense-beat"),
+        &stale,
+    );
     let read_and_remove = |name| {
         let path = directory.join(name);
         let csv = std::fs::read_to_string(&path).unwrap();
@@ -402,11 +440,11 @@ fn finite_report_checks_the_selected_schedules_after_writing_their_evidence() {
     let dense = read_and_remove("interaction-flash-dense-beat.csv");
     std::fs::remove_dir(directory).unwrap();
 
-    assert_eq!(changes, ["rule-30 drag: measured (30, 0), recorded (0, 0)"]);
+    assert_eq!(changes, ["pulse drag: measured (11, 0), recorded (0, 0)"]);
     assert_eq!(
         dense_changes,
         [
-            "rule-30 dense-beat: measured (0, 0), recorded (4, 0)",
+            "pulse dense-beat: measured (0, 0), recorded (4, 0)",
             "retired room in interaction baseline: retired",
         ]
     );
@@ -419,7 +457,7 @@ fn finite_report_checks_the_selected_schedules_after_writing_their_evidence() {
     for line in lines {
         let cols: Vec<_> = line.split(',').collect();
         assert_eq!(cols.len(), header.split(',').count());
-        assert_eq!(&cols[..2], ["rule-30", "0"]);
+        assert_eq!(&cols[..2], ["pulse", "0"]);
         assert_eq!(&cols[7..11], ["12", "9", "60", "241"]);
         let mode = (cols[2], cols[4]);
         let (renderer, counts) = match mode {
@@ -449,7 +487,7 @@ fn finite_report_checks_the_selected_schedules_after_writing_their_evidence() {
     assert!(dense.lines().eq(expected_dense));
     // The unspaced readings survive in the CSV even when the spaced trace
     // stays below the threshold and contributes zero to the lookup.
-    assert_eq!(peaks[&("dense-beat", "unspaced")], 8);
+    assert_eq!(peaks[&("dense-beat", "unspaced")], 12);
     assert_eq!(peaks[&("dense-beat", "spaced")], 1);
 }
 

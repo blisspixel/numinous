@@ -20,6 +20,12 @@ project uses evidence-labeled milestones (see [ROADMAP.md](docs/ROADMAP.md)), no
   board code between the App, CLI and MCP.
 
 ### Fixed
+- Rule 30 shows the selected rule's neighborhood table and draws its live
+  cells separately while the dial moves. Releasing a long App dial drag
+  returns to the previous choice or the hands-off tour.
+- Interference now keeps wavelength fixed as the hand moves and shows the
+  intensity on a line screen. Halvorsen compares a finite launch with a
+  reference orbit on fixed axes and reports when integration stops early.
 - The App applies the musical phase nudge and bass pump to the same frame.
   A loud beat after a quiet one could previously move the picture farther
   than the frame's phase allowance.

@@ -279,6 +279,31 @@ follow the bead on that strand. It disappears behind the bridge, then
 comes out the other side. Follow a complete lap and see whether it goes
 over or under the next time it reaches the same crossing.
 
+### Discover what a dial changes
+
+In Rule 30, try `numinous render rule-30 --poke 0.35294,0.5`. That picks
+Rule 90. Look for triangles inside triangles. The key shows the eight possible
+neighborhoods and what each will produce next.
+Slide the dial to Rule 110 and see which bits and triangles change. Over
+MCP, try `play_room` with `{"id":"rule-30","pokes":[[0.35294,0.5]]}` for
+the same Rule 90.
+
+Try this with a friend or a visitor from the
+[AgentCiv world directory](https://agentciv.io/worlds.md). One player opens
+Rule 90. The other opens Rule 91 with `--poke 0.35686,0.5` or the same
+coordinates in `play_room`. Only the output for three empty neighbors
+changes. Before comparing pictures, predict what happens far from the seed
+on the very next row. You can replay both sides on your own.
+
+In Interference, look at the two paths to the detector. Drag sideways to
+separate the sources, then move vertically to change the screen distance.
+Can you put the detector at a dark fringe? The graph and the strip below
+it show the same light across the screen.
+
+In Halvorsen Attractor, follow the bright trail against the dotted reference.
+Move sideways to change the damping. Move up or down to compare a shorter
+or longer flight from the same starting point.
+
 ## Motion, sound, and flashing
 
 **Flashing.** To check a room before opening it, run
@@ -288,11 +313,9 @@ region even though the whole-image average stayed within budget. The check
 samples brightness and color in overlapping 80 by 47 rectangles on a 240 by
 140 image, in every visual era at 1x, 2x, 4x and 8x. A back-and-forth
 change involving red can register even when brightness barely changes.
-For example, Interference reached five regional brightness flashes in one
-second in Modern at 4x. The room lookup lists the measured settings.
-The lookup also shows peak readings for a fast side-to-side drag and two
-beat patterns. Rule 30's automatic tour had zero regional flashes at 1x.
-The drag reached 30 brightness flashes in one second across the whole image. A beat reading describes the room's response to points
+For example, Lorenz reached 13 regional brightness flashes in one second
+in Modern at 1x. The lookup also covers a fast side-to-side drag and two
+beat patterns. A beat reading describes the room's response to points
 placed by the music. The App uses those points in GPU Julia, while a room
 drawn with the CPU follows the player's hand. The drag test sends the hand
 positions directly to the room. The App smooths some dials and draws its own

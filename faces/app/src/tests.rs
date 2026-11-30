@@ -6168,3 +6168,6 @@ fn controller_can_read_a_collection_and_enter_its_last_room() {
 
 #[path = "composition_flash_report.rs"]
 mod composition_flash_report;
+
+#[path = "room_hand_report.rs"]
+mod room_hand_report;

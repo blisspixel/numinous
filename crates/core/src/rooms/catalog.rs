@@ -1371,8 +1371,7 @@ macro_rules! catalog_rooms {
                 id: "rule-30",
                 title: "Rule 30",
                 wing: "Emergence",
-                blurb: "Elementary cellular automaton Rule 30: one black cell becomes structured \
-                        chaos.",
+                blurb: "Watch one cell grow. Dial a rule to see what each neighborhood does next.",
                 accent: [104, 104, 104],
             }
         ),
@@ -1691,7 +1690,7 @@ macro_rules! catalog_rooms {
                 id: "halvorsen",
                 title: "Halvorsen Attractor",
                 wing: "Motion & Dynamics",
-                blurb: "Continuous cyclic chaos with quadratic folds.",
+                blurb: "Change the damping and compare two paths through the same cyclic flow.",
                 accent: [200, 80, 100],
             }
         ),
@@ -2791,7 +2790,7 @@ macro_rules! catalog_rooms {
                 id: "interference",
                 title: "Interference",
                 wing: "Waves & Sound",
-                blurb: "Two sources paint bright and dark fringes.",
+                blurb: "Move two sources apart and watch the bright bands on a screen.",
                 accent: [76, 91, 213],
             }
         ),
@@ -4268,13 +4267,9 @@ pub(crate) fn construct_hidden_by_id(id: &str) -> Option<Box<dyn Room>> {
 mod tests {
     use super::*;
 
-    // Route Lab's doorway still invites the delivery order. Attention's
-    // doorway invites the temperature hand and a placed key. Strange Loop's
-    // doorway invites the zoom into the frame. Julia's doorway says t walks
-    // c out along the real axis. Elliptical Billiard invites a curve drawn
-    // by bouncing straight shots. The regional flash review adjusts only the
-    // five warm room accents. The order and all doorway text stay the same.
-    const REVIEWED_ORDERED_METADATA_CHECKSUM: u64 = 0x3814_34a6_d87b_8e87;
+    // This snapshot includes the revised Rule 30, Halvorsen and Interference
+    // invitations in their original catalog slots and with their original inks.
+    const REVIEWED_ORDERED_METADATA_CHECKSUM: u64 = 0x9cdf_7ee6_d3e2_6636;
 
     fn extend_checksum(mut checksum: u64, bytes: &[u8]) -> u64 {
         for byte in (bytes.len() as u64).to_le_bytes().iter().chain(bytes) {
@@ -4344,7 +4339,7 @@ mod tests {
     /// none, which is how a number goes stale while everyone repeats it.
     /// Shrink-only: rewriting a doorway must lower it, and nothing may raise
     /// it.
-    const SHORT_DOORWAYS: usize = 244;
+    const SHORT_DOORWAYS: usize = 243;
 
     #[test]
     fn the_short_doorway_count_is_measured_rather_than_quoted() {

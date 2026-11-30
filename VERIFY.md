@@ -186,7 +186,11 @@ local gate also runs the whole-frame automatic sweep. To reproduce all input
 schedules in one release run, use
 `python3 scripts/run-exact-test.py --package numinous-core --lib --ignored registry::interaction_report::interaction_room_flash_report`.
 The resulting `.agent/qol/interaction-flash.csv` includes every measured
-region peak, its location and the admitted input counts. Coverage must meet the 80% line floor without
+region peak, its location and the admitted input counts.
+The nightly App drag comparison replays actual pointer movement in Rule 30,
+Interference and Halvorsen. To regenerate `.agent/qol/app-room-hand-flash.csv`
+from a checkout, run
+`python3 scripts/run-exact-test.py --package numinous-app --bin numinous-app --ignored tests::room_hand_report::composed_room_hand_flash_report`. Coverage must meet the 80% line floor without
 regression; the latest dated counts and measured percentages live in
 [QUALITY.md](https://github.com/blisspixel/numinous/blob/main/docs/QUALITY.md).
 The `gpu` and `audio` crates plus the App event loop are excluded from the

@@ -952,8 +952,8 @@ J. Fish. Res. Board Can. 11 (1954). Implementation: `ricker.rs`.
 
 ### Rule 30 postcard
 
-The ambient phase tours eight rules and the postcard phase 0.5 rounded to the
-fifth, Rule 54, so the room's gallery image showed the wrong automaton. The
+The earlier ambient tour swept eight rules. At postcard phase 0.5 it rounded
+to the fifth, Rule 54, so the gallery image showed the wrong automaton. The
 postcard is now phase 0, Rule 30, and a test compares its center column with
 [OEIS A051023](https://oeis.org/A051023) for 36 rows; Rule 54's column repeats
 `1, 1, 0, 0` instead. The room's near-black accent is a separate color question
@@ -1191,15 +1191,26 @@ readings, the number of points offered and accepted, and the region where
 each peak occurred. These are core room responses. In the App, GPU Julia
 reads the musical trail and CPU rooms read the player's input history.
 
-In Rule 30 the horizontal hand chooses an elementary rule. At 1x the
-automatic tour counted zero regional flashes. Scrubbing the rule across
+In the earlier Rule 30 display the horizontal hand chose an elementary rule.
+At 1x the automatic tour counted zero regional flashes. Scrubbing the rule across
 the dial reached 30 brightness flashes in one second in both the whole image
 and a region. Each frame moves one fifteenth of the width, so the dial
 changes the rule number by 17. That flips the output for an empty
 neighborhood every frame. Slowing the room clock leaves this gesture
-unchanged. At 1x in Vector, Interference reached 21 regional brightness
-flashes and Halvorsen reached 12 regional red flashes during the drag.
-[Room follow-up](https://github.com/blisspixel/numinous/issues/494)
+unchanged. At 1x in Vector, the previous Interference display reached 21 regional
+brightness flashes and Halvorsen reached 12 regional red flashes during the drag.
+[Original readings and room changes](https://github.com/blisspixel/numinous/issues/494)
+
+The revised centerline sweep counted zero whole-frame and regional general
+and red flashes in these three core rooms at the reference size. A separate
+CPU App replay includes hand easing, HUD and era treatment with sound muted.
+Rule 30's four-second drag previously reached 16 whole-frame and 17 regional
+brightness flashes in one second. The trip through drag, settle and release
+reached 18 in a region. Halvorsen and Interference reached four and six
+regional brightness flashes during the App drag. In the revised App replay
+all three drag counts were zero. Rule 30 reached two during release, also
+the peak on its hands-off control. Post-processing, physical displays and
+other hand paths remain outside this comparison.
 
 Spacing the dense beat requests changes which points the room receives.
 Burning Ship's peak regional red count fell from ten to one. Lorenz's peak
@@ -1236,6 +1247,39 @@ jolt alone each counted zero flashes. Together, the meter and reduced-motion
 feedback edge reached one regional brightness flash in 8-bit, Vector and
 Modern. The whole-frame and regional red peaks stayed at zero throughout.
 This samples those particular scenes before optional GPU post-processing.
+
+### Reading a rule, a fringe and a trajectory
+
+**Rule 30.** A held hand chooses the elementary rule with
+`round(255*x)`. Each live cell in the held diagram has its own mark. Read
+the table from neighborhood 111 to 000. A rule's low bit decides what an
+empty neighborhood does next. Rules 90 and 110 still evolve on the same
+72-cell ring. The selected view shows 40 generations. The hands-off tour
+starts from one live cell and grows Rule 30.
+
+**Interference.** Two coherent, in-phase, equal-amplitude sources illuminate
+a line screen. At a point on the screen let `r1` and `r2` be the distances
+from the sources and let `lambda` be their common wavelength. The normalized
+intensity is `(1 + cos(2*pi*(r1-r2)/lambda))/2`. Equal paths give the
+central maximum. The graph and shaded strip sample this expression across
+the screen. The marker reads the intensity at three quarters of the way
+across. A horizontal drag sets source separation and a vertical drag sets
+screen distance. Wavelength belongs to the variation. The far-field
+spacing in `sin(theta)` is a separate quantity from the distance between
+peaks on this finite screen. [MIT Optics, lecture 15 on interference](https://ocw.mit.edu/courses/2-71-optics-spring-2009/c5c982b1fe835b982df0090dbd528d39_MIT2_71S09_lec15.pdf)
+
+**Halvorsen Attractor.** Each coordinate obeys a cyclic version of
+`dx/dt = -a*x - 4*y - 4*z - y*y`. Viewed along the (1,1,1) axis, cycling
+the coordinates rotates the picture by 120 degrees. The dotted reference
+samples a trajectory at `a = 1.27`. The bright launch begins at the same
+state. Horizontal motion changes the damping and vertical motion selects
+the duration from two to six time units. The dotted reference retains samples
+from time 10 through 80. Both paths use fourth-order Runge-Kutta steps of
+0.01 and fixed display axes. The held readout gives the retained time and the
+geometric mean of the launch's x and y coordinate ranges.
+Integration stops before keeping a coordinate with magnitude above 25.
+That numerical stop does not establish divergence of the continuous flow.
+[J. C. Sprott's equations and reference parameter](https://sprott.physics.wisc.edu/chaos/symmetry.htm)
 
 ## What remains open
 
