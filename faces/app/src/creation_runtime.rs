@@ -74,6 +74,7 @@ impl App {
         match outcome {
             Ok(path) => {
                 if let Some(window) = &self.window {
+                    self.last_window_title = Some(self.title());
                     window.set_title(&format!("Numinous  |  {success_label}: {}", path.display()));
                 }
             }
@@ -627,9 +628,6 @@ impl App {
         self.audio_program = AudioProgram::Studio;
         if let Some(player) = &self.player {
             player.clear_oneshot(numinous_audio::Bus::Room);
-        }
-        if let Some(window) = &self.window {
-            window.set_title(&self.title());
         }
     }
 

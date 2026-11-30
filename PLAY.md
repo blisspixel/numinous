@@ -160,7 +160,8 @@ and gives its confocal parameter, `lambda`.
 In the App, open **Games > Sunflower Strings**. Pick two guests to draw a
 string. Pick them again to erase it. Can you find three strings whose pairs
 all share the same guests? Try a triangle first. **Goal** gives you a
-challenge. **Why** opens its solution when you're ready.
+challenge. **Why** opens its solution when you're ready. In the task switcher,
+the window keeps the game's name visible while you play or pause.
 
 In the CLI, try `numinous sunflower --board 0023 --inspect 1-2,1-3,2-3`.
 Over MCP, call `party` with `{"sunflower":{"board":"0023","inspect":[[1,2],[1,3],[2,3]]}}`.

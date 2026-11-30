@@ -20,6 +20,8 @@ project uses evidence-labeled milestones (see [ROADMAP.md](docs/ROADMAP.md)), no
   board code between the App, CLI and MCP.
 
 ### Fixed
+- The native window title follows the Cabinet, games and pause menu. Leaving a
+  game restores the title of the place on screen.
 - Local model visits keep the full prompt on every turn, including the closing
   reflection. A context overflow ends the visit with its earlier calls intact.
   The local client refuses redirects and remote model aliases.

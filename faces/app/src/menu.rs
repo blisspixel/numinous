@@ -34,17 +34,19 @@ pub enum ActivityKind {
 }
 
 impl ActivityKind {
-    const fn label(self) -> &'static str {
+    /// The name of the running activity.
+    #[must_use]
+    pub const fn title(self) -> &'static str {
         match self {
-            Self::Quiz => "THE QUIZ",
-            Self::Munch => "MUNCH",
-            Self::Nim => "NIM",
-            Self::Sunflower => "SUNFLOWER STRINGS",
-            Self::Gauntlet => "THE GAUNTLET",
-            Self::Arcade => "THE ARCADE",
-            Self::Studio => "THE STUDIO",
-            Self::SharedPlay => "SHARED PLAY",
-            Self::Route => "ROUTE LAB",
+            Self::Quiz => "The Quiz",
+            Self::Munch => "Munch",
+            Self::Nim => "Nim",
+            Self::Sunflower => "Sunflower Strings",
+            Self::Gauntlet => "The Gauntlet",
+            Self::Arcade => "The Arcade",
+            Self::Studio => "The Studio",
+            Self::SharedPlay => "Shared Play",
+            Self::Route => "Route Lab",
         }
     }
 }
@@ -1553,17 +1555,30 @@ fn item_value(id: MenuItemId, readout: MenuReadout<'_>) -> Option<String> {
     }
 }
 
+impl MenuRoute {
+    /// The destination shown in the Cabinet and the native window title.
+    #[must_use]
+    pub fn title(self) -> &'static str {
+        match self {
+            Self::Home => "Cabinet",
+            Self::Modes => "Modes",
+            Self::Games => "Games",
+            Self::Settings => "Settings",
+            Self::Controls => "Controls",
+            Self::Wings => "Where to start",
+            Self::Browse => "Browse rooms",
+            Self::Rooms(shelf) => shelf.title(),
+            Self::Pause(kind) => kind.title(),
+        }
+    }
+}
+
 fn route_title(route: MenuRoute) -> String {
     match route {
-        MenuRoute::Home => "NUMINOUS".to_string(),
-        MenuRoute::Modes => "MODES".to_string(),
-        MenuRoute::Games => "GAMES".to_string(),
-        MenuRoute::Settings => "SETTINGS".to_string(),
-        MenuRoute::Controls => "CONTROLS".to_string(),
-        MenuRoute::Wings => "WHERE TO START".to_string(),
-        MenuRoute::Browse => "BROWSE ROOMS".to_string(),
-        MenuRoute::Rooms(shelf) => shelf.title().to_string(),
-        MenuRoute::Pause(kind) => format!("{} PAUSED", kind.label()),
+        MenuRoute::Home => "NUMINOUS".to_owned(),
+        MenuRoute::Rooms(shelf) => shelf.title().to_owned(),
+        MenuRoute::Pause(kind) => format!("{} PAUSED", kind.title().to_ascii_uppercase()),
+        _ => route.title().to_ascii_uppercase(),
     }
 }
 

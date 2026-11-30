@@ -53,6 +53,7 @@ mod studio_panel;
 mod study_runtime;
 mod sunflower;
 mod wager;
+mod window_title;
 
 use crate::audio_state::Program as AudioProgram;
 use crate::creation_runtime::{NamingField, ShareNaming};
@@ -362,6 +363,7 @@ struct App {
     /// every tick answers the same way and a test can pin it.
     motion: numinous_core::Motion,
     window: Option<Arc<Window>>,
+    last_window_title: Option<window_title::WindowTitle>,
     presenter: Option<presentation::WindowPresenter>,
     presentation_warned: bool,
     player: Option<numinous_audio::LoopPlayer>,
@@ -695,6 +697,7 @@ impl App {
         }
         let mut app = Self {
             window: None,
+            last_window_title: None,
             presenter: None,
             presentation_warned: false,
             player: None,
@@ -1065,9 +1068,6 @@ impl App {
                 self.banner = Some(feedback::session_viewer_unavailable());
             }
         }
-        if let Some(window) = &self.window {
-            window.set_title(&self.title());
-        }
     }
 
     fn close_session_viewer(&mut self) {
@@ -1078,9 +1078,6 @@ impl App {
             // radio_play already owns the source.
         } else {
             self.update_audio();
-        }
-        if let Some(window) = &self.window {
-            window.set_title(&self.title());
         }
     }
 
@@ -1101,19 +1098,11 @@ impl App {
             self.hold_show_still();
         }
         self.paused = false;
-        if let Some(window) = &self.window {
-            window.set_title(&self.title());
-        }
         self.sync_room_parameter_voice();
     }
 
     fn toggle_journey(&mut self) {
-        if self.the_show {
-            self.the_show = false;
-            if let Some(window) = &self.window {
-                window.set_title(&self.title());
-            }
-        }
+        self.the_show = false;
         self.close_menu();
         self.show_journey = !self.show_journey;
     }
@@ -1200,9 +1189,6 @@ impl App {
     fn cycle_visual_era(&mut self) {
         self.era = self.era.next();
         self.dissolve.retune(self.motion, self.era);
-        if let Some(window) = &self.window {
-            window.set_title(&self.title());
-        }
         self.persist_preferences();
     }
 
@@ -1699,38 +1685,6 @@ impl App {
         if self.radio.is_none() || !self.sync_radio_to_wall_clock() {
             self.update_audio();
         }
-        if let Some(window) = &self.window {
-            window.set_title(&self.title());
-        }
-    }
-
-    fn title(&self) -> String {
-        if self.session_viewer.is_open() {
-            "Numinous  |  Watch Agent".to_string()
-        } else if self.audio_program == AudioProgram::Radio
-            && let Some(station) = self
-                .radio
-                .and_then(|index| numinous_core::STATIONS.get(index))
-        {
-            format!("Numinous  |  radio: {}", station.name)
-        } else if self.overture.is_some() {
-            "Numinous  |  The Overture".to_string()
-        } else if self.the_show {
-            format!(
-                "Numinous  |  The Show  |  {}",
-                self.rooms[self.current].meta().title
-            )
-        } else {
-            let era = if self.era == numinous_core::Era::Modern {
-                String::new()
-            } else {
-                format!("  |  {}", self.era.name())
-            };
-            format!(
-                "Numinous  |  {}{era}  (esc: menu)",
-                self.rooms[self.current].meta().title
-            )
-        }
     }
 
     /// Step to the next or previous room, inside the chosen route if there is
@@ -1762,9 +1716,6 @@ impl App {
         }
         self.reset_room_runtime();
         self.tune = Arc::new(Vec::new());
-        if let Some(window) = &self.window {
-            window.set_title(&self.title());
-        }
         self.visit_current();
         self.update_room_change_audio();
         self.dissolve.begin(self.motion);
@@ -1861,9 +1812,6 @@ impl App {
                     if era != self.era {
                         self.era = era;
                         self.dissolve.retune(self.motion, self.era);
-                    }
-                    if let Some(window) = &self.window {
-                        window.set_title(&self.title());
                     }
                     self.persist_preferences();
                     vec![format!("era {}", era.name())]
@@ -2610,18 +2558,16 @@ impl ApplicationHandler for App {
             self.gamepad.activate();
             if self.radio.is_some() && !self.studio {
                 let _ = self.sync_radio_to_wall_clock();
-                if let Some(window) = &self.window {
-                    window.set_title(&self.title());
-                }
             }
             if let Some(player) = &self.player {
                 player.set_active(true);
             }
             return;
         }
+        let title = self.title();
         let attributes = apply_desktop_app_id(
             Window::default_attributes()
-                .with_title(self.title())
+                .with_title(title.to_string())
                 .with_inner_size(winit::dpi::LogicalSize::new(900.0, 900.0))
                 .with_window_icon(app_icon())
                 .with_maximized(true),
@@ -2646,6 +2592,7 @@ impl ApplicationHandler for App {
             }
         }
         self.window = Some(window);
+        self.last_window_title = Some(title);
         if let Some(window) = &self.window {
             let mode = if self.start_fullscreen {
                 Some(winit::window::Fullscreen::Borderless(None))
@@ -3329,9 +3276,6 @@ impl ApplicationHandler for App {
                 self.gamepad.activate();
                 if self.radio.is_some() && !self.studio {
                     let _ = self.sync_radio_to_wall_clock();
-                    if let Some(window) = &self.window {
-                        window.set_title(&self.title());
-                    }
                 }
                 if let Some(player) = &self.player {
                     player.set_active(true);
@@ -3414,6 +3358,7 @@ impl ApplicationHandler for App {
             player.service();
         }
         if !self.window_active {
+            self.sync_window_title();
             return;
         }
         let commands = self.gamepad.poll(now);
@@ -3426,11 +3371,10 @@ impl ApplicationHandler for App {
             && let Some(until) = self.radio_until
             && Instant::now() >= until
             && !self.radio_paths.is_empty()
-            && !self.sync_radio_to_wall_clock()
-            && let Some(window) = &self.window
         {
-            window.set_title(&self.title());
+            let _ = self.sync_radio_to_wall_clock();
         }
+        self.sync_window_title();
         if let Some(window) = &self.window {
             window.request_redraw();
         }

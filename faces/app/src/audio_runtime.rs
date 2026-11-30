@@ -223,9 +223,6 @@ impl App {
         self.radio_until = None;
         let Some(i) = self.radio else {
             self.update_audio();
-            if let Some(window) = &self.window {
-                window.set_title(&self.title());
-            }
             self.banner = Some(feedback::radio_off());
             return;
         };
@@ -238,9 +235,6 @@ impl App {
         let st = &numinous_core::STATIONS[i];
         self.banner = Some(feedback::radio(st.name, st.id, self.radio_paths.len()));
         self.update_audio();
-        if let Some(window) = &self.window {
-            window.set_title(&self.title());
-        }
     }
 
     pub(super) fn sync_radio_at(&mut self, now_secs: f64) -> bool {

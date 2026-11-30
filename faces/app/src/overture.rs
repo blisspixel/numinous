@@ -62,9 +62,6 @@ impl App {
         self.room_wager = None;
         self.update_audio();
         self.apply_current_overture_moment();
-        if let Some(window) = &self.window {
-            window.set_title(&self.title());
-        }
     }
 
     /// Leave the score, if one is running, and enter `route-lab`.
@@ -91,9 +88,6 @@ impl App {
             self.mandelbrot_camera = camera;
         }
         self.sync_room_parameter_voice();
-        if let Some(window) = &self.window {
-            window.set_title(&self.title());
-        }
     }
 
     /// The score's canonical view, shared by accelerated rendering and takeover.
