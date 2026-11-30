@@ -2940,6 +2940,46 @@ fn controller_dpad_navigates_rooms_without_a_mouse() {
 }
 
 #[test]
+fn window_title_follows_a_keyboard_visit_from_the_cabinet_to_a_game_and_back() {
+    let mut app = headless("numinous_window_title_visit");
+    let game = "Numinous  |  Sunflower Strings";
+    assert_eq!(
+        app.changed_window_title().unwrap().to_string(),
+        "Numinous  |  Cabinet"
+    );
+    assert_eq!(app.changed_window_title(), None);
+    assert!(app.handle_menu_key(&Key::Character("g".into()), false));
+    assert_eq!(app.title().to_string(), "Numinous  |  Cabinet  |  Games");
+    assert!(app.handle_menu_key(&Key::Character("s".into()), false));
+    assert_eq!(app.changed_window_title().unwrap().to_string(), game);
+    // A background station does not take the game's title or clear an export notice.
+    app.radio = Some(0);
+    app.audio_program = AudioProgram::Radio;
+    assert_eq!(app.changed_window_title(), None);
+    app.open_activity_menu(numinous_app::menu::ActivityKind::Sunflower);
+    assert_eq!(app.title().to_string(), format!("{game} paused"));
+    assert!(app.handle_menu_key(&Key::Named(NamedKey::Escape), false));
+    assert_eq!(app.title().to_string(), game);
+    app.open_activity_menu(numinous_app::menu::ActivityKind::Sunflower);
+    assert!(
+        app.menu
+            .focus(numinous_app::menu::MenuItemId::LeaveActivity)
+    );
+    assert!(app.handle_menu_key(&Key::Named(NamedKey::Enter), false));
+    assert_eq!(
+        app.title().to_string(),
+        "Numinous  |  Times Tables  (esc: menu)"
+    );
+    app.cycle_visual_era();
+    assert!(app.title().to_string().contains(app.era.name()));
+    assert!(app.open_room_study());
+    assert_eq!(
+        app.title().to_string(),
+        "Numinous  |  Study  |  Times Tables"
+    );
+}
+
+#[test]
 fn controller_can_open_and_leave_every_menu_destination() {
     use numinous_app::menu::{MenuItemId, MenuRoute};
 
@@ -2999,6 +3039,21 @@ fn controller_can_open_and_leave_every_menu_destination() {
             MenuChoice::WatchAgent => assert!(app.session_viewer.is_open()),
         }
 
+        let place = match choice {
+            MenuChoice::Quiz => "The Quiz",
+            MenuChoice::Munch => "Munch",
+            MenuChoice::Nim => "Nim",
+            MenuChoice::Sunflower => "Sunflower Strings",
+            MenuChoice::Gauntlet => "The Gauntlet",
+            MenuChoice::Arcade => "The Arcade",
+            MenuChoice::Show => "The Show",
+            MenuChoice::Overture => "The Overture",
+            MenuChoice::RouteLab => "Route Lab",
+            MenuChoice::Studio => "The Studio",
+            MenuChoice::Journey => "Journey",
+            MenuChoice::WatchAgent => "Watch Agent",
+        };
+        assert!(app.title().to_string().contains(place), "{choice:?}");
         if app.activity_kind().is_some() {
             app.handle_gamepad_command(crate::gamepad::Command::Back);
             assert!(app.show_help, "Back opens the contextual pause menu");
@@ -3878,6 +3933,7 @@ fn studio_owns_audio_until_exit_then_rejoins_live_radio() {
         std::env::temp_dir().join(format!("numinous_studio_radio_{}.wav", std::process::id()));
     write_test_wav(&path, 2, 2);
     let mut app = headless("numinous_app_test_studio_radio.txt");
+    app.close_menu();
     app.radio = Some(0);
     app.radio_paths = vec![path.clone()];
     app.radio_index = 0;
@@ -3896,7 +3952,7 @@ fn studio_owns_audio_until_exit_then_rejoins_live_radio() {
     assert_eq!(app.audio_program, AudioProgram::Radio);
     assert!(!app.radio_track.is_empty());
     assert!(app.radio_until.is_some());
-    assert!(app.title().contains("radio:"));
+    assert!(app.title().to_string().contains("radio:"));
     let _ = std::fs::remove_file(path);
 }
 
@@ -4925,6 +4981,7 @@ fn one_action_shares_the_studio_bundle_or_refuses_with_a_reason() {
 #[test]
 fn failed_radio_resync_restores_the_room_score_source() {
     let mut app = headless("numinous_app_test_radio_resync_failure.txt");
+    app.close_menu();
     app.radio = Some(0);
     app.radio_paths = vec![std::env::temp_dir().join("numinous_missing_radio_track.wav")];
     app.radio_track = Arc::new(vec![0.25, -0.25]);
@@ -4936,22 +4993,23 @@ fn failed_radio_resync_restores_the_room_score_source() {
     assert_eq!(app.audio_program, AudioProgram::RoomScore);
     assert!(app.radio_track.is_empty());
     assert!(app.radio_until.is_none());
-    assert!(!app.title().contains("radio:"));
+    assert!(!app.title().to_string().contains("radio:"));
 }
 
 #[test]
 fn radio_off_restores_room_score_title_and_feedback_together() {
     let mut app = headless("numinous_app_test_radio_off.txt");
+    app.close_menu();
     app.radio = Some(numinous_core::STATIONS.len() - 1);
     app.radio_track = Arc::new(vec![0.25, -0.25]);
     app.audio_program = AudioProgram::Radio;
-    assert!(app.title().contains("radio:"));
+    assert!(app.title().to_string().contains("radio:"));
 
     app.radio = None;
     app.tune_in();
 
     assert_eq!(app.audio_program, AudioProgram::RoomScore);
-    assert!(!app.title().contains("radio:"));
+    assert!(!app.title().to_string().contains("radio:"));
     assert_eq!(
         app.banner.as_ref().expect("radio off banner").lines(),
         ["RADIO OFF", "ROOM MUSIC"]
