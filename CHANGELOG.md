@@ -19,6 +19,13 @@ project uses evidence-labeled milestones (see [ROADMAP.md](docs/ROADMAP.md)), no
   board. Compare pairs of strings, try the optional challenge, and pass the
   board code between the App, CLI and MCP.
 
+### Security
+- The dependency lock now uses `serde_json` 1.0.157, resolving
+  [RUSTSEC-2026-0649](https://rustsec.org/advisories/RUSTSEC-2026-0649) and
+  [RUSTSEC-2026-0650](https://rustsec.org/advisories/RUSTSEC-2026-0650).
+  Rebuild App and MCP together because `Cargo.lock` contributes to their
+  replay compatibility fingerprint.
+
 ### Fixed
 - The native window title follows the Cabinet, games and pause menu. Leaving a
   game restores the title of the place on screen.
