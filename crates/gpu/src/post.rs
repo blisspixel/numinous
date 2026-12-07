@@ -1119,8 +1119,178 @@ fn timestamp_duration_ms(bytes: &[u8], period_ns: f32) -> Result<f64, RenderErro
 #[cfg(test)]
 mod tests {
     use super::{
-        PostLayout, select_present_mode, select_surface_format, timestamp_duration_ms, unpack_rows,
+        PostLayout, SensoryPostRenderer, select_present_mode, select_surface_format,
+        timestamp_duration_ms, unpack_rows,
     };
+
+    const POST_FLASH_WIDTH: usize = 240;
+    const POST_FLASH_HEIGHT: usize = 140;
+    const POST_FLASH_SPEEDS: [usize; 4] = [1, 2, 4, 8];
+
+    fn evaluate_whole_frame_post_cycle(
+        luminance: &[f64],
+        red: &[numinous_core::photosensitivity::RedState],
+        fps: f64,
+        speed: usize,
+    ) -> (f64, f64) {
+        let cycle = luminance.len();
+        if cycle == 0 {
+            return (0.0, 0.0);
+        }
+        // Sample every distinct starting residue over one full wrap, matching
+        // the core automatic-tour sweep across speeds 1x through 8x.
+        let mut worst_general = 0.0f64;
+        let mut worst_red = 0.0f64;
+        let sample_count = (cycle + 1).max(fps.ceil() as usize + 1);
+        let mut lum_series = Vec::with_capacity(sample_count);
+        let mut red_series = Vec::with_capacity(sample_count);
+        for start in 0..speed.min(cycle) {
+            lum_series.clear();
+            red_series.clear();
+            for step in 0..sample_count {
+                let index = (start + step * speed) % cycle;
+                lum_series.push(luminance[index]);
+                red_series.push(red[index]);
+            }
+            worst_general = worst_general.max(
+                numinous_core::photosensitivity::peak_flashes_per_second(&lum_series, fps),
+            );
+            worst_red = worst_red.max(
+                numinous_core::photosensitivity::peak_red_flashes_per_second(&red_series, fps),
+            );
+        }
+        (worst_general, worst_red)
+    }
+
+    #[test]
+    fn post_stack_flash_evaluator_catches_strobe_and_accepts_steady_frames() {
+        let fps = numinous_core::APP_FRAMES_PER_SECOND;
+        let black = vec![0u8; 4 * 16];
+        let white = vec![255u8; 4 * 16];
+        let steady_lum = vec![numinous_core::photosensitivity::frame_luminance(&black); 200];
+        let steady_red = vec![numinous_core::photosensitivity::frame_red_state(&black); 200];
+        let (g, r) = evaluate_whole_frame_post_cycle(&steady_lum, &steady_red, fps, 8);
+        assert_eq!((g, r), (0.0, 0.0));
+
+        let strobe_lum: Vec<f64> = (0..200)
+            .map(|i| {
+                let frame = if i % 4 < 2 { &black } else { &white };
+                numinous_core::photosensitivity::frame_luminance(frame)
+            })
+            .collect();
+        let (sg, _) = evaluate_whole_frame_post_cycle(&strobe_lum, &steady_red, fps, 1);
+        assert!(
+            sg > numinous_core::photosensitivity::MAX_FLASHES_PER_SECOND,
+            "strobe must exceed budget, got {sg}"
+        );
+    }
+
+    #[test]
+    #[ignore = "full-catalog GPU post-stack photosensitivity sweep; run in nightly and before Sensory Lift promotion"]
+    fn post_stack_frames_stay_within_the_photosensitivity_budget() {
+        use numinous_core::photosensitivity::{
+            MAX_FLASHES_PER_SECOND, frame_luminance, frame_red_state,
+            regional::RegionalFlashCapture,
+        };
+        use numinous_core::{APP_FRAMES_PER_SECOND, ROOM_CATALOG, ROOM_CYCLES_PER_SECOND, Raster};
+        use std::io::Write;
+
+        let mut renderer = SensoryPostRenderer::new().unwrap_or_else(|error| {
+            panic!("post-stack flash sweep not run: no graphics adapter available ({error})")
+        });
+        let adapter_name = renderer.adapter_name().to_string();
+        let backend = renderer.backend().to_string();
+        let device_type = renderer.adapter_info().device_type().to_string();
+        eprintln!("post-stack flash sweep adapter: {adapter_name} ({backend}, {device_type})");
+
+        let fps = APP_FRAMES_PER_SECOND;
+        let fps_usize = fps as usize;
+        let cycle = (APP_FRAMES_PER_SECOND / ROOM_CYCLES_PER_SECOND) as usize;
+        let mut csv_lines = vec![
+            format!("# adapter={adapter_name} backend={backend} device_type={device_type}"),
+            "room,speed,whole_general_peak,whole_red_peak,regional_general_peak,regional_red_peak"
+                .to_string(),
+        ];
+        let mut whole_failures = Vec::new();
+        let mut regional_over_rooms = 0usize;
+
+        for meta in ROOM_CATALOG {
+            let room = numinous_core::room_by_id(meta.id).expect("catalog room");
+            let mut luminance = Vec::with_capacity(cycle);
+            let mut red = Vec::with_capacity(cycle);
+            let mut regional = RegionalFlashCapture::new(POST_FLASH_WIDTH, POST_FLASH_HEIGHT)
+                .expect("valid reference raster");
+
+            for frame_idx in 0..cycle {
+                let t = frame_idx as f64 / cycle as f64;
+                let mut raster = Raster::new(POST_FLASH_WIDTH, POST_FLASH_HEIGHT);
+                room.render(&mut raster, t);
+                let cpu_rgba = raster.to_rgba();
+                let post = renderer
+                    .process_rgba(POST_FLASH_WIDTH as u32, POST_FLASH_HEIGHT as u32, &cpu_rgba)
+                    .unwrap_or_else(|error| {
+                        panic!(
+                            "post-stack render failed for {} frame {frame_idx}: {error}",
+                            meta.id
+                        )
+                    });
+                luminance.push(frame_luminance(&post.rgba));
+                red.push(frame_red_state(&post.rgba));
+                assert!(
+                    regional.push(&post.rgba),
+                    "post-stack dimensions must match regional capture"
+                );
+            }
+
+            let mut room_regional_over = false;
+            for speed in POST_FLASH_SPEEDS {
+                let (wg, wr) = evaluate_whole_frame_post_cycle(&luminance, &red, fps, speed);
+                let reg = regional
+                    .at_step(speed, fps_usize)
+                    .expect("nonempty regional capture");
+                csv_lines.push(format!(
+                    "{},{speed},{wg:.3},{wr:.3},{},{}",
+                    meta.id, reg.general.rate, reg.red.rate
+                ));
+                if wg > MAX_FLASHES_PER_SECOND || wr > MAX_FLASHES_PER_SECOND {
+                    whole_failures.push(format!(
+                        "{} at {speed}x on {adapter_name} ({backend}): whole general {wg:.2}/s, whole red {wr:.2}/s",
+                        meta.id
+                    ));
+                }
+                if (reg.general.rate as f64) > MAX_FLASHES_PER_SECOND
+                    || (reg.red.rate as f64) > MAX_FLASHES_PER_SECOND
+                {
+                    room_regional_over = true;
+                }
+            }
+            if room_regional_over {
+                regional_over_rooms += 1;
+            }
+        }
+
+        let report_path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../.agent/qol/post-stack-flash.csv");
+        if let Some(parent) = report_path.parent() {
+            let _ = std::fs::create_dir_all(parent);
+        }
+        if let Ok(mut file) = std::fs::File::create(report_path) {
+            for line in &csv_lines {
+                let _ = writeln!(file, "{line}");
+            }
+        }
+        eprintln!(
+            "post-stack flash sweep complete on {adapter_name} ({backend}): {} rooms measured, {} whole-frame failures, {} rooms with regional overages",
+            ROOM_CATALOG.len(),
+            whole_failures.len(),
+            regional_over_rooms
+        );
+        assert!(
+            whole_failures.is_empty(),
+            "post-stack frames exceeded whole-frame flash budget on {adapter_name} ({backend}):\n{}",
+            whole_failures.join("\n")
+        );
+    }
 
     #[test]
     fn row_layout_is_aligned_and_unpacks_without_padding() {

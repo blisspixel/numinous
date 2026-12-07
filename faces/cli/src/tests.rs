@@ -5702,6 +5702,8 @@ fn outdated_gh_on_a_managed_root_refuses_the_update() {
     match missing {
         super::UpdateOutcome::Refused { reason } => {
             assert!(reason.contains("install GitHub CLI"), "{reason}");
+            assert!(reason.contains("/attestations"), "{reason}");
+            assert!(reason.contains("--archive"), "{reason}");
         }
         other => panic!("a missing gh must refuse, got {other:?}"),
     }

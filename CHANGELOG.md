@@ -6,6 +6,18 @@ project uses evidence-labeled milestones (see [ROADMAP.md](docs/ROADMAP.md)), no
 ## [Unreleased]
 
 ### Added
+- Download-first human installation without GitHub CLI (`--archive`,
+  `--attested-sha256`, `--soundtrack`, `--attested-soundtrack-sha256` on
+  `scripts/install.sh` and `-Archive`, `-AttestedSha256`, `-Soundtrack`,
+  `-AttestedSoundtrackSha256` on `scripts/install.ps1`). Refusal without `gh`,
+  without an attested digest, or on digest mismatch creates nothing and prints
+  download-first steps with the exact archive names and GitHub Releases and
+  Attestations URLs; every release install writes `.provenance-receipt` stating
+  whether `gh attestation` or `user-confirmed attested digest` ran.
+- GPU post-stack photosensitivity sweep
+  (`post::tests::post_stack_frames_stay_within_the_photosensitivity_budget`
+  under `numinous-gpu --features gpu-post`), wired into nightly CI and
+  documented as a Sensory Lift promotion requirement in `docs/PERFORMANCE.md`.
 - `docs/MCP_EXAMPLE.md` shows a short, deterministic, script-generated MCP play
   exchange (`watch_show`, `list_rooms`, and three `play_room` calls) with no
   model names or scores, verified byte-for-byte in CI by

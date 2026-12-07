@@ -27,9 +27,18 @@ RESULT = re.compile(
 )
 
 
-def run_one(package: str, target: list[str], name: str, ignored: bool) -> str | None:
+def run_one(
+    package: str,
+    target: list[str],
+    name: str,
+    ignored: bool,
+    features: str | None = None,
+) -> str | None:
     """Return a complaint, or None when exactly one test ran and passed."""
-    command = ["cargo", "test", "-p", package, "--release", *target, "--", "--exact"]
+    command = ["cargo", "test", "-p", package, "--release"]
+    if features:
+        command.extend(["--features", features])
+    command.extend([*target, "--", "--exact"])
     if ignored:
         command.append("--ignored")
     command.append(name)
@@ -60,6 +69,7 @@ def main() -> int:
     parser.add_argument("--lib", action="store_true")
     parser.add_argument("--bin")
     parser.add_argument("--example")
+    parser.add_argument("--features")
     parser.add_argument("--ignored", action="store_true")
     parser.add_argument("names", nargs="+")
     args = parser.parse_args()
@@ -81,7 +91,11 @@ def main() -> int:
     complaints = [
         complaint
         for name in args.names
-        if (complaint := run_one(args.package, target, name, args.ignored))
+        if (
+            complaint := run_one(
+                args.package, target, name, args.ignored, args.features
+            )
+        )
     ]
     for complaint in complaints:
         print(f"FAIL {complaint}", file=sys.stderr)

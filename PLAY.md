@@ -56,6 +56,43 @@ curl -fsSL https://raw.githubusercontent.com/blisspixel/numinous/main/scripts/in
 irm https://raw.githubusercontent.com/blisspixel/numinous/main/scripts/install.ps1 | iex
 ```
 
+### No GitHub CLI? Download first
+
+You can install without GitHub CLI while still tying both archives to their
+signed GitHub attestations (checksum-only installs are not supported):
+
+1. Download your platform archive (`numinous-<tag>-<target>.tar.gz` or `.zip`)
+   and `numinous-<tag>-soundtrack.tar.gz` from
+   [Releases](https://github.com/blisspixel/numinous/releases).
+2. Open [Attestations](https://github.com/blisspixel/numinous/attestations),
+   select the attestation for that release, confirm the signer workflow is
+   `release-attest.yml` at that tag, and note the `sha256:` digest for each
+   archive.
+3. Confirm your local file hash (`shasum -a 256` on macOS, `sha256sum` on
+   Linux, or `Get-FileHash -Algorithm SHA256` in PowerShell) matches each
+   attested digest.
+4. Run the installer in local-archive mode (it refuses unless every supplied
+   archive matches its attested digest, and records `user-confirmed attested
+   digest` in `.provenance-receipt`):
+
+**macOS / Linux:**
+
+```sh
+curl -fsSLO https://raw.githubusercontent.com/blisspixel/numinous/main/scripts/install.sh
+sh install.sh \
+  --archive numinous-<tag>-<target>.tar.gz --attested-sha256 <payload-sha256> \
+  --soundtrack numinous-<tag>-soundtrack.tar.gz --attested-soundtrack-sha256 <soundtrack-sha256>
+```
+
+**Windows, PowerShell:**
+
+```powershell
+Invoke-WebRequest -UseBasicParsing -Uri https://raw.githubusercontent.com/blisspixel/numinous/main/scripts/install.ps1 -OutFile install.ps1
+.\install.ps1 `
+  -Archive numinous-<tag>-x86_64-pc-windows-msvc.zip -AttestedSha256 <payload-sha256> `
+  -Soundtrack numinous-<tag>-soundtrack.tar.gz -AttestedSoundtrackSha256 <soundtrack-sha256>
+```
+
 Published packages run on Ubuntu 24.04 or newer (glibc 2.39), macOS 15
 Sequoia or newer, and 64-bit Windows. Apple silicon and Intel packages are
 both built and smoked on macOS 26 runners (`macos-26` and `macos-26-intel`)

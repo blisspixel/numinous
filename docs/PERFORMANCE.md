@@ -209,6 +209,39 @@ scanout, input latency, perceptual quality, or accessibility claims. Its hashes
 bind content and detect mismatches; they do not authenticate an operator or the
 reported capture conditions.
 
+### Post-stack photosensitivity requirement
+
+Promoting the GPU post stack also requires the post-stack flash sweep at the
+frozen candidate revision, beside the six physical timing receipts above. The
+post stack's bright-pass bloom and tone-map exposure alter the presented frame
+relative to the CPU raster, so the CPU sweep alone does not certify post-stack
+frames. Run:
+
+```text
+python3 scripts/run-exact-test.py --package numinous-gpu --features gpu-post --lib --ignored \
+  post::tests::post_stack_frames_stay_within_the_photosensitivity_budget
+```
+
+The test renders each catalog room's automatic cycle on CPU at 240 by 140,
+passes every frame through `SensoryPostRenderer::process_rgba` on an available
+hardware or software fallback adapter, measures whole-frame and regional
+general and red flashes across 1x through 8x, writes
+`.agent/qol/post-stack-flash.csv`, and refuses to pass when no adapter is
+available. Record the adapter name beside the result, because floating-point
+detail differs across adapters. At the frozen candidate revision, no catalog
+room may exceed the whole-frame flash budget unless it carries an explicit
+decisions entry in `docs/ROADMAP.md`. HDR output surfaces remain out of scope
+while presentation targets sRGB.
+
+Measured on `NVIDIA GeForce RTX 4090` (Vulkan, DiscreteGpu) across every
+catalog room at 1x, 2x, 4x, and 8x: zero whole-frame general or red flash
+violations (peak whole-frame general rate 3.0/s on `the-magnet` at 8x; peak
+whole-frame red rate 0.0/s). On the regional screen, 24 rooms exceeded 3/s
+general (zero red): 23 already present in `KNOWN_OVER_FLASH_AREA` plus
+`ising` at 8x (5/s), with `the-magnet` peaking at 15/s at 1x, while six rooms
+from the CPU baseline dropped within budget after tone mapping. Re-run at the
+frozen Sensory Lift promotion revision before promoting the post stack.
+
 ## July 2026 dependency migration
 
 The migration is the adjacent revision pair below. The after revision includes
