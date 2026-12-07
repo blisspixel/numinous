@@ -46,7 +46,9 @@ See, hear, learn, make, play, progress: `watch_show`, `play_room`, and `listen_r
 humor, dissected), `plot_expression`, `sing_expression`, `save_creation`,
 `open_creation`, and `fork_creation` (creation), `run_sim` (optimization play),
 `quiz` (challenge), `journey` (progression to LV 42), and the whispers for the
-ones who wander off the map.
+ones who wander off the map. See [MCP_EXAMPLE.md](MCP_EXAMPLE.md) for a short,
+script-generated exchange showing `watch_show`, `list_rooms`, and `play_room`
+from fixed inputs with no scores or model names.
 
 `watch_show` is the directed path through the same headless core. It presents
 one cue from the six-room Strange Loop score per deterministic call, with exact

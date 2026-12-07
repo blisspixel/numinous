@@ -45,6 +45,8 @@ pub struct NimReplay {
     pub order: Vec<NimTurn>,
     /// Winner when the board is empty, otherwise `None`.
     pub winner: Option<NimWinner>,
+    /// Trailing player turns ignored after the game already ended.
+    pub ignored_moves: usize,
 }
 
 /// A replay that cannot follow the supplied or internally selected move.
@@ -126,7 +128,7 @@ pub fn order_move(heaps: &[u32]) -> (usize, u32) {
 pub fn replay(seed: u64, player_turns: &[NimTurn]) -> Result<NimReplay, NimReplayError> {
     let mut heaps = new_game(seed);
     let mut order = Vec::new();
-    for &turn in player_turns {
+    for (index, &turn) in player_turns.iter().enumerate() {
         if !apply(&mut heaps, turn.heap, turn.take) {
             return Err(NimReplayError::IllegalPlayerMove { turn, heaps });
         }
@@ -135,6 +137,7 @@ pub fn replay(seed: u64, player_turns: &[NimTurn]) -> Result<NimReplay, NimRepla
                 heaps,
                 order,
                 winner: Some(NimWinner::Player),
+                ignored_moves: player_turns.len() - index - 1,
             });
         }
 
@@ -149,6 +152,7 @@ pub fn replay(seed: u64, player_turns: &[NimTurn]) -> Result<NimReplay, NimRepla
                 heaps,
                 order,
                 winner: Some(NimWinner::Order),
+                ignored_moves: player_turns.len() - index - 1,
             });
         }
     }
@@ -156,6 +160,7 @@ pub fn replay(seed: u64, player_turns: &[NimTurn]) -> Result<NimReplay, NimRepla
         heaps,
         order,
         winner: None,
+        ignored_moves: 0,
     })
 }
 
@@ -282,7 +287,15 @@ mod tests {
             }
             let replayed = replay(seed, &turns).expect("perfect history");
             assert_eq!(replayed.winner, Some(NimWinner::Player));
+            assert_eq!(replayed.ignored_moves, 0);
             assert!(replayed.heaps.iter().all(|heap| *heap == 0));
+
+            let mut padded = turns.clone();
+            padded.push(NimTurn { heap: 0, take: 9 });
+            padded.push(NimTurn { heap: 2, take: 1 });
+            let with_extra = replay(seed, &padded).expect("trailing moves ignored after win");
+            assert_eq!(with_extra.winner, Some(NimWinner::Player));
+            assert_eq!(with_extra.ignored_moves, 2);
         }
     }
 

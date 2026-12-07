@@ -6,6 +6,10 @@ project uses evidence-labeled milestones (see [ROADMAP.md](docs/ROADMAP.md)), no
 ## [Unreleased]
 
 ### Added
+- `docs/MCP_EXAMPLE.md` shows a short, deterministic, script-generated MCP play
+  exchange (`watch_show`, `list_rooms`, and three `play_room` calls) with no
+  model names or scores, verified byte-for-byte in CI by
+  `scripts/mcp-example.py --check`.
 - The offline room lookup also lists flashes measured during a side-to-side
   drag and two scripted beat patterns. Nightly reports keep the peaks for
   each era and speed, including the room responses to unspaced beats.
@@ -27,6 +31,20 @@ project uses evidence-labeled milestones (see [ROADMAP.md](docs/ROADMAP.md)), no
   replay compatibility fingerprint.
 
 ### Fixed
+- Fifteen's Bet reveal arithmetic now adds the 1-based hole row it prints so
+  every displayed sum adds up (`inversions + row = sum`, even is solvable, odd
+  is stuck forever) across CLI and MCP without changing any verdict.
+- CLI Munch miss lines now read cleanly for every rule kind (`Bad bites (not
+  multiples of 2): ...`) instead of repeating `Eat the`.
+- MCP `nim`, `fifteen`, and `hackenbush` report entries sent after a game or
+  deal ends in both text and `structuredContent` (`ignoredMoves` /
+  `ignoredCalls`), matching `crack`, while keeping replies without trailing
+  entries unchanged.
+- MCP `route_lab` schema now describes `action`, `capsule`, and `snapshot`, and
+  a schema test enforces descriptions on every top-level property of every MCP
+  tool.
+- MCP `challenge` now shares `kind` and `passed` across both `touch` and
+  `parameter` kinds while retaining `within` on parameter replies.
 - The native window title follows the Cabinet, games and pause menu. Leaving a
   game restores the title of the place on screen.
 - Local model visits keep the full prompt on every turn, including the closing

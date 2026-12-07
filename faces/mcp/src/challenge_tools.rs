@@ -366,6 +366,7 @@ pub(super) fn challenge_tool(args: &Value) -> Value {
             ),
             json!({
                 "game": "challenge",
+                "kind": "touch",
                 "room": challenge.room,
                 "seed": seed,
                 "goal": challenge.goal,
@@ -389,6 +390,7 @@ pub(super) fn challenge_tool(args: &Value) -> Value {
         ),
         json!({
             "game": "challenge",
+            "kind": "touch",
             "room": challenge.room,
             "seed": seed,
             "target": [x0, y0, x1, y1],
@@ -467,6 +469,7 @@ fn parameter_challenge_tool(
             "value": grade.value,
             "distance": grade.distance,
             "within": grade.within,
+            "passed": grade.within,
             "score": grade.score,
         }),
     )

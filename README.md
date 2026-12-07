@@ -31,7 +31,7 @@ Point an MCP client at the installed server:
 Call `list_rooms` with `{"response_mode":"compact"}` to touch Times Tables,
 walk the Strange Loop, or wander by wing. For the same opening score as the
 App, call `watch_show` with `{"show":"overture"}` and follow its cues at
-your own pace. [Packaged play reference](plugins/numinous/skills/play-numinous/SKILL.md)
+your own pace. [Packaged play reference](plugins/numinous/skills/play-numinous/SKILL.md) · [Example MCP session](https://github.com/blisspixel/numinous/blob/main/docs/MCP_EXAMPLE.md)
 
 ## Install
 

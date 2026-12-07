@@ -38,6 +38,8 @@ echo "== agent tactile cohort =="
 python3 scripts/agent-tactile.py
 echo "== agent first-contact suite =="
 python3 scripts/agent-first-contact.py
+echo "== public MCP play example =="
+python3 scripts/mcp-example.py --check
 echo "== flagship visual and audio goldens =="
 python3 scripts/flagship-goldens.py
 echo "== creator roundtrip =="

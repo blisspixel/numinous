@@ -61,6 +61,7 @@ Step "agent cohort contracts" { python scripts/test-agent-cohort.py }
 Step "agent hallway cohort" { python scripts/agent-hallway.py }
 Step "agent tactile cohort" { python scripts/agent-tactile.py }
 Step "agent first-contact suite" { python scripts/agent-first-contact.py }
+Step "public MCP play example" { python scripts/mcp-example.py --check }
 Step "flagship visual and audio goldens" { python scripts/flagship-goldens.py }
 Step "creator roundtrip" { python scripts/creator-roundtrip.py }
 Step "creator parity contract" { python scripts/test-creator-parity.py }

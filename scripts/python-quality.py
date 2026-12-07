@@ -59,6 +59,7 @@ STRICT: Final[frozenset[str]] = frozenset(
         "agent-tactile.py",
         "clean-machine-release.py",
         "gate_cli.py",
+        "mcp-example.py",
         "python-quality.py",
         "release-engagement-smoke.py",
         "run-exact-test.py",

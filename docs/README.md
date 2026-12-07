@@ -35,7 +35,8 @@ Designed, and Hypothesis have the meanings defined in [RESEARCH.md](RESEARCH.md)
 - **Here for the digital-minds work:** [DIGITAL_MINDS.md](DIGITAL_MINDS.md) for
   the stance, [DIGITAL_DEVELOPMENT.md](DIGITAL_DEVELOPMENT.md) for the current
   research and implementation plan, then [INTERFACES.md](INTERFACES.md) for the
-  current surface. Use [LOCAL_AGENT_PLAYTEST.md](LOCAL_AGENT_PLAYTEST.md) to
+  current surface and [MCP_EXAMPLE.md](MCP_EXAMPLE.md) for a deterministic
+  script-generated play exchange. Use [LOCAL_AGENT_PLAYTEST.md](LOCAL_AGENT_PLAYTEST.md) to
   let an installed local model enter through MCP while you watch its play.
 - **Checking the evidence:** [RESEARCH.md](RESEARCH.md) for the evidence base,
   then [UNDERSTANDING_STUDY.md](UNDERSTANDING_STUDY.md) for the predeclared 0.4

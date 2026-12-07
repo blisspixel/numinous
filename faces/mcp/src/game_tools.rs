@@ -8,21 +8,21 @@ use serde_json::{Value, json};
 use crate::{effective_seed, load_journey, post_score, tool_error, tool_structured};
 
 /// Replay a hackenbush move list; None on an illegal move, else the final
-/// garden and whether the player has already won.
+/// garden, whether the player won, Order narration, and trailing ignored moves.
 pub(super) fn hackenbush_replay(
     seed: u64,
     moves: &[(usize, usize)],
-) -> Option<(numinous_core::hackenbush::Stalks, bool, Vec<String>)> {
+) -> Option<(numinous_core::hackenbush::Stalks, bool, Vec<String>, usize)> {
     use numinous_core::hackenbush as hb;
     let mut stalks = hb::new_garden(seed);
     let mut narration = Vec::new();
-    for &(stalk, height) in moves {
+    for (index, &(stalk, height)) in moves.iter().enumerate() {
         if stalk == 0 || height == 0 || !hb::cut(&mut stalks, stalk - 1, height - 1, hb::Color::Red)
         {
             return None;
         }
         if !hb::can_move(&stalks, hb::Color::Blue) {
-            return Some((stalks, true, narration));
+            return Some((stalks, true, narration, moves.len() - index - 1));
         }
         let (bi, bh) = hb::order_move(&stalks)?;
         let _ = hb::cut(&mut stalks, bi, bh, hb::Color::Blue);
@@ -31,8 +31,11 @@ pub(super) fn hackenbush_replay(
             bi + 1,
             bh + 1
         ));
+        if !hb::can_move(&stalks, hb::Color::Red) {
+            return Some((stalks, false, narration, moves.len() - index - 1));
+        }
     }
-    Some((stalks, false, narration))
+    Some((stalks, false, narration, 0))
 }
 
 /// The garden as plain text rows for the tool reply.
@@ -76,24 +79,30 @@ pub(super) fn hackenbush_tool(args: &Value) -> Value {
                 .collect()
         })
         .unwrap_or_default();
-    let Some((stalks, won, narration)) = hackenbush_replay(seed, &moves) else {
+    let Some((stalks, won, narration, ignored)) = hackenbush_replay(seed, &moves) else {
         return tool_error("Illegal cut: pick a RED segment as [stalk, height], both 1-based.");
     };
     if won {
         let secret = hb::the_secret();
-        return tool_structured(
-            &format!(
-                "The Order has nothing left to cut. It concedes, and keeps its word:\n\n{secret}"
-            ),
-            // The promised secret rides in structuredContent too.
-            json!({ "game": "hackenbush", "seed": seed, "won": true, "secret": secret }),
+        let mut text = format!(
+            "The Order has nothing left to cut. It concedes, and keeps its word:\n\n{secret}"
         );
+        let mut data = json!({ "game": "hackenbush", "seed": seed, "won": true, "secret": secret });
+        if ignored > 0 {
+            text.push_str(&format!("\nMoves skipped after the game ended: {ignored}."));
+            data["ignoredMoves"] = ignored.into();
+        }
+        return tool_structured(&text, data);
     }
     if !hb::can_move(&stalks, hb::Color::Red) {
-        return tool_structured(
-            "No red left to cut. The Order takes the garden. (It was arithmetic.)",
-            json!({ "game": "hackenbush", "seed": seed, "won": false }),
-        );
+        let mut text =
+            "No red left to cut. The Order takes the garden. (It was arithmetic.)".to_string();
+        let mut data = json!({ "game": "hackenbush", "seed": seed, "won": false });
+        if ignored > 0 {
+            text.push_str(&format!("\nMoves skipped after the game ended: {ignored}."));
+            data["ignoredMoves"] = ignored.into();
+        }
+        return tool_structured(&text, data);
     }
     tool_structured(
         &format!(
@@ -287,10 +296,14 @@ pub(super) fn fifteen_tool(args: &Value) -> Value {
                 // Each round's parity tell (the whole lesson) rides in the JSON.
                 verdicts.push(json!({ "round": n + 1, "correct": right, "solvable": truth, "why": ff::why(&tiles) }));
             }
-            tool_structured(
-                &format!("{}\n{correct} of {graded} called.", lines.join("\n")),
-                json!({ "game": "fifteen", "seed": seed, "correct": correct, "rounds": graded, "verdicts": verdicts }),
-            )
+            let ignored = (calls.len() as u64).saturating_sub(graded);
+            let mut text = format!("{}\n{correct} of {graded} called.", lines.join("\n"));
+            let mut data = json!({ "game": "fifteen", "seed": seed, "correct": correct, "rounds": graded, "verdicts": verdicts });
+            if ignored > 0 {
+                text.push_str(&format!("\nCalls skipped after the deal ended: {ignored}."));
+                data["ignoredCalls"] = ignored.into();
+            }
+            tool_structured(&text, data)
         }
     }
 }
@@ -556,19 +569,33 @@ pub(super) fn nim_tool(args: &Value) -> Value {
     match replay.winner {
         Some(numinous_core::nim::NimWinner::Player) => {
             let secret = numinous_core::nim_secret();
-            tool_structured(
-                &format!(
-                    "You took the last stone. The Order concedes, and keeps its word:\n\n{secret}"
-                ),
-                // The promised secret lives in the structured payload too, so a
-                // mind that reads only structuredContent still earns it.
-                json!({ "game": "nim", "seed": seed, "won": true, "secret": secret }),
-            )
+            let mut text = format!(
+                "You took the last stone. The Order concedes, and keeps its word:\n\n{secret}"
+            );
+            // The promised secret lives in the structured payload too, so a
+            // mind that reads only structuredContent still earns it.
+            let mut data = json!({ "game": "nim", "seed": seed, "won": true, "secret": secret });
+            if replay.ignored_moves > 0 {
+                text.push_str(&format!(
+                    "\nMoves skipped after the game ended: {}.",
+                    replay.ignored_moves
+                ));
+                data["ignoredMoves"] = replay.ignored_moves.into();
+            }
+            tool_structured(&text, data)
         }
-        Some(numinous_core::nim::NimWinner::Order) => tool_structured(
-            "The Order takes the last stone. Again. (It is not luck.)",
-            json!({ "game": "nim", "seed": seed, "won": false }),
-        ),
+        Some(numinous_core::nim::NimWinner::Order) => {
+            let mut text = "The Order takes the last stone. Again. (It is not luck.)".to_string();
+            let mut data = json!({ "game": "nim", "seed": seed, "won": false });
+            if replay.ignored_moves > 0 {
+                text.push_str(&format!(
+                    "\nMoves skipped after the game ended: {}.",
+                    replay.ignored_moves
+                ));
+                data["ignoredMoves"] = replay.ignored_moves.into();
+            }
+            tool_structured(&text, data)
+        }
         None => {
             let narration = nim_order_narration(&replay.order);
             let board: Vec<String> = replay

@@ -55,6 +55,19 @@ impl Rule {
         }
     }
 
+    /// Lowercase phrase explaining why a badly bitten number missed this rule.
+    #[must_use]
+    pub fn miss_label(self) -> String {
+        match self {
+            Rule::Primes => "not prime".to_string(),
+            Rule::MultiplesOf(n) => format!("not multiples of {n}"),
+            Rule::Squares => "not perfect squares".to_string(),
+            Rule::DigitSum(n) => format!("digits do not sum to {n}"),
+            Rule::Composites => "not composite".to_string(),
+            Rule::Fibonacci => "not Fibonacci numbers".to_string(),
+        }
+    }
+
     /// Does `value` fit the rule?
     #[must_use]
     pub fn fits(self, value: u64) -> bool {
@@ -423,5 +436,22 @@ mod tests {
         let text = super::board_text(&board);
         assert_eq!(text.lines().count(), super::ROWS);
         assert!(text.contains("[ 1]") && text.contains("[30]"));
+    }
+
+    #[test]
+    fn miss_labels_read_naturally_for_every_rule_kind() {
+        let cases = [
+            (Rule::Primes, "not prime"),
+            (Rule::MultiplesOf(2), "not multiples of 2"),
+            (Rule::Squares, "not perfect squares"),
+            (Rule::DigitSum(7), "digits do not sum to 7"),
+            (Rule::Composites, "not composite"),
+            (Rule::Fibonacci, "not Fibonacci numbers"),
+        ];
+        for (rule, expected) in cases {
+            let label = rule.miss_label();
+            assert_eq!(label, expected);
+            assert!(!label.contains("Eat the"), "no duplicate verb in {label}");
+        }
     }
 }

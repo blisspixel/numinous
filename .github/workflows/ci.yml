@@ -54,6 +54,7 @@ jobs:
           python3 scripts/agent-hallway.py
           python3 scripts/agent-tactile.py
           python3 scripts/agent-first-contact.py
+          python3 scripts/mcp-example.py --check
       - name: Flagship visual and room-bed audio goldens
         run: |
           cargo build --locked --bin numinous

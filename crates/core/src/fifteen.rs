@@ -60,16 +60,11 @@ pub fn why(tiles: &Scramble) -> String {
             }
         }
     }
-    let row = tiles.iter().position(|&t| t == 0).unwrap_or(0) / 4;
+    let row_from_top = tiles.iter().position(|&t| t == 0).unwrap_or(0) / 4 + 1;
+    let sum = inversions + row_from_top;
     format!(
-        "{inversions} inversions + hole in row {} = {}, which is {}: {}",
-        row + 1,
-        inversions + row,
-        if (inversions + row) % 2 == 1 {
-            "odd"
-        } else {
-            "even"
-        },
+        "{inversions} inversions + hole in row {row_from_top} = {sum}, which is {}: {}",
+        if sum.is_multiple_of(2) { "even" } else { "odd" },
         if solvable(tiles) {
             "solvable"
         } else {
@@ -167,5 +162,56 @@ mod tests {
         let explanation = why(&tiles);
         assert!(explanation.contains("inversions"));
         assert!(explanation.contains("odd") || explanation.contains("even"));
+    }
+
+    #[test]
+    fn why_sum_matches_printed_terms_for_every_hole_row() {
+        for hole_row in 0..4usize {
+            for swap_pair in [false, true] {
+                let mut tiles: Scramble = core::array::from_fn(|i| (i as u8 + 1) % 16);
+                let target_idx = hole_row * 4 + 3;
+                tiles.swap(15, target_idx);
+                if swap_pair {
+                    // Swap two non-zero tiles in row 0 (or row 1 if hole is in row 0).
+                    let a = if hole_row == 0 { 4 } else { 0 };
+                    tiles.swap(a, a + 1);
+                }
+                let explanation = why(&tiles);
+                let (left, rest) = explanation
+                    .split_once(" inversions + hole in row ")
+                    .expect("expected inversions + hole row");
+                let (row_str, tail) = rest.split_once(" = ").expect("expected sum");
+                let (sum_str, parity_tail) =
+                    tail.split_once(", which is ").expect("expected parity");
+                let inversions: usize = left.parse().expect("inversions integer");
+                let printed_row: usize = row_str.parse().expect("1-based row integer");
+                let printed_sum: usize = sum_str.parse().expect("printed sum integer");
+                assert_eq!(printed_row, hole_row + 1);
+                assert_eq!(inversions + printed_row, printed_sum);
+                if solvable(&tiles) {
+                    assert_eq!(printed_sum % 2, 0);
+                    assert_eq!(parity_tail, "even: solvable");
+                } else {
+                    assert_eq!(printed_sum % 2, 1);
+                    assert_eq!(parity_tail, "odd: stuck forever");
+                }
+            }
+        }
+        // Seeds 1 to 3 keep deterministic verdicts and self-consistent sums.
+        for seed in 1..=3u64 {
+            for round in 0..5u64 {
+                let tiles = deal(seed, round);
+                let explanation = why(&tiles);
+                let (left, rest) = explanation
+                    .split_once(" inversions + hole in row ")
+                    .expect("format");
+                let (row_str, tail) = rest.split_once(" = ").expect("sum");
+                let (sum_str, _) = tail.split_once(", which is ").expect("parity");
+                let inversions: usize = left.parse().unwrap();
+                let printed_row: usize = row_str.parse().unwrap();
+                let printed_sum: usize = sum_str.parse().unwrap();
+                assert_eq!(inversions + printed_row, printed_sum);
+            }
+        }
     }
 }
