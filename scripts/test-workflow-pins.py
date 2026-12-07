@@ -35,7 +35,22 @@ MULTI_VERSION_ALLOWED = {}
 
 def action_step(lines: list[str], start: int) -> list[str]:
     """Return one action step, including its indented configuration."""
-    indent = len(lines[start]) - len(lines[start].lstrip())
+    first = lines[start]
+    indent = len(first) - len(first.lstrip())
+    if not first.lstrip().startswith("- "):
+        # `uses:` follows another step key such as `- if:`, so sibling keys
+        # like `with:` sit at the same indent until the next list item.
+        end = start + 1
+        while end < len(lines):
+            line = lines[end]
+            stripped = line.lstrip()
+            if stripped and (
+                len(line) - len(stripped) < indent
+                or stripped.startswith("- ")
+            ):
+                break
+            end += 1
+        return lines[start:end]
     end = start + 1
     while end < len(lines):
         line = lines[end]
@@ -135,6 +150,42 @@ class PinTests(unittest.TestCase):
                 f"{path.name} still updates apt directly, so a Chrome hash "
                 f"mismatch can fail the job before any Numinous code runs",
             )
+
+    def test_every_workflow_rust_toolchain_matches_rust_toolchain_toml(self):
+        toolchain_toml = (ROOT / "rust-toolchain.toml").read_text(encoding="utf-8")
+        channel_match = re.search(
+            r'(?m)^channel\s*=\s*"([^"]+)"\s*$', toolchain_toml
+        )
+        self.assertIsNotNone(
+            channel_match, "rust-toolchain.toml must declare channel"
+        )
+        assert channel_match is not None
+        expected = channel_match.group(1)
+        checked = 0
+        for path in workflow_files():
+            lines = path.read_text(encoding="utf-8").splitlines()
+            for number, line in enumerate(lines, 1):
+                if "uses: dtolnay/rust-toolchain@" not in line:
+                    continue
+                step = action_step(lines, number - 1)
+                step_text = "\n".join(step)
+                tc_match = re.search(r"(?m)^\s*toolchain:\s*(\S+)\s*$", step_text)
+                self.assertIsNotNone(
+                    tc_match,
+                    f"{path.name}:{number} must pin a toolchain input matching "
+                    f"rust-toolchain.toml ({expected})",
+                )
+                assert tc_match is not None
+                self.assertEqual(
+                    tc_match.group(1),
+                    expected,
+                    f"{path.name}:{number} pins Rust {tc_match.group(1)} while "
+                    f"rust-toolchain.toml pins {expected}",
+                )
+                checked += 1
+        self.assertGreater(
+            checked, 0, "no dtolnay/rust-toolchain steps found to check"
+        )
 
 
 class RoundtripJobTests(unittest.TestCase):

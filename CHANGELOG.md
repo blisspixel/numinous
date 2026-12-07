@@ -19,6 +19,13 @@ project uses evidence-labeled milestones (see [ROADMAP.md](docs/ROADMAP.md)), no
   board. Compare pairs of strings, try the optional challenge, and pass the
   board code between the App, CLI and MCP.
 
+### Security
+- The dependency lock now uses `serde_json` 1.0.157, resolving
+  [RUSTSEC-2026-0649](https://rustsec.org/advisories/RUSTSEC-2026-0649) and
+  [RUSTSEC-2026-0650](https://rustsec.org/advisories/RUSTSEC-2026-0650).
+  Rebuild App and MCP together because `Cargo.lock` contributes to their
+  replay compatibility fingerprint.
+
 ### Fixed
 - The native window title follows the Cabinet, games and pause menu. Leaving a
   game restores the title of the place on screen.
@@ -83,6 +90,12 @@ project uses evidence-labeled milestones (see [ROADMAP.md](docs/ROADMAP.md)), no
   bounces.
 
 ### Changed
+- The pinned Rust toolchain and compiler floor moved from 1.99.1 (`1.99`) to
+  1.100.1 (`1.100`) across `rust-toolchain.toml`, `Cargo.toml`, the workflows,
+  installers, and engineering docs. Workflow policy tests now require every
+  workflow Rust toolchain pin to match `rust-toolchain.toml`.
+- `AGENTS.md` adopts the shared agent-baseline v1 working agreements while
+  preserving the repository-specific seams, verification commands, and gates.
 - The README opens with The Overture, the Times Tables dial, and Studio.
   The MCP entrance and installation instructions follow those first moves. PLAY.md adds a rhythm two players
   can pass between visits, including in a local AgentCiv room.

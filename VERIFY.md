@@ -42,7 +42,7 @@ Broadcast pairing and replay receipts require matching build fingerprints.
 `Cargo.lock` contributes to that fingerprint. Rebuild App and MCP together after
 dependency updates, even when their package version stays the same.
 
-- **Rust** (edition 2024; pinned to 1.99.1 in `rust-toolchain.toml`). That pin
+- **Rust** (edition 2024; pinned to 1.100.1 in `rust-toolchain.toml`). That pin
   is the compiler floor. CI does not keep a second, older compiler. Install
   from <https://rustup.rs>. On Windows, cargo lands in
   `%USERPROFILE%\.cargo\bin`; if a fresh shell does not see `cargo`, add that
