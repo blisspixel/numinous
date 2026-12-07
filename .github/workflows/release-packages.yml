@@ -110,24 +110,24 @@ jobs:
           no_gh_bin="$(mktemp -d "${TMPDIR:-/tmp}/numinous-no-gh-bin.XXXXXX")"
           rm -rf "$no_gh_home"
           python3 -c '
-import os, pathlib, sys
-dst = pathlib.Path(sys.argv[1])
-for entry in os.environ.get("PATH", "").split(os.pathsep):
-    if not entry:
-        continue
-    src_dir = pathlib.Path(entry)
-    if not src_dir.is_dir():
-        continue
-    for item in src_dir.iterdir():
-        if item.name == "gh":
-            continue
-        link = dst / item.name
-        if not link.exists() and not link.is_symlink():
-            try:
-                link.symlink_to(item)
-            except OSError:
-                pass
-' "$no_gh_bin"
+          import os, pathlib, sys
+          dst = pathlib.Path(sys.argv[1])
+          for entry in os.environ.get("PATH", "").split(os.pathsep):
+              if not entry:
+                  continue
+              src_dir = pathlib.Path(entry)
+              if not src_dir.is_dir():
+                  continue
+              for item in src_dir.iterdir():
+                  if item.name == "gh":
+                      continue
+                  link = dst / item.name
+                  if not link.exists() and not link.is_symlink():
+                      try:
+                          link.symlink_to(item)
+                      except OSError:
+                          pass
+          ' "$no_gh_bin"
           if PATH="$no_gh_bin" command -v gh >/dev/null 2>&1; then
             echo "gh must not be visible in no-gh PATH" >&2
             exit 1
