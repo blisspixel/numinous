@@ -29,3 +29,8 @@ A tag during the `ubuntu-latest` migration does not change the Linux package
 floor by surprise. Players on macOS 14 and earlier are outside the published
 packages. Dropping the Intel package is a later decision, dated by that
 runner's retirement.
+
+Amendment, 2026-12-07: release packaging moved to the current `macos-26` and
+`macos-26-intel` hosted runners while keeping `MACOSX_DEPLOYMENT_TARGET` at
+15.0 and Linux packaging on `ubuntu-24.04` (glibc 2.39). Raising the macOS or
+glibc runtime floors remains a separate product decision.

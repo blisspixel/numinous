@@ -49,9 +49,8 @@ dependency updates, even when their package version stays the same.
   to `PATH`.
 - **Published packages** run on Ubuntu 24.04 or newer (glibc 2.39), macOS 15
   Sequoia or newer, and 64-bit Windows. Apple silicon and Intel packages are
-  both built and smoked on macOS 15, with `MACOSX_DEPLOYMENT_TARGET` set to
-  15.0. The Intel package stays through the `macos-15-intel` runner, which
-  GitHub retires in August 2027.
+  both built and smoked on macOS 26 runners (`macos-26` and `macos-26-intel`),
+  with `MACOSX_DEPLOYMENT_TARGET` set to 15.0.
 - Optional, for the local coverage gate: `cargo install cargo-llvm-cov`.
 - Optional, for the local supply-chain gate: `cargo install cargo-deny`.
 - **Python 3.11 or newer**, for the 0.4 study runner and collector regressions.

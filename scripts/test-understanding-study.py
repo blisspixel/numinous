@@ -351,8 +351,8 @@ def cohort_records(
     selected_orders: dict[str, range] | None = None,
 ) -> list[dict]:
     selected_orders = selected_orders or {
-        "gpt-5.6-sol": range(1, 11),
-        "gpt-5.6-terra": range(1, 11),
+        "gpt-6.2-sol": range(1, 11),
+        "gpt-6.1-terra": range(1, 11),
     }
     records: list[dict] = []
     for pair in manifest["pairs"]:
@@ -1182,8 +1182,8 @@ class CohortAnalysisTests(unittest.TestCase):
             self.bank,
             self.manifest,
             selected_orders={
-                "gpt-5.6-sol": range(2, 12),
-                "gpt-5.6-terra": range(1, 11),
+                "gpt-6.2-sol": range(2, 12),
+                "gpt-6.1-terra": range(1, 11),
             },
         )
         reused_context = next(
@@ -1467,7 +1467,7 @@ class CohortAnalysisTests(unittest.TestCase):
         self.assertLessEqual(pair["pairedImmediateDifference"], 0.0)
         missing = report["sensitivity"]["missingData"]
         self.assertTrue(missing["interruptionCeiling"]["met"])
-        self.assertEqual(missing["completeCase"]["pairsByModelFamily"]["gpt-5.6-sol"], 9)
+        self.assertEqual(missing["completeCase"]["pairsByModelFamily"]["gpt-6.2-sol"], 9)
 
     def test_interrupted_retained_reveal_must_match_the_pair(self) -> None:
         records = cohort_records(self.bank, self.manifest)
@@ -1571,8 +1571,8 @@ class CohortAnalysisTests(unittest.TestCase):
             self.bank,
             self.manifest,
             selected_orders={
-                "gpt-5.6-sol": range(2, 12),
-                "gpt-5.6-terra": range(1, 11),
+                "gpt-6.2-sol": range(2, 12),
+                "gpt-6.1-terra": range(1, 11),
             },
         )
         records.insert(
@@ -1831,6 +1831,85 @@ class CohortAnalysisTests(unittest.TestCase):
             study.analyze_events(
                 self.manifest, self.bank, records, bootstrap_resamples=100
             )
+
+
+class OperatingCharacteristicsTests(unittest.TestCase):
+    """Verify the pre-registration operating-characteristics simulator."""
+
+    def test_fixed_seed_reproduces_pass_probabilities_and_table(self) -> None:
+        first = study.simulate_operating_characteristics(
+            effects_points=(0.0, 5.0, 10.0, 15.0, 20.0),
+            pairs_per_family=10,
+            min_improvement_points=10.0,
+            control_rate=0.45,
+            heterogeneity="medium",
+            interruption_rate=0.0,
+            cohorts=300,
+            bootstrap_resamples=400,
+            seed=study.OPERATING_CHARACTERISTICS_SEED,
+        )
+        second = study.simulate_operating_characteristics(
+            effects_points=(0.0, 5.0, 10.0, 15.0, 20.0),
+            pairs_per_family=10,
+            min_improvement_points=10.0,
+            control_rate=0.45,
+            heterogeneity="medium",
+            interruption_rate=0.0,
+            cohorts=300,
+            bootstrap_resamples=400,
+            seed=study.OPERATING_CHARACTERISTICS_SEED,
+        )
+        self.assertEqual(first, second)
+        by_effect = {
+            row["trueImprovementPoints"]: row["passProbability"]
+            for row in first["rows"]
+        }
+        self.assertLessEqual(by_effect[0.0], 0.06)
+        self.assertLess(by_effect[0.0], by_effect[5.0])
+        self.assertLess(by_effect[5.0], by_effect[10.0])
+        self.assertLess(by_effect[10.0], by_effect[15.0])
+        self.assertLess(by_effect[15.0], by_effect[20.0])
+        self.assertGreaterEqual(by_effect[10.0], 0.35)
+        self.assertLessEqual(by_effect[10.0], 0.58)
+        self.assertGreaterEqual(by_effect[20.0], 0.88)
+        table = study.format_operating_characteristics_table(first)
+        self.assertIn("| True improvement | P(gate passes) |", table)
+        self.assertIn("| 10 points |", table)
+
+    def test_cli_subcommand_emits_valid_json_and_respects_interruptions(self) -> None:
+        proc = subprocess.run(
+            [
+                sys.executable,
+                str(RUNNER),
+                "operating-characteristics",
+                "--effects",
+                "0,10,20",
+                "--cohorts",
+                "120",
+                "--bootstrap-resamples",
+                "200",
+                "--interruption-rate",
+                "0.25",
+                "--json",
+            ],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        payload = json.loads(proc.stdout)
+        self.assertEqual(payload["assumptions"]["pairsPerFamily"], 10)
+        self.assertEqual(payload["assumptions"]["interruptionRate"], 0.25)
+        self.assertEqual(len(payload["rows"]), 3)
+        for row in payload["rows"]:
+            self.assertLess(row["criterion6PassProbability"], 0.5)
+
+    def test_invalid_assumptions_are_rejected(self) -> None:
+        with self.assertRaises(study.StudyError):
+            study.simulate_operating_characteristics(control_rate=0.0)
+        with self.assertRaises(study.StudyError):
+            study.simulate_operating_characteristics(heterogeneity="extreme")
+        with self.assertRaises(study.StudyError):
+            study.simulate_operating_characteristics(interruption_rate=1.5)
 
 
 if __name__ == "__main__":
