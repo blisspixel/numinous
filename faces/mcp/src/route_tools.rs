@@ -236,9 +236,12 @@ fn town_schema() -> Value {
 }
 
 fn request_schema() -> Value {
-    let snapshot = object_schema(
+    let mut snapshot = object_schema(
         json!({"revision":{"type":"integer","minimum":0},"current":town_schema(),"undo":{"type":"array","maxItems":MAX_ROUTE_UNDO,"items":town_schema()},"trace":{"oneOf":[{"type":"null"},object_schema(json!({"revision":{"type":"integer","minimum":0},"townIdentity":{"type":"array","minItems":32,"maxItems":32,"items":{"type":"integer","minimum":0,"maximum":255}},"from":bounded_index(),"to":bounded_index(),"cursor":{"type":"integer","minimum":0}}),&["revision","townIdentity","from","to","cursor"])]},"choices":{"oneOf":[{"type":"null"},object_schema(json!({"revision":{"type":"integer","minimum":0},"townIdentity":{"type":"array","minItems":32,"maxItems":32,"items":{"type":"integer","minimum":0,"maximum":255}},"cursor":{"type":"integer","minimum":0}}),&["revision","townIdentity","cursor"])]}}),
         &["revision", "current", "undo", "trace"],
+    );
+    snapshot["description"] = json!(
+        "Caller-carried working state returned by a previous route_lab call to continue editing or playback."
     );
     let mut actions = Vec::new();
     for name in ["evaluate", "greedy", "improve", "undo"] {
@@ -292,7 +295,19 @@ fn request_schema() -> Value {
     ));
     actions.push(json!({"type":"string","enum":["open","remix","save"]}));
     object_schema(
-        json!({"snapshot":snapshot,"capsule":{"type":"string","minLength":1,"maxLength":MAX_ROUTE_CAPSULE_BYTES},"action":{"oneOf":actions}}),
+        json!({
+            "snapshot": snapshot,
+            "capsule": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": MAX_ROUTE_CAPSULE_BYTES,
+                "description": "Canonical NUMINOUS_ROUTE 1 text used with action open or remix, or passed alongside save to retain parent identity."
+            },
+            "action": {
+                "description": "One route editing, evaluation, search playback, or creation action to apply to the street network.",
+                "oneOf": actions
+            }
+        }),
         &[],
     )
 }

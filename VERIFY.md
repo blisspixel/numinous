@@ -256,8 +256,17 @@ commit:
 
 The ordinary installers enforce this policy for downloaded binary and soundtrack
 archives before extraction. They resolve the tag commit through repository Git
-objects and verify the published provenance bundle with GitHub CLI. Explicitly
-supplied local packaging fixtures remain caller-trusted; see the
+objects, verify the published provenance bundle with GitHub CLI, and write
+`verification=gh attestation` to `$NUMINOUS_HOME/.provenance-receipt`.
+When GitHub CLI is not installed, the documented download-first path
+(`--archive` / `--attested-sha256` and `--soundtrack` /
+`--attested-soundtrack-sha256`, or PowerShell `-Archive`, `-AttestedSha256`,
+`-Soundtrack`, `-AttestedSoundtrackSha256`) verifies each archive against the
+user-confirmed digest from GitHub's attestations page (plus any sibling
+`.sha256` sidecar), verifies the closed payload manifest, refuses on missing or
+mismatched digests without modifying the install root, and records
+`verification=user-confirmed attested digest` in `.provenance-receipt`.
+Explicitly supplied internal packaging fixtures remain caller-trusted; see the
 [installation manual](https://github.com/blisspixel/numinous/blob/main/docs/PLAYING.md#for-humans).
 
 ```

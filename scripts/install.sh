@@ -17,6 +17,7 @@
 # ~/.numinous-preferences stay yours.
 #
 # Options: --uninstall, --no-modify-path, --adopt-legacy, --source,
+# --archive, --attested-sha256, --soundtrack, --attested-soundtrack-sha256,
 # --self-test, --help.
 # Set NUMINOUS_HOME to install somewhere other than ~/.numinous.
 set -eu
@@ -449,6 +450,104 @@ assert_archive_checksum() (
     printf '%s' "$expected"
 )
 
+normalize_sha256_digest() {
+    raw="$1"
+    label="$2"
+    raw="${raw#sha256:}"
+    raw="${raw#SHA256:}"
+    normalized="$(printf '%s' "$raw" | tr 'A-F' 'a-f')"
+    [ "${#normalized}" -eq 64 ] || fail "$label must be a 64-character SHA-256 hex digest"
+    case "$normalized" in
+        *[!0-9a-f]*) fail "$label must be a 64-character SHA-256 hex digest" ;;
+    esac
+    printf '%s' "$normalized"
+}
+
+resolve_input_path() {
+    provided="$1"
+    label="$2"
+    case "$provided" in
+        /*) resolved="$provided" ;;
+        *) resolved="$INVOCATION_DIR/$provided" ;;
+    esac
+    [ -f "$resolved" ] && [ ! -L "$resolved" ] \
+        || fail "$label is not an ordinary file: $provided"
+    printf '%s' "$resolved"
+}
+
+no_gh_guidance_message() {
+    reason="$1"
+    tag="${2:-<tag>}"
+    target="$3"
+    payload_file="numinous-$tag-$target.tar.gz"
+    soundtrack_file="numinous-$tag-soundtrack.tar.gz"
+    printf '%s\n' \
+        "$reason" \
+        "Or use the download-first path without GitHub CLI:" \
+        "  1. Download $payload_file and $soundtrack_file from:" \
+        "     $REPO_URL/releases" \
+        "  2. Confirm both sha256 digests and the release-attest.yml signer at:" \
+        "     $REPO_URL/attestations" \
+        "  3. Run:" \
+        "     sh install.sh --archive $payload_file --attested-sha256 <payload-sha256> --soundtrack $soundtrack_file --attested-soundtrack-sha256 <soundtrack-sha256>" \
+        "Nothing was installed."
+}
+
+infer_tag_from_archive_name() {
+    archive_base="$(basename "$1")"
+    target="$2"
+    suffix="-$target.tar.gz"
+    case "$archive_base" in
+        numinous-*"$suffix")
+            inferred="${archive_base#numinous-}"
+            inferred="${inferred%"$suffix"}"
+            printf '%s' "$inferred" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$' \
+                || fail "archive filename does not contain a valid release tag: $archive_base"
+            printf '%s' "$inferred"
+            ;;
+        *)
+            fail "archive filename must match numinous-<tag>-$target.tar.gz (got $archive_base)"
+            ;;
+    esac
+}
+
+assert_attested_archive_digest() (
+    archive_path="$1"
+    expected_hex="$2"
+    archive_name="$3"
+    [ -f "$archive_path" ] && [ ! -L "$archive_path" ] \
+        || fail "the supplied archive is not an ordinary file: $archive_path"
+    actual="$(sha256_file "$archive_path")"
+    [ "$actual" = "$expected_hex" ] \
+        || fail "attested SHA-256 mismatch for $archive_name (expected $expected_hex, got $actual); nothing was installed"
+    sidecar="$archive_path.sha256"
+    if [ -e "$sidecar" ] || [ -L "$sidecar" ]; then
+        sidecar_hex="$(read_archive_checksum "$sidecar" "$archive_name")"
+        [ "$sidecar_hex" = "$expected_hex" ] \
+            || fail "published checksum sidecar does not match attested SHA-256 for $archive_name; nothing was installed"
+    fi
+    printf '%s' "$actual"
+)
+
+write_provenance_receipt() (
+    tag="$1"
+    verification="$2"
+    payload_hash="$3"
+    soundtrack_hash="$4"
+    receipt_stage="$(mktemp "$NUMINOUS_HOME/.provenance-receipt.XXXXXX")" \
+        || fail "could not stage the provenance receipt"
+    trap 'rm -f -- "$receipt_stage"' EXIT HUP INT TERM
+    {
+        printf 'release=%s\n' "$tag"
+        printf 'verification=%s\n' "$verification"
+        printf 'payload_sha256=%s\n' "$payload_hash"
+        printf 'soundtrack_sha256=%s\n' "$soundtrack_hash"
+    } >"$receipt_stage"
+    mv -f -- "$receipt_stage" "$NUMINOUS_HOME/.provenance-receipt"
+    receipt_stage=''
+    trap - EXIT HUP INT TERM
+)
+
 assert_payload_manifest() (
     root="$1"
     [ -d "$root" ] && [ ! -L "$root" ] \
@@ -709,9 +808,14 @@ assert_release_provenance() (
     bundle="$2"
     tag="$3"
     revision="$4"
-    have gh || fail "install GitHub CLI (gh) to verify release provenance, then retry"
+    target="${RELEASE_TARGET:-<target>}"
+    have gh || fail "$(no_gh_guidance_message \
+        "install GitHub CLI (gh) to verify release provenance, then retry." \
+        "$tag" "$target")"
     gh_attestation_can_verify \
-        || fail "your GitHub CLI is too old to verify release provenance; update gh (needs gh attestation verify with --source-digest, --signer-digest, and --deny-self-hosted-runners) and retry. Nothing was installed."
+        || fail "$(no_gh_guidance_message \
+            "your GitHub CLI is too old to verify release provenance; update gh (needs gh attestation verify with --source-digest, --signer-digest, and --deny-self-hosted-runners) and retry." \
+            "$tag" "$target")"
     gh attestation verify "$archive" --bundle "$bundle" \
         --hostname github.com --repo "$REPO" \
         --predicate-type https://slsa.dev/provenance/v1 \
@@ -762,10 +866,67 @@ installed_soundtrack_is_current() (
     [ "$(soundtrack_content_hash "$SOUNDTRACK_PATH")" = "$expected_content_hash" ]
 )
 
+installed_soundtrack_is_verified() (
+    [ -d "$SOUNDTRACK_PATH" ] && [ ! -L "$SOUNDTRACK_PATH" ] || return 1
+    receipt="$SOUNDTRACK_PATH/.archive.sha256"
+    [ -f "$receipt" ] && [ ! -L "$receipt" ] || return 1
+    receipt_hash="$(tr -d '\r\n' <"$receipt")"
+    [ "${#receipt_hash}" -eq 64 ] || return 1
+    case "$receipt_hash" in *[!0-9a-f]*) return 1 ;; esac
+    assert_payload_manifest "$SOUNDTRACK_PATH" >/dev/null 2>&1 || return 1
+    soundtrack_content_hash "$SOUNDTRACK_PATH" >/dev/null 2>&1
+)
+
 prepare_release_metadata() {
-    if [ -z "$RELEASE_TAG" ]; then RELEASE_TAG="$(latest_release_tag)"; fi
-    printf '%s' "$RELEASE_TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$' \
-        || fail "the requested release tag is unsafe"
+    RELEASE_TARGET="$(release_target)"
+    RELEASE_REVISION=''
+    LOCAL_ARCHIVE_PATH=''
+    LOCAL_SOUNDTRACK_PATH=''
+    PROVENANCE_VERIFICATION='gh attestation'
+
+    if [ -n "$LOCAL_ARCHIVE" ] || [ -n "$ATTESTED_SHA256" ] \
+        || [ -n "$LOCAL_SOUNDTRACK" ] || [ -n "$ATTESTED_SOUNDTRACK_SHA256" ]; then
+        if [ -n "$RELEASE_ARCHIVE" ] || [ -n "$RELEASE_CHECKSUM" ] \
+            || [ -n "$SOUNDTRACK_ARCHIVE" ] || [ -n "$SOUNDTRACK_CHECKSUM" ] \
+            || [ -n "$SOUNDTRACK_CONTENT_CHECKSUM" ]; then
+            fail "--archive options cannot be combined with internal release fixture options"
+        fi
+        [ -n "$LOCAL_ARCHIVE" ] \
+            || fail "--attested-sha256 and --soundtrack require --archive <file>; nothing was installed"
+        [ -n "$ATTESTED_SHA256" ] \
+            || fail "--archive requires --attested-sha256 <hex> confirmed against $REPO_URL/attestations; nothing was installed"
+        if { [ -n "$LOCAL_SOUNDTRACK" ] && [ -z "$ATTESTED_SOUNDTRACK_SHA256" ]; } \
+            || { [ -z "$LOCAL_SOUNDTRACK" ] && [ -n "$ATTESTED_SOUNDTRACK_SHA256" ]; }; then
+            fail "--soundtrack and --attested-soundtrack-sha256 must be supplied together; nothing was installed"
+        fi
+        ATTESTED_SHA256="$(normalize_sha256_digest "$ATTESTED_SHA256" "--attested-sha256")" \
+            || return 1
+        LOCAL_ARCHIVE_PATH="$(resolve_input_path "$LOCAL_ARCHIVE" "--archive")" \
+            || return 1
+        if [ -z "$RELEASE_TAG" ]; then
+            RELEASE_TAG="$(infer_tag_from_archive_name "$LOCAL_ARCHIVE_PATH" "$RELEASE_TARGET")" \
+                || return 1
+        fi
+        printf '%s' "$RELEASE_TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$' \
+            || fail "the requested release tag is unsafe"
+        payload_name="numinous-$RELEASE_TAG-$RELEASE_TARGET.tar.gz"
+        assert_attested_archive_digest "$LOCAL_ARCHIVE_PATH" "$ATTESTED_SHA256" "$payload_name" >/dev/null \
+            || return 1
+        if [ -n "$LOCAL_SOUNDTRACK" ]; then
+            ATTESTED_SOUNDTRACK_SHA256="$(normalize_sha256_digest "$ATTESTED_SOUNDTRACK_SHA256" "--attested-soundtrack-sha256")" \
+                || return 1
+            LOCAL_SOUNDTRACK_PATH="$(resolve_input_path "$LOCAL_SOUNDTRACK" "--soundtrack")" \
+                || return 1
+            soundtrack_name="numinous-$RELEASE_TAG-soundtrack.tar.gz"
+            assert_attested_archive_digest "$LOCAL_SOUNDTRACK_PATH" "$ATTESTED_SOUNDTRACK_SHA256" "$soundtrack_name" >/dev/null \
+                || return 1
+        elif ! installed_soundtrack_is_verified; then
+            fail "no verified built-in soundtrack is installed yet; pass --soundtrack numinous-$RELEASE_TAG-soundtrack.tar.gz --attested-soundtrack-sha256 <hex>; nothing was installed"
+        fi
+        PROVENANCE_VERIFICATION='user-confirmed attested digest'
+        return 0
+    fi
+
     if { [ -n "$RELEASE_ARCHIVE" ] && [ -z "$RELEASE_CHECKSUM" ]; } \
         || { [ -z "$RELEASE_ARCHIVE" ] && [ -n "$RELEASE_CHECKSUM" ]; }; then
         fail "local release fixtures require matching archive and checksum paths"
@@ -776,11 +937,20 @@ prepare_release_metadata() {
         || [ -z "$SOUNDTRACK_CONTENT_CHECKSUM" ]; }; then
         fail "local soundtrack fixtures require matching archive and checksum paths"
     fi
-    RELEASE_TARGET="$(release_target)"
-    RELEASE_REVISION=''
+    if [ -z "$RELEASE_TAG" ]; then RELEASE_TAG="$(latest_release_tag)"; fi
+    printf '%s' "$RELEASE_TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$' \
+        || fail "the requested release tag is unsafe"
     if [ -z "$RELEASE_ARCHIVE" ] || [ -z "$SOUNDTRACK_ARCHIVE" ]; then
-        have gh || fail "install GitHub CLI (gh) to verify release provenance, then retry"
+        have gh || fail "$(no_gh_guidance_message \
+            "install GitHub CLI (gh) to verify release provenance, then retry." \
+            "$RELEASE_TAG" "$RELEASE_TARGET")"
         RELEASE_REVISION="$(release_revision "$RELEASE_TAG")"
+        gh_attestation_can_verify \
+            || fail "$(no_gh_guidance_message \
+                "your GitHub CLI is too old to verify release provenance; update gh (needs gh attestation verify with --source-digest, --signer-digest, and --deny-self-hosted-runners) and retry." \
+                "$RELEASE_TAG" "$RELEASE_TARGET")"
+    else
+        PROVENANCE_VERIFICATION='caller-supplied fixture'
     fi
 }
 
@@ -796,6 +966,35 @@ install_latest_release() (
     stage="$(mktemp -d "$NUMINOUS_HOME/.download.XXXXXX")" \
         || fail "could not create a release download directory"
     trap 'rm -rf -- "$stage"' EXIT HUP INT TERM
+
+    if [ -n "$LOCAL_ARCHIVE_PATH" ]; then
+        payload_path="$stage/$payload_name"
+        cp "$LOCAL_ARCHIVE_PATH" "$payload_path"
+        payload_hash="$(assert_attested_archive_digest "$payload_path" "$ATTESTED_SHA256" "$payload_name")"
+        say "Verified $payload_name against user-confirmed attested digest ($payload_hash)."
+        soundtrack_current=0
+        if [ -n "$LOCAL_SOUNDTRACK_PATH" ]; then
+            soundtrack_path="$stage/$soundtrack_name"
+            cp "$LOCAL_SOUNDTRACK_PATH" "$soundtrack_path"
+            soundtrack_hash="$(assert_attested_archive_digest "$soundtrack_path" "$ATTESTED_SOUNDTRACK_SHA256" "$soundtrack_name")"
+            say "Verified $soundtrack_name against user-confirmed attested digest ($soundtrack_hash)."
+        else
+            soundtrack_current=1
+            soundtrack_hash="$(tr -d '\r\n' <"$SOUNDTRACK_PATH/.archive.sha256")"
+            say "Keeping the verified built-in soundtrack already installed."
+        fi
+        rm -rf -- "$BINARY_PATH/radio"
+        install_release_payload "$payload_path" "$SOURCE_PATH" "$payload_root" \
+            "$payload_hash" "$tag" binaries "$target" '' ''
+        if [ "$soundtrack_current" -eq 0 ]; then
+            install_release_payload "$soundtrack_path" "$SOUNDTRACK_PATH" \
+                "$soundtrack_root" "$soundtrack_hash" "$tag" soundtrack all '' ''
+        fi
+        printf '%s\n' "$tag" >"$NUMINOUS_HOME/.installed-release"
+        write_provenance_receipt "$tag" "$PROVENANCE_VERIFICATION" "$payload_hash" "$soundtrack_hash"
+        exit 0
+    fi
+
     release_base="$REPO_URL/releases/download/$tag"
     bundle="$stage/provenance.jsonl"
     if [ -n "$revision" ]; then
@@ -853,6 +1052,7 @@ install_latest_release() (
             "$soundtrack_content_hash" "$soundtrack_revision"
     fi
     printf '%s\n' "$tag" >"$NUMINOUS_HOME/.installed-release"
+    write_provenance_receipt "$tag" "$PROVENANCE_VERIFICATION" "$payload_hash" "$soundtrack_hash"
 )
 
 verify_installed_cli() (
@@ -1281,6 +1481,10 @@ test_platform_launchers() {
 
 uninstall_options_are_clear() {
     [ "$SOURCE_MODE" -eq 0 ] \
+        && [ -z "$LOCAL_ARCHIVE" ] \
+        && [ -z "$ATTESTED_SHA256" ] \
+        && [ -z "$LOCAL_SOUNDTRACK" ] \
+        && [ -z "$ATTESTED_SOUNDTRACK_SHA256" ] \
         && [ -z "$RELEASE_ARCHIVE" ] \
         && [ -z "$RELEASE_CHECKSUM" ] \
         && [ -z "$SOUNDTRACK_ARCHIVE" ] \
@@ -1429,8 +1633,181 @@ test_release_provenance() (
     say "POSIX installer provenance policy: pass."
 )
 
+test_download_first_provenance() (
+    df_base="$(mktemp -d "${TMPDIR:-/tmp}/numinous-df-test.XXXXXX")" \
+        || fail "download-first self-test: could not create temp dir"
+    trap 'rm -rf -- "$df_base"' EXIT HUP INT TERM
+    os=linux
+    release_target() { printf '%s' x86_64-unknown-linux-gnu; }
+
+    # 1. No gh and no archive stops with download-first instructions and creates nothing.
+    no_gh_home="$df_base/no-gh-home"
+    if (
+        NUMINOUS_HOME="$no_gh_home"
+        SOURCE_PATH="$no_gh_home/src"
+        BINARY_PATH="$no_gh_home/bin"
+        SOUNDTRACK_PATH="$no_gh_home/soundtrack"
+        LOCAL_ARCHIVE='' ATTESTED_SHA256='' LOCAL_SOUNDTRACK='' ATTESTED_SOUNDTRACK_SHA256=''
+        RELEASE_ARCHIVE='' RELEASE_CHECKSUM='' SOUNDTRACK_ARCHIVE='' SOUNDTRACK_CHECKSUM='' SOUNDTRACK_CONTENT_CHECKSUM=''
+        RELEASE_TAG='v1.2.3'
+        have() { return 1; }
+        prepare_release_metadata
+    ) >"$df_base/no-gh-out" 2>&1; then
+        fail "download-first self-test: missing gh without --archive was accepted"
+    fi
+    grep -Fq 'numinous-v1.2.3-x86_64-unknown-linux-gnu.tar.gz' "$df_base/no-gh-out" \
+        && grep -Fq "$REPO_URL/releases" "$df_base/no-gh-out" \
+        && grep -Fq "$REPO_URL/attestations" "$df_base/no-gh-out" \
+        && grep -Fq -- '--archive' "$df_base/no-gh-out" \
+        && [ ! -e "$no_gh_home" ] \
+        || fail "download-first self-test: missing gh message lacked instructions or created files"
+
+    # Build a valid payload archive and soundtrack archive for local-archive tests.
+    pkg_dir="$df_base/pkg"
+    payload_root="numinous-v1.2.3-x86_64-unknown-linux-gnu"
+    soundtrack_root="numinous-v1.2.3-soundtrack"
+    mkdir -p "$pkg_dir/$payload_root/bin" "$pkg_dir/$soundtrack_root/radio"
+    printf '%s\n' '#!/bin/sh' 'echo numinous 1.2.3' >"$pkg_dir/$payload_root/bin/numinous"
+    printf '%s\n' 'play' >"$pkg_dir/$payload_root/PLAY.md"
+    cat >"$pkg_dir/$payload_root/RELEASE.json" <<'EOF'
+{
+  "schema": "numinous.release",
+  "schemaVersion": 1,
+  "tag": "v1.2.3",
+  "kind": "binaries",
+  "target": "x86_64-unknown-linux-gnu",
+  "commit": "0123456789012345678901234567890123456789"
+}
+EOF
+    {
+        printf '%s  PLAY.md\n' "$(sha256_file "$pkg_dir/$payload_root/PLAY.md")"
+        printf '%s  RELEASE.json\n' "$(sha256_file "$pkg_dir/$payload_root/RELEASE.json")"
+        printf '%s  bin/numinous\n' "$(sha256_file "$pkg_dir/$payload_root/bin/numinous")"
+    } >"$pkg_dir/$payload_root/MANIFEST.sha256"
+    payload_archive="$df_base/$payload_root.tar.gz"
+    (cd "$pkg_dir" && tar -czf "$payload_archive" "$payload_root")
+    payload_sha="$(sha256_file "$payload_archive")"
+    printf '%s  %s.tar.gz\n' "$payload_sha" "$payload_root" >"$payload_archive.sha256"
+
+    printf '%s\n' 'license' >"$pkg_dir/$soundtrack_root/radio/ASSET-LICENSE.txt"
+    printf '%s\n' 'mp3bytes' >"$pkg_dir/$soundtrack_root/radio/track.mp3"
+    cat >"$pkg_dir/$soundtrack_root/RELEASE.json" <<'EOF'
+{
+  "schema": "numinous.release",
+  "schemaVersion": 1,
+  "tag": "v1.2.3",
+  "kind": "soundtrack",
+  "target": "all",
+  "commit": "0123456789012345678901234567890123456789"
+}
+EOF
+    {
+        printf '%s  RELEASE.json\n' "$(sha256_file "$pkg_dir/$soundtrack_root/RELEASE.json")"
+        printf '%s  radio/ASSET-LICENSE.txt\n' "$(sha256_file "$pkg_dir/$soundtrack_root/radio/ASSET-LICENSE.txt")"
+        printf '%s  radio/track.mp3\n' "$(sha256_file "$pkg_dir/$soundtrack_root/radio/track.mp3")"
+    } >"$pkg_dir/$soundtrack_root/MANIFEST.sha256"
+    soundtrack_archive="$df_base/$soundtrack_root.tar.gz"
+    (cd "$pkg_dir" && tar -czf "$soundtrack_archive" "$soundtrack_root")
+    soundtrack_sha="$(sha256_file "$soundtrack_archive")"
+    printf '%s  %s.tar.gz\n' "$soundtrack_sha" "$soundtrack_root" >"$soundtrack_archive.sha256"
+
+    # 2. --archive without --attested-sha256 refuses and installs nothing.
+    no_digest_home="$df_base/no-digest-home"
+    if (
+        NUMINOUS_HOME="$no_digest_home"
+        SOURCE_PATH="$no_digest_home/src"
+        BINARY_PATH="$no_digest_home/bin"
+        SOUNDTRACK_PATH="$no_digest_home/soundtrack"
+        LOCAL_ARCHIVE="$payload_archive" ATTESTED_SHA256=''
+        LOCAL_SOUNDTRACK="$soundtrack_archive" ATTESTED_SOUNDTRACK_SHA256="$soundtrack_sha"
+        RELEASE_ARCHIVE='' RELEASE_CHECKSUM='' SOUNDTRACK_ARCHIVE='' SOUNDTRACK_CHECKSUM='' SOUNDTRACK_CONTENT_CHECKSUM=''
+        RELEASE_TAG=''
+        have() { [ "$1" != gh ] && command -v "$1" >/dev/null 2>&1; }
+        prepare_release_metadata
+    ) >/dev/null 2>&1; then
+        fail "download-first self-test: --archive without --attested-sha256 was accepted"
+    fi
+    [ ! -e "$no_digest_home" ] || fail "download-first self-test: missing digest created files"
+
+    # 3. --archive with mismatched --attested-sha256 refuses and installs nothing.
+    bad_digest_home="$df_base/bad-digest-home"
+    wrong_sha="$(printf '%064d' 0)"
+    [ "$wrong_sha" != "$payload_sha" ] || wrong_sha="$(printf '%064d' 1)"
+    if (
+        NUMINOUS_HOME="$bad_digest_home"
+        SOURCE_PATH="$bad_digest_home/src"
+        BINARY_PATH="$bad_digest_home/bin"
+        SOUNDTRACK_PATH="$bad_digest_home/soundtrack"
+        LOCAL_ARCHIVE="$payload_archive" ATTESTED_SHA256="$wrong_sha"
+        LOCAL_SOUNDTRACK="$soundtrack_archive" ATTESTED_SOUNDTRACK_SHA256="$soundtrack_sha"
+        RELEASE_ARCHIVE='' RELEASE_CHECKSUM='' SOUNDTRACK_ARCHIVE='' SOUNDTRACK_CHECKSUM='' SOUNDTRACK_CONTENT_CHECKSUM=''
+        RELEASE_TAG=''
+        have() { [ "$1" != gh ] && command -v "$1" >/dev/null 2>&1; }
+        prepare_release_metadata
+    ) >"$df_base/bad-digest-out" 2>&1; then
+        fail "download-first self-test: mismatched --attested-sha256 was accepted"
+    fi
+    grep -Fq 'attested SHA-256 mismatch' "$df_base/bad-digest-out" \
+        || fail "download-first self-test: mismatched digest did not report mismatch"
+    [ ! -e "$bad_digest_home" ] || fail "download-first self-test: mismatched digest created files"
+
+    # 4. --archive with matching digest (and sha256: prefix) and NO gh installs and writes receipt.
+    ok_home="$df_base/ok-home"
+    (
+        HOME="$df_base/df-home"
+        export HOME
+        mkdir -p "$HOME" "$ok_home"
+        chmod 700 "$HOME" "$ok_home" 2>/dev/null || self_test_without_posix_modes
+        claim_install_root "$ok_home"
+        NUMINOUS_HOME="$ok_home"
+        SOURCE_PATH="$ok_home/src"
+        BINARY_PATH="$ok_home/bin"
+        SOUNDTRACK_PATH="$ok_home/soundtrack"
+        LOCAL_ARCHIVE="$payload_archive" ATTESTED_SHA256="sha256:$payload_sha"
+        LOCAL_SOUNDTRACK="$soundtrack_archive" ATTESTED_SOUNDTRACK_SHA256="$soundtrack_sha"
+        RELEASE_ARCHIVE='' RELEASE_CHECKSUM='' SOUNDTRACK_ARCHIVE='' SOUNDTRACK_CHECKSUM='' SOUNDTRACK_CONTENT_CHECKSUM=''
+        RELEASE_TAG=''
+        have() { [ "$1" != gh ] && command -v "$1" >/dev/null 2>&1; }
+        prepare_release_metadata
+        [ "$PROVENANCE_VERIFICATION" = 'user-confirmed attested digest' ] \
+            || fail "download-first self-test: wrong verification mode: $PROVENANCE_VERIFICATION"
+        install_latest_release
+    ) >"$df_base/ok-output" 2>&1 || {
+        cat "$df_base/ok-output" >&2
+        fail "download-first self-test: matching attested archive was rejected"
+    }
+    grep -Fq 'user-confirmed attested digest' "$df_base/ok-output" \
+        && grep -Fqx 'verification=user-confirmed attested digest' "$ok_home/.provenance-receipt" \
+        && grep -Fqx "payload_sha256=$payload_sha" "$ok_home/.provenance-receipt" \
+        && grep -Fqx "soundtrack_sha256=$soundtrack_sha" "$ok_home/.provenance-receipt" \
+        && [ -f "$ok_home/src/bin/numinous" ] \
+        && [ -f "$ok_home/soundtrack/radio/track.mp3" ] \
+        || fail "download-first self-test: install output or receipt was incomplete"
+
+    # 5. Mismatched sibling .sha256 sidecar is rejected even if archive matches attested digest.
+    printf '%s  %s.tar.gz\n' "$wrong_sha" "$payload_root" >"$payload_archive.sha256"
+    if (
+        NUMINOUS_HOME="$df_base/sidecar-home"
+        SOURCE_PATH="$df_base/sidecar-home/src"
+        BINARY_PATH="$df_base/sidecar-home/bin"
+        SOUNDTRACK_PATH="$df_base/sidecar-home/soundtrack"
+        LOCAL_ARCHIVE="$payload_archive" ATTESTED_SHA256="$payload_sha"
+        LOCAL_SOUNDTRACK="$soundtrack_archive" ATTESTED_SOUNDTRACK_SHA256="$soundtrack_sha"
+        RELEASE_ARCHIVE='' RELEASE_CHECKSUM='' SOUNDTRACK_ARCHIVE='' SOUNDTRACK_CHECKSUM='' SOUNDTRACK_CONTENT_CHECKSUM=''
+        RELEASE_TAG=''
+        have() { [ "$1" != gh ] && command -v "$1" >/dev/null 2>&1; }
+        prepare_release_metadata
+    ) >"$df_base/sidecar-out" 2>&1; then
+        fail "download-first self-test: mismatched sibling sidecar was accepted"
+    fi
+    grep -Fq 'sidecar does not match attested SHA-256' "$df_base/sidecar-out" \
+        || fail "download-first self-test: mismatched sidecar gave wrong error"
+    say "POSIX download-first attested archive checks: pass."
+)
+
 run_self_test() {
     test_release_provenance
+    test_download_first_provenance
     have tar || fail "installer self-test requires tar"
     test_base="$(mktemp -d "${TMPDIR:-/tmp}/numinous-installer-test.XXXXXX")" \
         || fail "could not create the installer self-test directory"
@@ -1713,15 +2090,18 @@ run_self_test() {
 usage() {
     say "Numinous installer (macOS and Linux)."
     say ""
-    say "  install.sh                  install or update Numinous"
+    say "  install.sh                  install or update Numinous (verifies with gh)"
+    say "  install.sh --archive <file> --attested-sha256 <hex>"
+    say "             --soundtrack <file> --attested-soundtrack-sha256 <hex>"
+    say "                              install downloaded release archives after confirming"
+    say "                              their digests at $REPO_URL/attestations"
     say "  install.sh --uninstall      remove ~/.numinous and the PATH lines it added"
     say "  install.sh --no-modify-path install without editing any shell profile"
     say "  install.sh --adopt-legacy   explicitly migrate an older default-root install"
     say "  install.sh --source         build the current main branch from source"
     say ""
     say "NUMINOUS_HOME overrides the install root (default ~/.numinous)."
-    say "Downloaded archives require GitHub CLI (gh) and valid signed provenance."
-    say "Explicit local archive/checksum options are caller-trusted packaging inputs."
+    say "Downloaded archives require GitHub CLI (gh) or user-confirmed attested digests."
     say "Play history in ~/.numinous-journey and friends is never touched."
 }
 
@@ -1730,6 +2110,11 @@ MODIFY_PATH=1
 ADOPT_LEGACY=0
 SOURCE_MODE=0
 SELF_TEST=0
+LOCAL_ARCHIVE=''
+ATTESTED_SHA256=''
+LOCAL_SOUNDTRACK=''
+ATTESTED_SOUNDTRACK_SHA256=''
+PROVENANCE_VERIFICATION='gh attestation'
 RELEASE_ARCHIVE=''
 RELEASE_CHECKSUM=''
 SOUNDTRACK_ARCHIVE=''
@@ -1745,7 +2130,8 @@ while [ $# -gt 0 ]; do
         --adopt-legacy) ADOPT_LEGACY=1 ;;
         --source) SOURCE_MODE=1 ;;
         --self-test) SELF_TEST=1 ;;
-        --release-archive | --release-checksum | --soundtrack-archive | \
+        --archive | --attested-sha256 | --soundtrack | --attested-soundtrack-sha256 | \
+            --release-archive | --release-checksum | --soundtrack-archive | \
             --soundtrack-checksum | --soundtrack-content-checksum | \
             --release-tag | --wait-for-pid | \
             --delete-installer)
@@ -1753,6 +2139,10 @@ while [ $# -gt 0 ]; do
             shift
             [ $# -gt 0 ] || fail "$option needs a value"
             case "$option" in
+                --archive) LOCAL_ARCHIVE="$1" ;;
+                --attested-sha256) ATTESTED_SHA256="$1" ;;
+                --soundtrack) LOCAL_SOUNDTRACK="$1" ;;
+                --attested-soundtrack-sha256) ATTESTED_SOUNDTRACK_SHA256="$1" ;;
                 --release-archive) RELEASE_ARCHIVE="$1" ;;
                 --release-checksum) RELEASE_CHECKSUM="$1" ;;
                 --soundtrack-archive) SOUNDTRACK_ARCHIVE="$1" ;;
@@ -1778,11 +2168,13 @@ if [ "$SELF_TEST" -eq 1 ]; then
 fi
 
 if [ "$SOURCE_MODE" -eq 1 ] \
-    && { [ -n "$RELEASE_ARCHIVE" ] || [ -n "$RELEASE_CHECKSUM" ] \
+    && { [ -n "$LOCAL_ARCHIVE" ] || [ -n "$ATTESTED_SHA256" ] \
+        || [ -n "$LOCAL_SOUNDTRACK" ] || [ -n "$ATTESTED_SOUNDTRACK_SHA256" ] \
+        || [ -n "$RELEASE_ARCHIVE" ] || [ -n "$RELEASE_CHECKSUM" ] \
         || [ -n "$SOUNDTRACK_ARCHIVE" ] || [ -n "$SOUNDTRACK_CHECKSUM" ] \
         || [ -n "$SOUNDTRACK_CONTENT_CHECKSUM" ] \
         || [ -n "$RELEASE_TAG" ]; }; then
-    fail "--source cannot be combined with release fixture options"
+    fail "--source cannot be combined with release archive or fixture options"
 fi
 if [ "$UNINSTALL" -eq 1 ] && ! uninstall_options_are_clear; then
     fail "--uninstall cannot be combined with install or release options"
@@ -1856,14 +2248,14 @@ if [ "$UNINSTALL" -eq 1 ]; then
     exit 0
 fi
 
-# A downloader is needed for rustup and for the no-git source fallback.
+# A downloader is needed for online installs, rustup, and the source fallback.
 if have curl; then
     fetch_with_headers() { curl -fsSL -D "$3" "$1" -o "$2"; }
     fetch() { curl -fsSL "$1" -o "$2"; }
 elif have wget; then
     fetch_with_headers() { wget -S -O "$2" "$1" 2>"$3"; }
     fetch() { wget -qO "$2" "$1"; }
-else
+elif [ "$SOURCE_MODE" -eq 1 ] || [ -z "$LOCAL_ARCHIVE" ]; then
     fail "neither curl nor wget is installed; install one and re-run"
 fi
 
@@ -2038,6 +2430,7 @@ if [ "$SOURCE_MODE" -eq 1 ]; then
 else
     installed_release="$(cat "$NUMINOUS_HOME/.installed-release")"
     say "Installed release: $installed_release"
+    say "Provenance verification: $PROVENANCE_VERIFICATION"
     say "Update any time with: numinous update"
 fi
 say "Uninstall any time with: numinous uninstall"

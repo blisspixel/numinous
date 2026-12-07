@@ -354,6 +354,7 @@ class ReleaseWorkflowTests(unittest.TestCase):
             NIGHTLY_WORKFLOW_PATH: {
                 "am-qa": 30,
                 "regional-flashes": 60,
+                "post-stack-flashes": 60,
                 "interaction-flashes": 60,
                 "roundtrip": 45,
                 # Downloads and installs a published release on three systems;

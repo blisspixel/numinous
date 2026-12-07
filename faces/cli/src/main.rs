@@ -1203,12 +1203,12 @@ fn classify_managed_update(
 ) -> UpdateOutcome {
     let Some(help) = attestation_help else {
         return UpdateOutcome::Refused {
-            reason: "install GitHub CLI (gh) to verify release provenance, then retry. Nothing was installed.".to_string(),
+            reason: "install GitHub CLI (gh) to verify release provenance, then retry, or update via the download-first path using https://github.com/blisspixel/numinous/releases and https://github.com/blisspixel/numinous/attestations with install --archive and --attested-sha256. Nothing was installed.".to_string(),
         };
     };
     if !attestation_help_can_verify(help) {
         return UpdateOutcome::Refused {
-            reason: "your GitHub CLI is too old to verify release provenance; update gh (needs gh attestation verify with --source-digest, --signer-digest, and --deny-self-hosted-runners) and retry. Nothing was installed.".to_string(),
+            reason: "your GitHub CLI is too old to verify release provenance; update gh (needs gh attestation verify with --source-digest, --signer-digest, and --deny-self-hosted-runners) and retry, or update via the download-first path using https://github.com/blisspixel/numinous/releases and https://github.com/blisspixel/numinous/attestations with install --archive and --attested-sha256. Nothing was installed.".to_string(),
         };
     }
     let Some(latest) = latest_tag.filter(|tag| release_tag_is_safe(tag)) else {

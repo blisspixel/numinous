@@ -17,7 +17,8 @@
 # ~\.numinous-scores, ~\.numinous-cairn, ~\.numinous-journal, and
 # ~\.numinous-preferences stay yours.
 #
-# Options: -Uninstall, -NoModifyPath, -AdoptLegacy, -Source, -SelfTest,
+# Options: -Uninstall, -NoModifyPath, -AdoptLegacy, -Source, -Archive,
+# -AttestedSha256, -Soundtrack, -AttestedSoundtrackSha256, -SelfTest,
 # -ProtectDirectory. Set NUMINOUS_HOME to install somewhere other than
 # ~\.numinous. -ProtectDirectory applies this script's private-directory
 # policy to one existing directory and exits. It is how a test workspace
@@ -30,6 +31,10 @@ param(
     [switch]$Source,
     [switch]$SelfTest,
     [string]$ProtectDirectory = '',
+    [string]$Archive = '',
+    [string]$AttestedSha256 = '',
+    [string]$Soundtrack = '',
+    [string]$AttestedSoundtrackSha256 = '',
     [string]$ReleaseArchive = '',
     [string]$ReleaseChecksum = '',
     [string]$SoundtrackArchive = '',
@@ -189,6 +194,10 @@ if (-not [string]::IsNullOrWhiteSpace($ProtectDirectory)) {
     if ($AdoptLegacy) { $conflicting += '-AdoptLegacy' }
     if ($Source) { $conflicting += '-Source' }
     if ($SelfTest) { $conflicting += '-SelfTest' }
+    if ($Archive) { $conflicting += '-Archive' }
+    if ($AttestedSha256) { $conflicting += '-AttestedSha256' }
+    if ($Soundtrack) { $conflicting += '-Soundtrack' }
+    if ($AttestedSoundtrackSha256) { $conflicting += '-AttestedSoundtrackSha256' }
     if ($ReleaseArchive) { $conflicting += '-ReleaseArchive' }
     if ($ReleaseChecksum) { $conflicting += '-ReleaseChecksum' }
     if ($SoundtrackArchive) { $conflicting += '-SoundtrackArchive' }
@@ -349,6 +358,89 @@ function Assert-ArchiveChecksum(
         Fail "release archive checksum mismatch for $ArchiveName."
     }
     return $expected
+}
+
+function ConvertTo-NormalizedSha256([string]$Raw, [string]$Label) {
+    $trimmed = $Raw.Trim()
+    if ($trimmed.StartsWith('sha256:', [StringComparison]::OrdinalIgnoreCase)) {
+        $trimmed = $trimmed.Substring(7)
+    }
+    $normalized = $trimmed.ToLowerInvariant()
+    if ($normalized -cnotmatch '^[0-9a-f]{64}$') {
+        Fail "$Label must be a 64-character SHA-256 hex digest."
+    }
+    return $normalized
+}
+
+function Format-NoGhGuidance([string]$Reason, [string]$Tag, [string]$Target) {
+    $displayTag = if ([string]::IsNullOrEmpty($Tag)) { '<tag>' } else { $Tag }
+    $payloadFile = "numinous-$displayTag-$Target.zip"
+    $soundtrackFile = "numinous-$displayTag-soundtrack.tar.gz"
+    return @(
+        $Reason,
+        'Or use the download-first path without GitHub CLI:',
+        "  1. Download $payloadFile and $soundtrackFile from:",
+        "     $RepoUrl/releases",
+        '  2. Confirm both sha256 digests and the release-attest.yml signer at:',
+        "     $RepoUrl/attestations",
+        '  3. Run:',
+        "     .\install.ps1 -Archive $payloadFile -AttestedSha256 <payload-sha256> -Soundtrack $soundtrackFile -AttestedSoundtrackSha256 <soundtrack-sha256>",
+        'Nothing was installed.'
+    ) -join "`n"
+}
+
+function Get-TagFromArchiveName([string]$Path, [string]$Target) {
+    $archiveBase = [IO.Path]::GetFileName($Path)
+    $suffix = "-$Target.zip"
+    if (-not $archiveBase.StartsWith('numinous-', [StringComparison]::Ordinal) -or
+        -not $archiveBase.EndsWith($suffix, [StringComparison]::Ordinal)) {
+        Fail "archive filename must match numinous-<tag>-$Target.zip (got $archiveBase)."
+    }
+    $inferred = $archiveBase.Substring(9, $archiveBase.Length - 9 - $suffix.Length)
+    if ($inferred -cnotmatch '^v[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?$') {
+        Fail "archive filename does not contain a valid release tag: $archiveBase"
+    }
+    return $inferred
+}
+
+function Assert-AttestedArchiveDigest(
+    [string]$ArchivePath,
+    [string]$ExpectedHex,
+    [string]$ArchiveName
+) {
+    $archive = Get-Item -LiteralPath $ArchivePath -Force -ErrorAction Stop
+    if ($archive.PSIsContainer -or
+        ($archive.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+        Fail "the supplied archive is not an ordinary file: $ArchivePath"
+    }
+    $actual = (Get-FileHash -LiteralPath $archive.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+    if ($actual -cne $ExpectedHex) {
+        Fail "attested SHA-256 mismatch for $ArchiveName (expected $ExpectedHex, got $actual); nothing was installed."
+    }
+    $sidecar = "$($archive.FullName).sha256"
+    if (Test-Path -LiteralPath $sidecar) {
+        $sidecarHex = Read-ArchiveChecksum $sidecar $ArchiveName
+        if ($sidecarHex -cne $ExpectedHex) {
+            Fail "published checksum sidecar does not match attested SHA-256 for $ArchiveName; nothing was installed."
+        }
+    }
+    return $actual
+}
+
+function Write-ProvenanceReceipt(
+    [string]$Tag,
+    [string]$Verification,
+    [string]$PayloadHash,
+    [string]$SoundtrackHash
+) {
+    $content = @(
+        "release=$Tag",
+        "verification=$Verification",
+        "payload_sha256=$PayloadHash",
+        "soundtrack_sha256=$SoundtrackHash"
+    ) -join "`n"
+    $bytes = [Text.Encoding]::UTF8.GetBytes("$content`n")
+    Publish-Bytes $bytes (Join-Path $NuminousHome '.provenance-receipt')
 }
 
 function Assert-PayloadManifest([string]$Root) {
@@ -1413,9 +1505,171 @@ function Test-ProtectedWorkspaceMeetsTheAncestorCheck {
     }
 }
 
+function Test-DownloadFirstProvenance {
+    $dfBase = Join-Path $HOME ('.numinous-df-test-' + [Guid]::NewGuid().ToString('N'))
+    New-Item -ItemType Directory -Path $dfBase | Out-Null
+    Protect-InstallDirectory $dfBase
+    try {
+        function Get-ReleaseTarget { return 'x86_64-pc-windows-msvc' }
+        function Have([string]$Name) { return $false }
+
+        # 1. No gh and no -Archive stops with download-first instructions and creates nothing.
+        $noGhHome = Join-Path $dfBase 'no-gh-home'
+        $NuminousHome = $noGhHome
+        $SrcDir = Join-Path $noGhHome 'src'
+        $BinDir = Join-Path $noGhHome 'bin'
+        $SoundtrackDir = Join-Path $noGhHome 'soundtrack'
+        $Archive = $AttestedSha256 = $Soundtrack = $AttestedSoundtrackSha256 = ''
+        $ReleaseArchive = $ReleaseChecksum = ''
+        $SoundtrackArchive = $SoundtrackChecksum = $SoundtrackContentChecksum = ''
+        $ReleaseTag = 'v1.2.3'
+        $noGhError = ''
+        try { Prepare-ReleaseMetadata } catch { $noGhError = "$_" }
+        if ([string]::IsNullOrEmpty($noGhError) -or
+            -not $noGhError.Contains('numinous-v1.2.3-x86_64-pc-windows-msvc.zip') -or
+            -not $noGhError.Contains("$RepoUrl/releases") -or
+            -not $noGhError.Contains("$RepoUrl/attestations") -or
+            -not $noGhError.Contains('-Archive') -or
+            (Test-Path -LiteralPath $noGhHome)) {
+            Fail "download-first self-test: missing gh message lacked instructions or created files: $noGhError"
+        }
+
+        # Build a valid payload zip and soundtrack tar.gz.
+        $pkgDir = Join-Path $dfBase 'pkg'
+        $payloadRoot = 'numinous-v1.2.3-x86_64-pc-windows-msvc'
+        $soundtrackRoot = 'numinous-v1.2.3-soundtrack'
+        New-Item -ItemType Directory -Path (Join-Path $pkgDir "$payloadRoot\bin"),
+            (Join-Path $pkgDir "$soundtrackRoot\radio") | Out-Null
+        $utf8NoBom = New-Object Text.UTF8Encoding($false)
+        $binFile = Join-Path $pkgDir "$payloadRoot\bin\numinous.exe"
+        $playFile = Join-Path $pkgDir "$payloadRoot\PLAY.md"
+        $relFile = Join-Path $pkgDir "$payloadRoot\RELEASE.json"
+        [IO.File]::WriteAllText($binFile, 'binbytes', $utf8NoBom)
+        [IO.File]::WriteAllText($playFile, "play`n", $utf8NoBom)
+        [IO.File]::WriteAllText($relFile, (@(
+            '{',
+            '  "schema": "numinous.release",',
+            '  "schemaVersion": 1,',
+            '  "tag": "v1.2.3",',
+            '  "kind": "binaries",',
+            '  "target": "x86_64-pc-windows-msvc",',
+            '  "commit": "0123456789012345678901234567890123456789"',
+            '}'
+        ) -join "`n") + "`n", $utf8NoBom)
+        $hPlay = (Get-FileHash -LiteralPath $playFile -Algorithm SHA256).Hash.ToLowerInvariant()
+        $hRel = (Get-FileHash -LiteralPath $relFile -Algorithm SHA256).Hash.ToLowerInvariant()
+        $hBin = (Get-FileHash -LiteralPath $binFile -Algorithm SHA256).Hash.ToLowerInvariant()
+        [IO.File]::WriteAllText((Join-Path $pkgDir "$payloadRoot\MANIFEST.sha256"),
+            "$hPlay  PLAY.md`n$hRel  RELEASE.json`n$hBin  bin/numinous.exe`n", $utf8NoBom)
+        $fixturePayloadPath = Join-Path $dfBase "$payloadRoot.zip"
+        Compress-Archive -Path (Join-Path $pkgDir $payloadRoot) -DestinationPath $fixturePayloadPath
+        $payloadSha = (Get-FileHash -LiteralPath $fixturePayloadPath -Algorithm SHA256).Hash.ToLowerInvariant()
+        [IO.File]::WriteAllText("$fixturePayloadPath.sha256", "$payloadSha  $payloadRoot.zip`n", $utf8NoBom)
+
+        $licFile = Join-Path $pkgDir "$soundtrackRoot\radio\ASSET-LICENSE.txt"
+        $mp3File = Join-Path $pkgDir "$soundtrackRoot\radio\track.mp3"
+        $sRelFile = Join-Path $pkgDir "$soundtrackRoot\RELEASE.json"
+        [IO.File]::WriteAllText($licFile, "license`n", $utf8NoBom)
+        [IO.File]::WriteAllText($mp3File, 'mp3bytes', $utf8NoBom)
+        [IO.File]::WriteAllText($sRelFile, (@(
+            '{',
+            '  "schema": "numinous.release",',
+            '  "schemaVersion": 1,',
+            '  "tag": "v1.2.3",',
+            '  "kind": "soundtrack",',
+            '  "target": "all",',
+            '  "commit": "0123456789012345678901234567890123456789"',
+            '}'
+        ) -join "`n") + "`n", $utf8NoBom)
+        $hSRel = (Get-FileHash -LiteralPath $sRelFile -Algorithm SHA256).Hash.ToLowerInvariant()
+        $hLic = (Get-FileHash -LiteralPath $licFile -Algorithm SHA256).Hash.ToLowerInvariant()
+        $hMp3 = (Get-FileHash -LiteralPath $mp3File -Algorithm SHA256).Hash.ToLowerInvariant()
+        [IO.File]::WriteAllText((Join-Path $pkgDir "$soundtrackRoot\MANIFEST.sha256"),
+            "$hSRel  RELEASE.json`n$hLic  radio/ASSET-LICENSE.txt`n$hMp3  radio/track.mp3`n", $utf8NoBom)
+        $fixtureSoundtrackPath = Join-Path $dfBase "$soundtrackRoot.tar.gz"
+        Push-Location $pkgDir
+        try { & tar -czf $fixtureSoundtrackPath $soundtrackRoot } finally { Pop-Location }
+        $soundtrackSha = (Get-FileHash -LiteralPath $fixtureSoundtrackPath -Algorithm SHA256).Hash.ToLowerInvariant()
+        [IO.File]::WriteAllText("$fixtureSoundtrackPath.sha256", "$soundtrackSha  $soundtrackRoot.tar.gz`n", $utf8NoBom)
+
+        # 2. -Archive without -AttestedSha256 refuses and creates nothing.
+        $noDigestHome = Join-Path $dfBase 'no-digest-home'
+        $NuminousHome = $noDigestHome
+        $Archive = $fixturePayloadPath
+        $AttestedSha256 = ''
+        $Soundtrack = $fixtureSoundtrackPath
+        $AttestedSoundtrackSha256 = $soundtrackSha
+        $ReleaseTag = ''
+        $rejected = $false
+        try { Prepare-ReleaseMetadata } catch { $rejected = $true }
+        if (-not $rejected -or (Test-Path -LiteralPath $noDigestHome)) {
+            Fail 'download-first self-test: -Archive without -AttestedSha256 was accepted or created files.'
+        }
+
+        # 3. -Archive with mismatched -AttestedSha256 refuses and creates nothing.
+        $badDigestHome = Join-Path $dfBase 'bad-digest-home'
+        $NuminousHome = $badDigestHome
+        $wrongSha = if ($payloadSha -ceq ('0' * 64)) { '1' * 64 } else { '0' * 64 }
+        $AttestedSha256 = $wrongSha
+        $badErr = ''
+        try { Prepare-ReleaseMetadata } catch {
+            $badErr = $_.Exception.Message
+        }
+        if ($badErr -notlike '*attested SHA-256 mismatch*' -or (Test-Path -LiteralPath $badDigestHome)) {
+            Fail "download-first self-test: mismatched -AttestedSha256 was accepted or wrong error: $badErr"
+        }
+
+        # 4. -Archive with matching digest (with sha256: prefix) and NO gh installs and writes receipt.
+        $okHome = Join-Path $dfBase 'ok-home'
+        $NuminousHome = $okHome
+        $SrcDir = Join-Path $okHome 'src'
+        $BinDir = Join-Path $okHome 'bin'
+        $SoundtrackDir = Join-Path $okHome 'soundtrack'
+        $Archive = $fixturePayloadPath
+        $AttestedSha256 = "sha256:$payloadSha"
+        $Soundtrack = $fixtureSoundtrackPath
+        $AttestedSoundtrackSha256 = $soundtrackSha
+        $ReleaseTag = ''
+        Prepare-ReleaseMetadata
+        if ($script:ProvenanceVerification -cne 'user-confirmed attested digest') {
+            Fail "download-first self-test: unexpected verification mode: $script:ProvenanceVerification"
+        }
+        Initialize-InstallRoot
+        Install-LatestRelease
+        $receiptPath = Join-Path $okHome '.provenance-receipt'
+        if (-not (Test-Path -LiteralPath $receiptPath)) {
+            Fail 'download-first self-test: .provenance-receipt was not written.'
+        }
+        $receiptText = [IO.File]::ReadAllText($receiptPath)
+        if (-not $receiptText.Contains("verification=user-confirmed attested digest`n") -or
+            -not $receiptText.Contains("payload_sha256=$payloadSha`n") -or
+            -not $receiptText.Contains("soundtrack_sha256=$soundtrackSha`n") -or
+            -not (Test-Path -LiteralPath (Join-Path $SrcDir 'bin\numinous.exe')) -or
+            -not (Test-Path -LiteralPath (Join-Path $SoundtrackDir 'radio\track.mp3'))) {
+            Fail "download-first self-test: receipt or installed payload was incomplete: $receiptText"
+        }
+
+        # 5. Mismatched sibling .sha256 sidecar is rejected.
+        [IO.File]::WriteAllText("$fixturePayloadPath.sha256", "$wrongSha  $payloadRoot.zip`n", $utf8NoBom)
+        $NuminousHome = Join-Path $dfBase 'sidecar-home'
+        $AttestedSha256 = $payloadSha
+        $rejected = $false
+        try { Prepare-ReleaseMetadata } catch {
+            $rejected = $_.Exception.Message -like '*sidecar does not match attested SHA-256*'
+        }
+        if (-not $rejected) {
+            Fail 'download-first self-test: mismatched sibling sidecar was accepted.'
+        }
+    } finally {
+        Remove-DirectoryOrJunction $dfBase
+    }
+    Say 'Windows download-first attested archive checks: pass.'
+}
+
 function Test-InstallerSafety {
     Test-ProtectedWorkspaceMeetsTheAncestorCheck
     Test-ReleaseProvenance
+    Test-DownloadFirstProvenance
     if (-not (Have 'tar')) { Fail 'installer safety self-test requires tar.exe.' }
     $releaseFixture = @(
         [pscustomobject]@{ draft = $true; tag_name = 'v9.9.9' },
@@ -1946,15 +2200,20 @@ function Test-GhAttestationCanVerify {
 }
 
 function Assert-ReleaseProvenance(
-    [string]$Archive, [string]$Bundle, [string]$Tag, [string]$Revision
+    [string]$ArchivePath, [string]$Bundle, [string]$Tag, [string]$Revision
 ) {
+    $target = if ($script:PreparedReleaseTarget) {
+        $script:PreparedReleaseTarget
+    } else {
+        'x86_64-pc-windows-msvc'
+    }
     if (-not (Have 'gh')) {
-        Fail 'install GitHub CLI (gh) to verify release provenance, then retry.'
+        Fail (Format-NoGhGuidance 'install GitHub CLI (gh) to verify release provenance, then retry.' $Tag $target)
     }
     if (-not (Test-GhAttestationCanVerify)) {
-        Fail 'your GitHub CLI is too old to verify release provenance; update gh (needs gh attestation verify with --source-digest, --signer-digest, and --deny-self-hosted-runners) and retry. Nothing was installed.'
+        Fail (Format-NoGhGuidance 'your GitHub CLI is too old to verify release provenance; update gh (needs gh attestation verify with --source-digest, --signer-digest, and --deny-self-hosted-runners) and retry.' $Tag $target)
     }
-    & gh attestation verify $Archive --bundle $Bundle `
+    & gh attestation verify $ArchivePath --bundle $Bundle `
         --hostname github.com --repo $Repo `
         --predicate-type https://slsa.dev/provenance/v1 `
         --source-ref "refs/tags/$Tag" --source-digest $Revision `
@@ -1963,6 +2222,111 @@ function Assert-ReleaseProvenance(
     if ($LASTEXITCODE -ne 0) {
         Fail 'release provenance verification failed; nothing from this archive was installed.'
     }
+}
+
+function Test-InstalledSoundtrackVerified {
+    if (-not (Test-Path -LiteralPath $SoundtrackDir -PathType Container)) { return $false }
+    $receipt = Join-Path $SoundtrackDir '.archive.sha256'
+    $receiptItem = Get-Item -LiteralPath $receipt -Force -ErrorAction SilentlyContinue
+    if ($null -eq $receiptItem -or $receiptItem.PSIsContainer -or
+        ($receiptItem.Attributes -band [IO.FileAttributes]::ReparsePoint) -or
+        $receiptItem.Length -gt 128) {
+        return $false
+    }
+    if ([IO.File]::ReadAllText($receipt).Trim() -notmatch '^[0-9a-f]{64}$') { return $false }
+    try {
+        Assert-PayloadManifest $SoundtrackDir
+        [void](Get-SoundtrackContentHash $SoundtrackDir)
+        return $true
+    } catch {
+        return $false
+    }
+}
+
+function Prepare-ReleaseMetadata {
+    $script:PreparedReleaseTarget = Get-ReleaseTarget
+    $script:PreparedReleaseTag = ''
+    $script:PreparedLocalArchive = ''
+    $script:PreparedAttestedSha256 = ''
+    $script:PreparedLocalSoundtrack = ''
+    $script:PreparedAttestedSoundtrackSha256 = ''
+    $script:ProvenanceVerification = 'gh attestation'
+
+    if ($Archive -or $AttestedSha256 -or $Soundtrack -or $AttestedSoundtrackSha256) {
+        if ($ReleaseArchive -or $ReleaseChecksum -or $SoundtrackArchive -or
+            $SoundtrackChecksum -or $SoundtrackContentChecksum) {
+            Fail '-Archive options cannot be combined with internal release fixture options.'
+        }
+        if (-not $Archive) {
+            Fail '-AttestedSha256 and -Soundtrack require -Archive <file>; nothing was installed.'
+        }
+        if (-not $AttestedSha256) {
+            Fail "-Archive requires -AttestedSha256 <hex> confirmed against $RepoUrl/attestations; nothing was installed."
+        }
+        if ([bool]$Soundtrack -ne [bool]$AttestedSoundtrackSha256) {
+            Fail '-Soundtrack and -AttestedSoundtrackSha256 must be supplied together; nothing was installed.'
+        }
+        $archiveItem = Get-Item -LiteralPath $Archive -Force -ErrorAction Stop
+        if ($archiveItem.PSIsContainer -or
+            ($archiveItem.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+            Fail "-Archive is not an ordinary file: $Archive"
+        }
+        $script:PreparedLocalArchive = $archiveItem.FullName
+        $script:PreparedAttestedSha256 = ConvertTo-NormalizedSha256 $AttestedSha256 '-AttestedSha256'
+        $tag = if ($ReleaseTag) {
+            $ReleaseTag
+        } else {
+            Get-TagFromArchiveName $script:PreparedLocalArchive $script:PreparedReleaseTarget
+        }
+        if ($tag -notmatch '^v[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?$') {
+            Fail 'the requested release tag is unsafe.'
+        }
+        $script:PreparedReleaseTag = $tag
+        $payloadName = "numinous-$tag-$($script:PreparedReleaseTarget).zip"
+        [void](Assert-AttestedArchiveDigest `
+            $script:PreparedLocalArchive $script:PreparedAttestedSha256 $payloadName)
+        if ($Soundtrack) {
+            $soundtrackItem = Get-Item -LiteralPath $Soundtrack -Force -ErrorAction Stop
+            if ($soundtrackItem.PSIsContainer -or
+                ($soundtrackItem.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+                Fail "-Soundtrack is not an ordinary file: $Soundtrack"
+            }
+            $script:PreparedLocalSoundtrack = $soundtrackItem.FullName
+            $script:PreparedAttestedSoundtrackSha256 = ConvertTo-NormalizedSha256 `
+                $AttestedSoundtrackSha256 '-AttestedSoundtrackSha256'
+            $soundtrackName = "numinous-$tag-soundtrack.tar.gz"
+            [void](Assert-AttestedArchiveDigest `
+                $script:PreparedLocalSoundtrack $script:PreparedAttestedSoundtrackSha256 $soundtrackName)
+        } elseif (-not (Test-InstalledSoundtrackVerified)) {
+            Fail ("no verified built-in soundtrack is installed yet; pass " +
+                "-Soundtrack numinous-$tag-soundtrack.tar.gz -AttestedSoundtrackSha256 <hex>; nothing was installed.")
+        }
+        $script:ProvenanceVerification = 'user-confirmed attested digest'
+        return
+    }
+
+    if ([bool]$ReleaseArchive -ne [bool]$ReleaseChecksum -or
+        (($SoundtrackArchive -or $SoundtrackChecksum -or $SoundtrackContentChecksum) -and
+            (-not $SoundtrackArchive -or -not $SoundtrackChecksum -or
+                -not $SoundtrackContentChecksum))) {
+        Fail 'local release fixtures require matching archive and checksum paths.'
+    }
+    if (-not $ReleaseArchive -or -not $SoundtrackArchive) {
+        $displayTag = if ($ReleaseTag) { $ReleaseTag } else { '<tag>' }
+        if (-not (Have 'gh')) {
+            Fail (Format-NoGhGuidance 'install GitHub CLI (gh) to verify release provenance, then retry.' $displayTag $script:PreparedReleaseTarget)
+        }
+        if (-not (Test-GhAttestationCanVerify)) {
+            Fail (Format-NoGhGuidance 'your GitHub CLI is too old to verify release provenance; update gh (needs gh attestation verify with --source-digest, --signer-digest, and --deny-self-hosted-runners) and retry.' $displayTag $script:PreparedReleaseTarget)
+        }
+    } else {
+        $script:ProvenanceVerification = 'caller-supplied fixture'
+    }
+    $tag = if ($ReleaseTag) { $ReleaseTag } else { Get-LatestReleaseTag }
+    if ($tag -notmatch '^v[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?$') {
+        Fail 'the requested release tag is unsafe.'
+    }
+    $script:PreparedReleaseTag = $tag
 }
 
 function Test-InstalledSoundtrack([string]$ExpectedContentHash) {
@@ -1984,17 +2348,21 @@ function Test-InstalledSoundtrack([string]$ExpectedContentHash) {
 }
 
 function Install-LatestRelease {
-    $tag = if ($ReleaseTag) { $ReleaseTag } else { Get-LatestReleaseTag }
+    $tag = if ($script:PreparedReleaseTag) {
+        $script:PreparedReleaseTag
+    } elseif ($ReleaseTag) {
+        $ReleaseTag
+    } else {
+        Get-LatestReleaseTag
+    }
     if ($tag -notmatch '^v[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?$') {
         Fail 'the requested release tag is unsafe.'
     }
-    if ([bool]$ReleaseArchive -ne [bool]$ReleaseChecksum -or
-        (($SoundtrackArchive -or $SoundtrackChecksum -or $SoundtrackContentChecksum) -and
-            (-not $SoundtrackArchive -or -not $SoundtrackChecksum -or
-                -not $SoundtrackContentChecksum))) {
-        Fail 'local release fixtures require matching archive and checksum paths.'
+    $target = if ($script:PreparedReleaseTarget) {
+        $script:PreparedReleaseTarget
+    } else {
+        Get-ReleaseTarget
     }
-    $target = Get-ReleaseTarget
     $payloadRoot = "numinous-$tag-$target"
     $payloadName = "$payloadRoot.zip"
     $soundtrackRoot = "numinous-$tag-soundtrack"
@@ -2003,6 +2371,42 @@ function Install-LatestRelease {
     $downloadStage = Join-Path $NuminousHome ('.download-' + [Guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Path $downloadStage | Out-Null
     try {
+        if ($script:PreparedLocalArchive) {
+            $payloadPath = Join-Path $downloadStage $payloadName
+            Copy-Item -LiteralPath $script:PreparedLocalArchive -Destination $payloadPath
+            $payloadHash = Assert-AttestedArchiveDigest `
+                $payloadPath $script:PreparedAttestedSha256 $payloadName
+            Say "Verified $payloadName against user-confirmed attested digest ($payloadHash)."
+            $soundtrackCurrent = $false
+            if ($script:PreparedLocalSoundtrack) {
+                $soundtrackPath = Join-Path $downloadStage $soundtrackName
+                Copy-Item -LiteralPath $script:PreparedLocalSoundtrack -Destination $soundtrackPath
+                $soundtrackHash = Assert-AttestedArchiveDigest `
+                    $soundtrackPath $script:PreparedAttestedSoundtrackSha256 $soundtrackName
+                Say "Verified $soundtrackName against user-confirmed attested digest ($soundtrackHash)."
+            } else {
+                $soundtrackCurrent = $true
+                $soundtrackHash = [IO.File]::ReadAllText((Join-Path $SoundtrackDir '.archive.sha256')).Trim()
+                Say 'Keeping the verified built-in soundtrack already installed.'
+            }
+            Remove-DirectoryOrJunction (Join-Path $BinDir 'radio')
+            Install-ReleasePayload $payloadPath $SrcDir $payloadRoot $payloadHash `
+                $tag 'binaries' $target '' ''
+            if (-not $soundtrackCurrent) {
+                Install-ReleasePayload $soundtrackPath $SoundtrackDir $soundtrackRoot `
+                    $soundtrackHash $tag 'soundtrack' 'all' '' ''
+            }
+            Write-ProvenanceReceipt $tag $script:ProvenanceVerification $payloadHash $soundtrackHash
+            $script:InstalledReleaseTag = $tag
+            return
+        }
+
+        if ([bool]$ReleaseArchive -ne [bool]$ReleaseChecksum -or
+            (($SoundtrackArchive -or $SoundtrackChecksum -or $SoundtrackContentChecksum) -and
+                (-not $SoundtrackArchive -or -not $SoundtrackChecksum -or
+                    -not $SoundtrackContentChecksum))) {
+            Fail 'local release fixtures require matching archive and checksum paths.'
+        }
         $payloadPath = Join-Path $downloadStage $payloadName
         $payloadChecksumPath = Join-Path $downloadStage "$payloadName.sha256"
         $releaseBase = "$RepoUrl/releases/download/$tag"
@@ -2010,7 +2414,7 @@ function Install-LatestRelease {
         $bundle = Join-Path $downloadStage 'provenance.jsonl'
         if (-not $ReleaseArchive -or -not $SoundtrackArchive) {
             if (-not (Have 'gh')) {
-                Fail 'install GitHub CLI (gh) to verify release provenance, then retry.'
+                Fail (Format-NoGhGuidance 'install GitHub CLI (gh) to verify release provenance, then retry.' $tag $target)
             }
             $revision = Get-ReleaseRevision $tag
             Copy-ReleaseFile '' "$releaseBase/numinous-$tag-provenance.jsonl" `
@@ -2064,6 +2468,14 @@ function Install-LatestRelease {
             Install-ReleasePayload $soundtrackPath $SoundtrackDir $soundtrackRoot `
                 $soundtrackHash $tag 'soundtrack' 'all' $soundtrackContentHash $soundtrackRevision
         }
+        $verificationMode = if ($script:ProvenanceVerification) {
+            $script:ProvenanceVerification
+        } elseif ($ReleaseArchive -and $SoundtrackArchive) {
+            'caller-supplied fixture'
+        } else {
+            'gh attestation'
+        }
+        Write-ProvenanceReceipt $tag $verificationMode $payloadHash $soundtrackHash
     } finally {
         Remove-DirectoryOrJunction $downloadStage
     }
@@ -2116,6 +2528,9 @@ function Install-Binaries(
 function Install-Numinous {
     if ($PSVersionTable.PSVersion.Major -lt 5) {
         Fail 'this installer needs Windows PowerShell 5.1 or newer.'
+    }
+    if (-not $Source) {
+        Prepare-ReleaseMetadata
     }
     Initialize-InstallRoot
     if ($Source) {
@@ -2176,6 +2591,7 @@ function Install-Numinous {
         Say 'This source build follows main. Re-run with -Source to update it.'
     } else {
         Say "Installed release: $script:InstalledReleaseTag"
+        Say "Provenance verification: $script:ProvenanceVerification"
         Say 'Update any time with: numinous update'
     }
     Say 'Uninstall any time with: numinous uninstall'
@@ -2188,15 +2604,17 @@ try {
         Test-PathPromotion
         Test-InstallerSafety
     } else {
-        if ($Uninstall -and ($Source -or $ReleaseArchive -or $ReleaseChecksum -or
-                $SoundtrackArchive -or $SoundtrackChecksum -or
+        if ($Uninstall -and ($Source -or $Archive -or $AttestedSha256 -or
+                $Soundtrack -or $AttestedSoundtrackSha256 -or $ReleaseArchive -or
+                $ReleaseChecksum -or $SoundtrackArchive -or $SoundtrackChecksum -or
                 $SoundtrackContentChecksum -or $ReleaseTag)) {
             Fail '-Uninstall cannot be combined with install or release options.'
         }
-        if ($Source -and ($ReleaseArchive -or $ReleaseChecksum -or
+        if ($Source -and ($Archive -or $AttestedSha256 -or $Soundtrack -or
+                $AttestedSoundtrackSha256 -or $ReleaseArchive -or $ReleaseChecksum -or
                 $SoundtrackArchive -or $SoundtrackChecksum -or
                 $SoundtrackContentChecksum -or $ReleaseTag)) {
-            Fail '-Source cannot be combined with release fixture options.'
+            Fail '-Source cannot be combined with release archive or fixture options.'
         }
         if ($WaitForProcessId -lt 0 -or $WaitForProcessId -eq $PID) {
             Fail 'the update helper received an invalid parent process id.'

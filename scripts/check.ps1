@@ -44,6 +44,7 @@ Invoke-Step "agent cohort contracts" { python scripts/test-agent-cohort.py }
 Invoke-Step "agent hallway cohort" { python scripts/agent-hallway.py }
 Invoke-Step "agent tactile cohort" { python scripts/agent-tactile.py }
 Invoke-Step "agent first-contact suite" { python scripts/agent-first-contact.py }
+Invoke-Step "public MCP play example" { python scripts/mcp-example.py --check }
 Invoke-Step "flagship visual and audio goldens" { python scripts/flagship-goldens.py }
 Invoke-Step "creator roundtrip" { python scripts/creator-roundtrip.py }
 Invoke-Step "creator parity" { python scripts/creator-parity.py }

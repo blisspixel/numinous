@@ -498,7 +498,7 @@ pub(super) fn record_progress(request: &Value, result: &Value, path: &std::path:
                         ))
                     })
                     .collect();
-                if let Some((_, true, _)) = hackenbush_replay(seed, &moves) {
+                if let Some((_, true, _, _)) = hackenbush_replay(seed, &moves) {
                     journey.win();
                     post_score(&scores_path(), &format!("hackenbush seed:{seed}"), 1);
                 }

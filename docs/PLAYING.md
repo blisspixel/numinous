@@ -87,6 +87,17 @@ Windows, in PowerShell:
 irm https://raw.githubusercontent.com/blisspixel/numinous/main/scripts/install.ps1 | iex
 ```
 
+**No GitHub CLI? Download first.** Download your platform archive and
+`numinous-<tag>-soundtrack.tar.gz` from
+[Releases](https://github.com/blisspixel/numinous/releases), confirm both
+`sha256:` digests and the `release-attest.yml` signer at
+[Attestations](https://github.com/blisspixel/numinous/attestations), and pass
+them to `install.sh --archive <file> --attested-sha256 <hex> --soundtrack <file> --attested-soundtrack-sha256 <hex>`
+(or PowerShell `-Archive`, `-AttestedSha256`, `-Soundtrack`,
+`-AttestedSoundtrackSha256`). Both paths write `$NUMINOUS_HOME/.provenance-receipt`
+recording whether verification used `gh attestation` or
+`user-confirmed attested digest`.
+
 The installer adds `Numinous` to the Windows desktop and Start menu, your user
 Applications folder on macOS, or the Linux application menu. Run
 `numinous update` any time to install the latest GitHub release. Re-running the

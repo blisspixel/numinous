@@ -10509,3 +10509,190 @@ fn tools_call_without_params_is_an_error() {
         .expect("tools/call must respond");
     assert_eq!(resp["error"]["code"], -32602);
 }
+
+#[test]
+fn every_mcp_tool_property_has_a_description() {
+    let catalog = crate::tools_catalog();
+    let tools = catalog["tools"].as_array().expect("tools list");
+    assert!(!tools.is_empty());
+    let mut missing = Vec::new();
+    for tool in tools {
+        let tool_name = tool["name"].as_str().unwrap_or("<unnamed>");
+        if let Some(props) = tool["inputSchema"]["properties"].as_object() {
+            for (prop_name, prop_schema) in props {
+                let desc = prop_schema
+                    .get("description")
+                    .and_then(Value::as_str)
+                    .unwrap_or("");
+                if desc.trim().is_empty() {
+                    missing.push(format!("{tool_name}.{prop_name}"));
+                }
+            }
+        }
+    }
+    assert!(
+        missing.is_empty(),
+        "top-level MCP tool properties missing descriptions: {missing:?}"
+    );
+}
+
+#[test]
+fn nim_fifteen_and_hackenbush_report_extra_entries_after_game_ends() {
+    // Nim: winning history on seed 1, with and without trailing entries.
+    let mut heaps = numinous_core::nim::new_game(1);
+    let mut winning_moves: Vec<Value> = Vec::new();
+    loop {
+        let (heap, take) = numinous_core::nim::order_move(&heaps);
+        winning_moves.push(json!([heap + 1, take]));
+        assert!(numinous_core::nim::apply(&mut heaps, heap, take));
+        if numinous_core::nim::finished(&heaps) {
+            break;
+        }
+        let (oheap, otake) = numinous_core::nim::order_move(&heaps);
+        assert!(numinous_core::nim::apply(&mut heaps, oheap, otake));
+    }
+    let clean_nim = handle_request(&json!({
+        "jsonrpc":"2.0","id":901,"method":"tools/call",
+        "params":{"name":"nim","arguments":{"seed":1,"moves":winning_moves}}
+    }))
+    .expect("clean nim");
+    assert_eq!(clean_nim["result"]["structuredContent"]["won"], true);
+    assert!(
+        clean_nim["result"]["structuredContent"]
+            .get("ignoredMoves")
+            .is_none()
+    );
+
+    let mut padded_nim = winning_moves.clone();
+    padded_nim.push(json!([2, 9]));
+    padded_nim.push(json!([1, 1]));
+    let extra_nim = handle_request(&json!({
+        "jsonrpc":"2.0","id":902,"method":"tools/call",
+        "params":{"name":"nim","arguments":{"seed":1,"moves":padded_nim}}
+    }))
+    .expect("padded nim");
+    assert_eq!(extra_nim["result"]["structuredContent"]["won"], true);
+    assert_eq!(extra_nim["result"]["structuredContent"]["ignoredMoves"], 2);
+    assert!(
+        extra_nim["result"]["content"][0]["text"]
+            .as_str()
+            .unwrap()
+            .contains("Moves skipped after the game ended: 2.")
+    );
+
+    // Fifteen: 5 calls unchanged; 6th call reported.
+    let clean_fifteen = handle_request(&json!({
+        "jsonrpc":"2.0","id":903,"method":"tools/call",
+        "params":{"name":"fifteen","arguments":{"seed":1,"calls":["S","S","S","S","S"]}}
+    }))
+    .expect("clean fifteen");
+    assert!(
+        clean_fifteen["result"]["structuredContent"]
+            .get("ignoredCalls")
+            .is_none()
+    );
+
+    let extra_fifteen = handle_request(&json!({
+        "jsonrpc":"2.0","id":904,"method":"tools/call",
+        "params":{"name":"fifteen","arguments":{"seed":1,"calls":["S","S","S","S","S","U","S"]}}
+    }))
+    .expect("extra fifteen");
+    assert_eq!(extra_fifteen["result"]["structuredContent"]["rounds"], 5);
+    assert_eq!(
+        extra_fifteen["result"]["structuredContent"]["ignoredCalls"],
+        2
+    );
+    assert!(
+        extra_fifteen["result"]["content"][0]["text"]
+            .as_str()
+            .unwrap()
+            .contains("Calls skipped after the deal ended: 2.")
+    );
+
+    // Hackenbush: play until terminal, then append a trailing move.
+    let mut stalks = numinous_core::hackenbush::new_garden(1);
+    let mut hb_moves: Vec<Value> = Vec::new();
+    while numinous_core::hackenbush::can_move(&stalks, numinous_core::hackenbush::Color::Red) {
+        let (si, sh) = stalks
+            .iter()
+            .enumerate()
+            .find_map(|(i, stalk)| {
+                stalk
+                    .iter()
+                    .enumerate()
+                    .find(|(_, c)| **c == numinous_core::hackenbush::Color::Red)
+                    .map(|(h, _)| (i, h))
+            })
+            .expect("red move");
+        hb_moves.push(json!([si + 1, sh + 1]));
+        assert!(numinous_core::hackenbush::cut(
+            &mut stalks,
+            si,
+            sh,
+            numinous_core::hackenbush::Color::Red
+        ));
+        if !numinous_core::hackenbush::can_move(&stalks, numinous_core::hackenbush::Color::Blue) {
+            break;
+        }
+        let (bi, bh) = numinous_core::hackenbush::order_move(&stalks).expect("order move");
+        assert!(numinous_core::hackenbush::cut(
+            &mut stalks,
+            bi,
+            bh,
+            numinous_core::hackenbush::Color::Blue
+        ));
+    }
+    let clean_hb = handle_request(&json!({
+        "jsonrpc":"2.0","id":905,"method":"tools/call",
+        "params":{"name":"hackenbush","arguments":{"seed":1,"moves":hb_moves}}
+    }))
+    .expect("clean hb");
+    assert!(
+        clean_hb["result"]["structuredContent"]
+            .get("ignoredMoves")
+            .is_none()
+    );
+
+    let mut padded_hb = hb_moves.clone();
+    padded_hb.push(json!([1, 1]));
+    let extra_hb = handle_request(&json!({
+        "jsonrpc":"2.0","id":906,"method":"tools/call",
+        "params":{"name":"hackenbush","arguments":{"seed":1,"moves":padded_hb}}
+    }))
+    .expect("extra hb");
+    assert_eq!(extra_hb["result"]["structuredContent"]["ignoredMoves"], 1);
+    assert!(
+        extra_hb["result"]["content"][0]["text"]
+            .as_str()
+            .unwrap()
+            .contains("Moves skipped after the game ended: 1.")
+    );
+}
+
+#[test]
+fn challenge_touch_and_parameter_share_kind_and_passed() {
+    let touch_pose = handle_request(&json!({
+        "jsonrpc":"2.0","id":910,"method":"tools/call",
+        "params":{"name":"challenge","arguments":{"id":"quine","seed":1}}
+    }))
+    .expect("touch pose");
+    assert_eq!(touch_pose["result"]["structuredContent"]["kind"], "touch");
+
+    let touch_grade = handle_request(&json!({
+        "jsonrpc":"2.0","id":911,"method":"tools/call",
+        "params":{"name":"challenge","arguments":{"id":"quine","seed":1,"pokes":[[0.3,0.2],[0.4,0.15]]}}
+    }))
+    .expect("touch grade");
+    assert_eq!(touch_grade["result"]["structuredContent"]["kind"], "touch");
+    assert!(touch_grade["result"]["structuredContent"]["passed"].is_boolean());
+
+    let param_grade = handle_request(&json!({
+        "jsonrpc":"2.0","id":912,"method":"tools/call",
+        "params":{"name":"challenge","arguments":{"id":"quine","kind":"parameter","seed":1,"t":0.75}}
+    }))
+    .expect("parameter grade");
+    let structured = &param_grade["result"]["structuredContent"];
+    assert_eq!(structured["kind"], "parameter");
+    assert_eq!(structured["passed"], structured["within"]);
+    assert!(structured["passed"].is_boolean());
+}

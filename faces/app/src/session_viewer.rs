@@ -1114,27 +1114,47 @@ fn canonical_nim_result(seed: u64, replay: &numinous_core::nim::NimReplay) -> Va
     match replay.winner {
         Some(numinous_core::nim::NimWinner::Player) => {
             let secret = numinous_core::nim_secret();
+            let mut text = format!(
+                "You took the last stone. The Order concedes, and keeps its word:\n\n{secret}"
+            );
+            let mut structured = serde_json::json!({
+                "game": "nim", "seed": seed, "won": true, "secret": secret
+            });
+            if replay.ignored_moves > 0 {
+                text.push_str(&format!(
+                    "\nMoves skipped after the game ended: {}.",
+                    replay.ignored_moves
+                ));
+                structured["ignoredMoves"] = replay.ignored_moves.into();
+            }
             serde_json::json!({
                 "content": [{
                     "type": "text",
-                    "text": format!(
-                        "You took the last stone. The Order concedes, and keeps its word:\n\n{secret}"
-                    )
+                    "text": text
                 }],
-                "structuredContent": {
-                    "game": "nim", "seed": seed, "won": true, "secret": secret
-                },
+                "structuredContent": structured,
                 "isError": false
             })
         }
-        Some(numinous_core::nim::NimWinner::Order) => serde_json::json!({
-            "content": [{
-                "type": "text",
-                "text": "The Order takes the last stone. Again. (It is not luck.)"
-            }],
-            "structuredContent": {"game": "nim", "seed": seed, "won": false},
-            "isError": false
-        }),
+        Some(numinous_core::nim::NimWinner::Order) => {
+            let mut text = "The Order takes the last stone. Again. (It is not luck.)".to_string();
+            let mut structured = serde_json::json!({"game": "nim", "seed": seed, "won": false});
+            if replay.ignored_moves > 0 {
+                text.push_str(&format!(
+                    "\nMoves skipped after the game ended: {}.",
+                    replay.ignored_moves
+                ));
+                structured["ignoredMoves"] = replay.ignored_moves.into();
+            }
+            serde_json::json!({
+                "content": [{
+                    "type": "text",
+                    "text": text
+                }],
+                "structuredContent": structured,
+                "isError": false
+            })
+        }
         None => {
             let narration = replay
                 .order

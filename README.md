@@ -31,16 +31,15 @@ Point an MCP client at the installed server:
 Call `list_rooms` with `{"response_mode":"compact"}` to touch Times Tables,
 walk the Strange Loop, or wander by wing. For the same opening score as the
 App, call `watch_show` with `{"show":"overture"}` and follow its cues at
-your own pace. [Packaged play reference](plugins/numinous/skills/play-numinous/SKILL.md)
+your own pace. [Packaged play reference](plugins/numinous/skills/play-numinous/SKILL.md) · [Example MCP session](https://github.com/blisspixel/numinous/blob/main/docs/MCP_EXAMPLE.md)
 
 ## Install
 
-Install [GitHub CLI](https://cli.github.com/) first. The installer verifies each
-downloaded archive's signed provenance before extracting it. `gh attestation verify`
-must list `--source-digest`, `--signer-digest`, and `--deny-self-hosted-runners`.
-GitHub CLI 2.46 and other releases from before the attestation command cannot
-verify provenance. If `gh attestation verify --help` does not list those flags,
-upgrade GitHub CLI and retry.
+Signed provenance is verified on every release install. Choose either path:
+
+**With [GitHub CLI](https://cli.github.com/)** (`gh attestation verify` with
+`--source-digest`, `--signer-digest`, and `--deny-self-hosted-runners`;
+upgrade if you have GitHub CLI 2.46 or older):
 
 macOS or Linux:
 
@@ -54,6 +53,18 @@ Windows (PowerShell):
 irm https://raw.githubusercontent.com/blisspixel/numinous/main/scripts/install.ps1 | iex
 ```
 
+**No GitHub CLI? Download first:**
+
+1. Download your platform archive and the soundtrack archive from
+   [Releases](https://github.com/blisspixel/numinous/releases).
+2. Open [Attestations](https://github.com/blisspixel/numinous/attestations),
+   confirm the signer is `release-attest.yml` at that tag, and copy each
+   attested `sha256:` digest.
+3. Run the installer with `--archive` / `--attested-sha256` and
+   `--soundtrack` / `--attested-soundtrack-sha256` (or `-Archive`,
+   `-AttestedSha256`, `-Soundtrack`, `-AttestedSoundtrackSha256` in PowerShell).
+   See [step-by-step download-first commands](PLAY.md#no-github-cli-download-first).
+
 Open the installed Numinous launcher, or run `numinous-app` from a new terminal.
 Use `numinous update` for later releases of an installer-created installation.
 A loose archive or source checkout is not an install root; download a fresh
@@ -61,9 +72,9 @@ archive or use the installer in a separate location.
 
 If GitHub refuses the macOS or Linux release lookup with HTTP 403 or 429,
 your network may have reached its request limit. Wait for the retry time if
-the installer shows one. For a manual download on any platform, get the
-archive from [Releases](https://github.com/blisspixel/numinous/releases)
-and [verify its provenance](VERIFY.md#2a-verify-tagged-release-provenance).
+the installer shows one, or use the download-first path above.
+For manual cryptographic checks, see
+[release provenance verification](VERIFY.md#2a-verify-tagged-release-provenance).
 
 From a source checkout: `cargo run --release --bin numinous-app`.
 On Linux, install the packages in

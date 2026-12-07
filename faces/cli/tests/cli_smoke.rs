@@ -1541,3 +1541,39 @@ fn sunflower_reopens_a_board_and_compares_three_strings() {
     }
     assert!(std::fs::read_dir(&fixture.root).unwrap().next().is_none());
 }
+
+#[test]
+fn munch_miss_line_reads_cleanly_for_multiple_rule_kinds() {
+    use std::io::Write;
+    use std::process::Stdio;
+    let fixture = ProjectCliFixture::new("munch-miss-line");
+    for (seed, expected_phrase) in [
+        ("1", "Bad bites (not perfect squares):"),
+        ("2", "Bad bites (not multiples of 2):"),
+    ] {
+        let mut child = fixture
+            .command(&["munch", "--seed", seed, "--rounds", "1"])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .expect("spawn munch");
+        child
+            .stdin
+            .as_mut()
+            .unwrap()
+            .write_all(b"1 2 3 4 5 6\n")
+            .unwrap();
+        let output = child.wait_with_output().expect("munch output");
+        assert!(output.status.success());
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        assert!(
+            stdout.contains(expected_phrase),
+            "seed {seed} expected {expected_phrase:?} in:\n{stdout}"
+        );
+        assert!(
+            !stdout.contains("Not Eat the"),
+            "seed {seed} must not duplicate Eat the:\n{stdout}"
+        );
+    }
+}

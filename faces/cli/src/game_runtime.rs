@@ -1138,7 +1138,11 @@ pub(super) fn munch_with_input(
             // The dense feedback: exactly which judgments went wrong.
             if !outcome.wrongly_eaten.is_empty() {
                 let bad: Vec<String> = outcome.wrongly_eaten.iter().map(u64::to_string).collect();
-                println!("  Not {}: {}.", board.rule.describe(), bad.join(", "));
+                println!(
+                    "  Bad bites ({}): {}.",
+                    board.rule.miss_label(),
+                    bad.join(", ")
+                );
             }
             if !outcome.missed.is_empty() {
                 let missed: Vec<String> = outcome.missed.iter().map(u64::to_string).collect();
