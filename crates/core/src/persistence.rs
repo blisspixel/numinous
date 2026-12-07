@@ -676,16 +676,20 @@ fn resolved_entry(path: &Path) -> io::Result<PathBuf> {
 // Existing Unix aliases can have different spellings on a case-insensitive
 // or normalizing volume. Compare the entries without following final links.
 fn paths_alias_for_erasure(left: &Path, right: &Path) -> bool {
-    if paths_equal_for_erasure(left, right) {
-        return true;
-    }
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::MetadataExt;
-        if let (Ok(a), Ok(b)) = (fs::symlink_metadata(left), fs::symlink_metadata(right)) {
-            return a.dev() == b.dev() && a.ino() == b.ino();
-        }
-    }
+    paths_equal_for_erasure(left, right) || same_unix_entry(left, right)
+}
+
+#[cfg(unix)]
+fn same_unix_entry(left: &Path, right: &Path) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    matches!(
+        (fs::symlink_metadata(left), fs::symlink_metadata(right)),
+        (Ok(a), Ok(b)) if a.dev() == b.dev() && a.ino() == b.ino()
+    )
+}
+
+#[cfg(not(unix))]
+fn same_unix_entry(_left: &Path, _right: &Path) -> bool {
     false
 }
 

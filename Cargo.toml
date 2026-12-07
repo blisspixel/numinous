@@ -10,7 +10,7 @@ edition = "2024"
 # Public repository license, matched by LICENSE and the README.
 license = "Apache-2.0"
 # The pinned toolchain in rust-toolchain.toml is the compiler floor.
-rust-version = "1.99"
+rust-version = "1.100"
 repository = "https://github.com/blisspixel/numinous"
 
 [workspace.dependencies]

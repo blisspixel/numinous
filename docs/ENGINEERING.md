@@ -17,7 +17,7 @@ automatic merges.
 | Component | Enforced baseline | Notes |
 | --- | --- | --- |
 | Rust edition | **2024** | The current edition; use it from the first commit. |
-| Rust toolchain | **1.99.1** | Exact developer and CI toolchain (`rust-toolchain.toml`). `rust-version` is `1.99`. CI does not keep a second, older compiler. |
+| Rust toolchain | **1.100.1** | Exact developer and CI toolchain (`rust-toolchain.toml`). `rust-version` is `1.100`. CI does not keep a second, older compiler. |
 | `wgpu` | **30.0.1** | Current GPU stack. The migration preserves unbucketed adapter limits and handles mapped-range failures as typed errors. This patch removes a per-frame Vulkan validation failure and resolves Metal color-space constants dynamically. |
 | `winit`, `softbuffer` | **0.30.x, 0.4.x** | Current native window and software presentation path. |
 | `cpal` | **0.18.2** | Current native audio I/O. Every PCM format is converted from the shared float mix; DSD remains explicitly unsupported. |
@@ -44,7 +44,7 @@ commit on `main` has one human author.
 `actions/dependency-review-action` v5.0.0, `github/codeql-action` v4.38.0,
 `cargo-deny` 0.20.2 through `taiki-e/install-action`, and
 `dtolnay/rust-toolchain` pinned to commit `683b588c487a69d01f6c6ddf40f036ff682cc2c8`
-(`v1`) with toolchain input `1.99.1`.
+(`v1`) with toolchain input `1.100.1`.
 Bump pins through review when a manual check shows a newer release.
 
 The release evidence for the major stack lines comes from the official

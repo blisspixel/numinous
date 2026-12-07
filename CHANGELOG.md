@@ -83,6 +83,12 @@ project uses evidence-labeled milestones (see [ROADMAP.md](docs/ROADMAP.md)), no
   bounces.
 
 ### Changed
+- The pinned Rust toolchain and compiler floor moved from 1.99.1 (`1.99`) to
+  1.100.1 (`1.100`) across `rust-toolchain.toml`, `Cargo.toml`, the workflows,
+  installers, and engineering docs. Workflow policy tests now require every
+  workflow Rust toolchain pin to match `rust-toolchain.toml`.
+- `AGENTS.md` adopts the shared agent-baseline v1 working agreements while
+  preserving the repository-specific seams, verification commands, and gates.
 - The README opens with The Overture, the Times Tables dial, and Studio.
   The MCP entrance and installation instructions follow those first moves. PLAY.md adds a rhythm two players
   can pass between visits, including in a local AgentCiv room.

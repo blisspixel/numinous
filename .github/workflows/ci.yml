@@ -18,7 +18,7 @@ jobs:
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
         with:
-          toolchain: 1.99.1
+          toolchain: 1.100.1
           components: rustfmt, clippy
       - name: Install Linux App libraries
         run: bash scripts/ci-linux-libs.sh libasound2-dev libudev-dev libxkbcommon-dev
@@ -175,7 +175,7 @@ jobs:
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
         with:
-          toolchain: 1.99.1
+          toolchain: 1.100.1
       - uses: taiki-e/install-action@fa23953489c080190314742a9b907f8e97c6767c # v2.87.10
         with:
           tool: cargo-audit
@@ -201,7 +201,7 @@ jobs:
       - if: matrix.language == 'rust'
         uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
         with:
-          toolchain: 1.99.1
+          toolchain: 1.100.1
       - name: Initialize CodeQL
         uses: github/codeql-action/init@b96794f015dfd88f77b49b1c93e0fa7110f94c63 # v4.38.0
         with:
@@ -223,7 +223,7 @@ jobs:
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
         with:
-          toolchain: 1.99.1
+          toolchain: 1.100.1
           components: llvm-tools-preview
       - name: Install Linux audio and input development libraries
         run: bash scripts/ci-linux-libs.sh libasound2-dev libudev-dev libxkbcommon-dev
@@ -250,7 +250,7 @@ jobs:
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
         with:
-          toolchain: 1.99.1
+          toolchain: 1.100.1
       - name: Install Linux audio and input development libraries
         if: runner.os == 'Linux'
         run: bash scripts/ci-linux-libs.sh libasound2-dev libudev-dev libxkbcommon-dev libxkbcommon-x11-0 mesa-vulkan-drivers xvfb
@@ -339,7 +339,7 @@ jobs:
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
         with:
-          toolchain: 1.99.1
+          toolchain: 1.100.1
       - name: Install software Vulkan
         run: bash scripts/ci-linux-libs.sh mesa-vulkan-drivers
       - name: Compare independently rendered CPU and GPU fields
@@ -357,7 +357,7 @@ jobs:
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
         with:
-          toolchain: 1.99.1
+          toolchain: 1.100.1
       - name: Install Linux audio and input development libraries
         run: bash scripts/ci-linux-libs.sh libasound2-dev libudev-dev libxkbcommon-dev libxkbcommon-x11-0 mesa-vulkan-drivers xvfb
       - name: Workspace check on the upcoming Ubuntu runner
