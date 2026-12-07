@@ -937,22 +937,20 @@ prepare_release_metadata() {
         || [ -z "$SOUNDTRACK_CONTENT_CHECKSUM" ]; }; then
         fail "local soundtrack fixtures require matching archive and checksum paths"
     fi
-    if [ -z "$RELEASE_ARCHIVE" ] || [ -z "$SOUNDTRACK_ARCHIVE" ]; then
-        have gh || fail "$(no_gh_guidance_message \
-            "install GitHub CLI (gh) to verify release provenance, then retry." \
-            "${RELEASE_TAG:-<tag>}" "$RELEASE_TARGET")"
-        gh_attestation_can_verify \
-            || fail "$(no_gh_guidance_message \
-                "your GitHub CLI is too old to verify release provenance; update gh (needs gh attestation verify with --source-digest, --signer-digest, and --deny-self-hosted-runners) and retry." \
-                "${RELEASE_TAG:-<tag>}" "$RELEASE_TARGET")"
-    else
-        PROVENANCE_VERIFICATION='caller-supplied fixture'
-    fi
     if [ -z "$RELEASE_TAG" ]; then RELEASE_TAG="$(latest_release_tag)"; fi
     printf '%s' "$RELEASE_TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$' \
         || fail "the requested release tag is unsafe"
     if [ -z "$RELEASE_ARCHIVE" ] || [ -z "$SOUNDTRACK_ARCHIVE" ]; then
+        have gh || fail "$(no_gh_guidance_message \
+            "install GitHub CLI (gh) to verify release provenance, then retry." \
+            "$RELEASE_TAG" "$RELEASE_TARGET")"
         RELEASE_REVISION="$(release_revision "$RELEASE_TAG")"
+        gh_attestation_can_verify \
+            || fail "$(no_gh_guidance_message \
+                "your GitHub CLI is too old to verify release provenance; update gh (needs gh attestation verify with --source-digest, --signer-digest, and --deny-self-hosted-runners) and retry." \
+                "$RELEASE_TAG" "$RELEASE_TARGET")"
+    else
+        PROVENANCE_VERIFICATION='caller-supplied fixture'
     fi
 }
 
