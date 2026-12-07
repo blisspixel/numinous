@@ -261,11 +261,10 @@ fans out the quality, house-style, dependency-review, supply-chain,
 RustSec audit, CodeQL, coverage, and three-platform build jobs, probes the
 upcoming Ubuntu 26.04 runner with a locked workspace check, and calls the
 release workflow to build and audit all four native packages. Linux jobs pin
-`ubuntu-24.04`. Published Linux packages link glibc 2.39. macOS packages set
-`MACOSX_DEPLOYMENT_TARGET` to 15.0, the oldest release Apple still updates
-that the `macos-15` and `macos-15-intel` runners build and smoke. The Intel
-package stays while GitHub offers `macos-15-intel`, through August 2027.
-[Decision 4](decisions/0004-package-platforms.md) records that choice.
+`ubuntu-24.04`. Published Linux packages link glibc 2.39. macOS packages are
+built and smoked on `macos-26` and `macos-26-intel` runners with
+`MACOSX_DEPLOYMENT_TARGET` set to 15.0 so macOS 15 Sequoia and newer remain
+supported. [Decision 4](decisions/0004-package-platforms.md) records that choice.
 CodeQL analyzes
 Rust and workflow code with the extended security query suite. Its analysis and
 ordinary-run upload must complete, but the presence of an alert does not itself

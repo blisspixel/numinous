@@ -39,18 +39,17 @@ jobs:
           # Ubuntu 24.04 links glibc 2.39. That is the Linux package floor.
           - os: ubuntu-24.04
             target: x86_64-unknown-linux-gnu
-          - os: macos-15-intel
+          - os: macos-26-intel
             target: x86_64-apple-darwin
-          - os: macos-15
+          - os: macos-26
             target: aarch64-apple-darwin
           - os: windows-latest
             target: x86_64-pc-windows-msvc
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     env:
-      # macOS 15 Sequoia is the oldest release Apple still updates, and it is
-      # the release these macos-15 runners build and smoke. 15.8.1 shipped
-      # 2026-09-28. Sonoma 14 no longer receives those updates.
+      # macOS 26 runners build and smoke both Apple silicon and Intel packages
+      # while targeting macOS 15.0 Sequoia as the runtime floor.
       MACOSX_DEPLOYMENT_TARGET: "15.0"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

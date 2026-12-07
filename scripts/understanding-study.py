@@ -10,6 +10,7 @@ import ipaddress
 import json
 import math
 import os
+import random
 import re
 import sys
 import tempfile
@@ -41,6 +42,12 @@ MCP_PROTOCOL_REVISION = "2026-07-28"
 ALLOCATION_SEED = "numinous-understanding-alpha-v1"
 BOOTSTRAP_SEED = "numinous-understanding-alpha-bootstrap-v1"
 LATE_BOOTSTRAP_SEED = "numinous-understanding-alpha-late-bootstrap-v1"
+OPERATING_CHARACTERISTICS_SEED = "numinous-understanding-alpha-oc-v1"
+OPERATING_CHARACTERISTICS_HETEROGENEITY: dict[str, tuple[float, float, float]] = {
+    "low": (0.20, 0.15, 0.25),
+    "medium": (0.40, 0.30, 0.50),
+    "high": (0.60, 0.45, 0.75),
+}
 ALLOCATION_SCHEMA = "numinous-understanding-allocation-v5"
 EVENT_SCHEMA = "numinous-understanding-events-v5"
 REPORT_SCHEMA = "numinous-understanding-report-v5"
@@ -64,8 +71,8 @@ ATTEMPT_START_ATTESTATION = (
 )
 MAX_INTERRUPTED_SESSIONS = 2
 MAX_INTERRUPTED_SESSIONS_PER_MODEL = 1
-MODEL_FAMILIES = ("gpt-5.6-sol", "gpt-5.6-terra")
-MODEL_ALIASES = {"gpt-5.6-sol": "sol", "gpt-5.6-terra": "terra"}
+MODEL_FAMILIES = ("gpt-6.2-sol", "gpt-6.1-terra")
+MODEL_ALIASES = {"gpt-6.2-sol": "sol", "gpt-6.1-terra": "terra"}
 MODEL_PROVIDERS = {model: "OpenAI" for model in MODEL_FAMILIES}
 ROOMS = (
     "times-tables",
@@ -4406,6 +4413,258 @@ def command_analyze(args: argparse.Namespace) -> None:
     )
 
 
+def _sigmoid(value: float) -> float:
+    if value >= 0.0:
+        exp_neg = math.exp(-value)
+        return 1.0 / (1.0 + exp_neg)
+    exp_pos = math.exp(value)
+    return exp_pos / (1.0 + exp_pos)
+
+
+def _solve_logistic_intercept(target_rate: float, total_sd: float) -> float:
+    """Solve E[sigmoid(mu + total_sd * Z)] = target_rate for Z ~ N(0, 1)."""
+    if not 0.0 < target_rate < 1.0:
+        raise StudyError("target success rate must lie strictly between 0 and 1")
+    if total_sd == 0.0:
+        return math.log(target_rate / (1.0 - target_rate))
+    # 101-point deterministic midpoint rule on [-6, 6] integrates N(0, 1) to < 1e-8.
+    steps = 101
+    width = 12.0 / steps
+    nodes = [(-6.0 + (i + 0.5) * width) for i in range(steps)]
+    weights = [math.exp(-0.5 * z * z) for z in nodes]
+    weight_sum = sum(weights)
+    norm_weights = [w / weight_sum for w in weights]
+
+    lo, hi = -20.0, 20.0
+    for _ in range(60):
+        mid = 0.5 * (lo + hi)
+        expected = sum(
+            w * _sigmoid(mid + total_sd * z) for z, w in zip(nodes, norm_weights)
+        )
+        if expected < target_rate:
+            lo = mid
+        else:
+            hi = mid
+    return 0.5 * (lo + hi)
+
+
+def simulate_operating_characteristics(
+    *,
+    effects_points: tuple[float, ...] = (0.0, 5.0, 10.0, 15.0, 20.0),
+    pairs_per_family: int = 10,
+    min_improvement_points: float = 10.0,
+    control_rate: float = 0.45,
+    heterogeneity: str = "medium",
+    interruption_rate: float = 0.0,
+    cohorts: int = 1500,
+    bootstrap_resamples: int = 4000,
+    seed: str = OPERATING_CHARACTERISTICS_SEED,
+) -> dict[str, Any]:
+    """Simulate the frozen 0.4 pass rule under declared logistic assumptions.
+
+    This is an estimate of the gate's pass probability before registration.
+    It touches no study data and does not modify the frozen pass rule.
+    """
+    if pairs_per_family <= 0:
+        raise StudyError("pairs_per_family must be positive")
+    if cohorts <= 0:
+        raise StudyError("cohorts must be positive")
+    if bootstrap_resamples <= 0:
+        raise StudyError("bootstrap_resamples must be positive")
+    if heterogeneity not in OPERATING_CHARACTERISTICS_HETEROGENEITY:
+        allowed = ", ".join(OPERATING_CHARACTERISTICS_HETEROGENEITY)
+        raise StudyError(f"heterogeneity must be one of: {allowed}")
+    if not 0.0 < control_rate < 1.0:
+        raise StudyError("control_rate must lie strictly between 0 and 1")
+    if not 0.0 <= interruption_rate <= 1.0:
+        raise StudyError("interruption_rate must lie in [0, 1]")
+    if not 0.0 <= min_improvement_points <= 100.0:
+        raise StudyError("min_improvement_points must lie in [0, 100]")
+
+    sd_pair, sd_session, sd_probe = OPERATING_CHARACTERISTICS_HETEROGENEITY[
+        heterogeneity
+    ]
+    total_sd = math.sqrt(
+        sd_pair * sd_pair + sd_session * sd_session + sd_probe * sd_probe
+    )
+    base_logit = _solve_logistic_intercept(control_rate, total_sd)
+    min_improvement = min_improvement_points / 100.0
+    families_count = len(MODEL_FAMILIES)
+    rooms_count = len(ROOMS)
+    probes_per_room = 2
+    probes_per_session = rooms_count * probes_per_room
+    total_pairs = families_count * pairs_per_family
+
+    rows: list[dict[str, Any]] = []
+    for effect_points in effects_points:
+        effect = effect_points / 100.0
+        target_trt = control_rate + effect
+        if not 0.0 < target_trt < 1.0:
+            raise StudyError(
+                f"control_rate + effect ({target_trt:.3f}) must lie strictly between 0 and 1"
+            )
+        trt_logit = _solve_logistic_intercept(target_trt, total_sd)
+        seed_bytes = hashlib.sha256(
+            f"{seed}:{heterogeneity}:{pairs_per_family}:{min_improvement_points}:{control_rate}:{interruption_rate}:{effect_points}".encode()
+        ).digest()
+        rng = random.Random(int.from_bytes(seed_bytes[:8], "big"))
+        gauss = rng.gauss
+        rand = rng.random
+        choices = rng.choices
+
+        passes = 0
+        mean_sum = 0.0
+        c1_passes = 0
+        c2_passes = 0
+        c6_passes = 0
+
+        for _ in range(cohorts):
+            family_diffs: list[list[float]] = []
+            family_means: list[float] = []
+            room_diff_sums = [0.0] * rooms_count
+            total_interruptions = 0
+            max_family_interruptions = 0
+
+            for _fam in range(families_count):
+                fam_interruptions = 0
+                diffs: list[float] = []
+                for _pair in range(pairs_per_family):
+                    u_pair = gauss(0.0, sd_pair) if sd_pair > 0.0 else 0.0
+                    u_ctrl = gauss(0.0, sd_session) if sd_session > 0.0 else 0.0
+                    u_trt = gauss(0.0, sd_session) if sd_session > 0.0 else 0.0
+                    if interruption_rate > 0.0:
+                        if rand() < interruption_rate:
+                            fam_interruptions += 1
+                        if rand() < interruption_rate:
+                            fam_interruptions += 1
+                    pair_diff_hits = 0
+                    for room_idx in range(rooms_count):
+                        room_hits = 0
+                        for _probe in range(probes_per_room):
+                            u_probe = gauss(0.0, sd_probe) if sd_probe > 0.0 else 0.0
+                            p_ctrl = _sigmoid(base_logit + u_pair + u_probe + u_ctrl)
+                            p_trt = _sigmoid(trt_logit + u_pair + u_probe + u_trt)
+                            y_ctrl = 1 if rand() < p_ctrl else 0
+                            y_trt = 1 if rand() < p_trt else 0
+                            room_hits += y_trt - y_ctrl
+                        room_diff_sums[room_idx] += room_hits / probes_per_room
+                        pair_diff_hits += room_hits
+                    diffs.append(pair_diff_hits / probes_per_session)
+                family_diffs.append(diffs)
+                family_means.append(sum(diffs) / pairs_per_family)
+                total_interruptions += fam_interruptions
+                if fam_interruptions > max_family_interruptions:
+                    max_family_interruptions = fam_interruptions
+
+            pooled_mean = sum(family_means) / families_count
+            mean_sum += pooled_mean
+            c1 = pooled_mean >= min_improvement
+            if c1:
+                c1_passes += 1
+            c6 = (
+                total_interruptions <= MAX_INTERRUPTED_SESSIONS
+                and max_family_interruptions <= MAX_INTERRUPTED_SESSIONS_PER_MODEL
+            )
+            if c6:
+                c6_passes += 1
+            c3 = all(val >= 0.0 for val in family_means)
+            room_means = [total / total_pairs for total in room_diff_sums]
+            c4 = sum(val >= 0.0 for val in room_means) >= 4
+            c5 = all(val >= -0.10 for val in room_means)
+
+            if c1 and c3 and c4 and c5 and c6:
+                # Exact stratified percentile bootstrap matching criteria 2.
+                f0, f1 = family_diffs[0], family_diffs[1]
+                denom = 2.0 * pairs_per_family
+                boot_means = [
+                    (sum(choices(f0, k=pairs_per_family)) + sum(choices(f1, k=pairs_per_family)))
+                    / denom
+                    for _ in range(bootstrap_resamples)
+                ]
+                lower95 = percentile(boot_means, 0.025)
+                if lower95 > 0.0:
+                    c2_passes += 1
+                    passes += 1
+
+        rows.append(
+            {
+                "trueImprovementPoints": effect_points,
+                "simulatedMeanPoints": round((mean_sum / cohorts) * 100.0, 2),
+                "passProbability": round(passes / cohorts, 4),
+                "criterion1PassProbability": round(c1_passes / cohorts, 4),
+                "criterion6PassProbability": round(c6_passes / cohorts, 4),
+                "passedCohorts": passes,
+                "totalCohorts": cohorts,
+            }
+        )
+
+    return {
+        "assumptions": {
+            "seed": seed,
+            "modelFamilies": list(MODEL_FAMILIES),
+            "pairsPerFamily": pairs_per_family,
+            "minImprovementPoints": min_improvement_points,
+            "controlRate": control_rate,
+            "heterogeneity": heterogeneity,
+            "randomEffectLogitSds": {
+                "pair": sd_pair,
+                "session": sd_session,
+                "probe": sd_probe,
+            },
+            "interruptionRate": interruption_rate,
+            "cohorts": cohorts,
+            "bootstrapResamples": bootstrap_resamples,
+        },
+        "rows": rows,
+    }
+
+
+def format_operating_characteristics_table(report: dict[str, Any]) -> str:
+    """Format the simulated operating characteristics as a readable Markdown table."""
+    assumptions = report["assumptions"]
+    lines = [
+        f"Operating characteristics estimate (seed: {assumptions['seed']})",
+        (
+            f"Assumptions: {assumptions['pairsPerFamily']} pairs/family, "
+            f"min improvement {assumptions['minImprovementPoints']:.1f} pts, "
+            f"control rate {assumptions['controlRate']:.2f}, "
+            f"heterogeneity {assumptions['heterogeneity']}, "
+            f"interruption rate {assumptions['interruptionRate']:.3f}, "
+            f"{assumptions['cohorts']} cohorts, "
+            f"{assumptions['bootstrapResamples']} bootstrap resamples."
+        ),
+        "",
+        "| True improvement | P(gate passes) |",
+        "|---|---|",
+    ]
+    for row in report["rows"]:
+        lines.append(
+            f"| {row['trueImprovementPoints']:.0f} points | {row['passProbability']:.3f} |"
+        )
+    return "\n".join(lines)
+
+
+def command_operating_characteristics(args: argparse.Namespace) -> None:
+    effects = tuple(float(item.strip()) for item in args.effects.split(",") if item.strip())
+    if not effects:
+        raise StudyError("effects must contain at least one numeric improvement in points")
+    report = simulate_operating_characteristics(
+        effects_points=effects,
+        pairs_per_family=args.pairs_per_family,
+        min_improvement_points=args.min_improvement,
+        control_rate=args.control_rate,
+        heterogeneity=args.heterogeneity,
+        interruption_rate=args.interruption_rate,
+        cohorts=args.cohorts,
+        bootstrap_resamples=args.bootstrap_resamples,
+        seed=args.seed,
+    )
+    if args.json:
+        print(json.dumps(report, indent=2, sort_keys=True))
+    else:
+        print(format_operating_characteristics_table(report))
+
+
 def command_audit(args: argparse.Namespace) -> None:
     bank = load_bank(args.bank)
     manifest = load_manifest(args.manifest, bank)
@@ -4510,6 +4769,69 @@ def build_parser() -> argparse.ArgumentParser:
     audit.add_argument("--anchor", type=Path, required=True)
     audit.add_argument("--output", type=Path, required=True)
     audit.set_defaults(handler=command_audit)
+
+    oc = subparsers.add_parser(
+        "operating-characteristics",
+        help="simulate the frozen pass rule's pass probability under declared assumptions",
+    )
+    oc.add_argument(
+        "--pairs-per-family",
+        type=int,
+        default=10,
+        help="matched pairs per model family (default: 10)",
+    )
+    oc.add_argument(
+        "--min-improvement",
+        type=float,
+        default=10.0,
+        help="criterion 1 minimum paired mean improvement in percentage points (default: 10)",
+    )
+    oc.add_argument(
+        "--control-rate",
+        type=float,
+        default=0.45,
+        help="baseline control probe success probability (default: 0.45)",
+    )
+    oc.add_argument(
+        "--heterogeneity",
+        choices=tuple(OPERATING_CHARACTERISTICS_HETEROGENEITY),
+        default="medium",
+        help="random-effect heterogeneity level: low, medium, or high (default: medium)",
+    )
+    oc.add_argument(
+        "--interruption-rate",
+        type=float,
+        default=0.0,
+        help="per-session post-exposure interruption probability (default: 0.0)",
+    )
+    oc.add_argument(
+        "--effects",
+        default="0,5,10,15,20",
+        help="comma-separated true improvement sizes in percentage points (default: 0,5,10,15,20)",
+    )
+    oc.add_argument(
+        "--cohorts",
+        type=int,
+        default=1500,
+        help="simulated cohorts per effect size (default: 1500)",
+    )
+    oc.add_argument(
+        "--bootstrap-resamples",
+        type=int,
+        default=4000,
+        help="stratified bootstrap resamples per candidate cohort (default: 4000)",
+    )
+    oc.add_argument(
+        "--seed",
+        default=OPERATING_CHARACTERISTICS_SEED,
+        help="literal deterministic simulation seed",
+    )
+    oc.add_argument(
+        "--json",
+        action="store_true",
+        help="emit structured JSON instead of a Markdown table",
+    )
+    oc.set_defaults(handler=command_operating_characteristics)
     return parser
 
 

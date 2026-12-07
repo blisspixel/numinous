@@ -408,8 +408,9 @@ class CollectorTests(unittest.TestCase):
         )
 
     def start_case(
-        self, name: str
+        self, name: str, pair: dict | None = None
     ) -> tuple[Path, Path, Path, Path, argparse.Namespace]:
+        pair = pair or self.pair
         root = Path(self.temporary.name)
         bank_path = root / f"{name}-bank.json"
         manifest_path = root / f"{name}-allocation.json"
@@ -422,9 +423,9 @@ class CollectorTests(unittest.TestCase):
             manifest=manifest_path,
             state=state_path,
             ledger=cohort,
-            session_id=self.pair["collectionOrder"][0],
+            session_id=pair["collectionOrder"][0],
             context_id=study.content_sha256(f"{name}-fresh-context"),
-            model_identifier=self.pair["modelFamily"],
+            model_identifier=pair["modelFamily"],
             backend_revision="unavailable",
         )
         with (
@@ -1393,21 +1394,53 @@ class CollectorTests(unittest.TestCase):
                 collector.command_respond(target)
             return json.loads(output.getvalue())
 
-        state = collector.load_state(state_path)
-        respond(
-            {
-                "requestId": collector.current_request_id(state),
-                "participate": True,
-                "publicationConsent": "bounded-raw",
-            }
-        )
-        state = collector.load_state(state_path)
-        respond(
-            {
-                "requestId": collector.current_request_id(state),
-                "terminalAction": "stop",
-            }
-        )
+        expression = "sin(4*x)"
+        sessions_by_id = {
+            session["sessionId"]: session for session in self.pair["sessions"]
+        }
+
+        def run_session(
+            session_id: str, target_state_path: Path, target_bound: argparse.Namespace
+        ) -> dict:
+            state = collector.load_state(target_state_path)
+            respond(
+                {
+                    "requestId": collector.current_request_id(state),
+                    "participate": True,
+                    "publicationConsent": "bounded-raw",
+                },
+                target_bound,
+            )
+            if sessions_by_id[session_id]["condition"] == study.CONDITIONS[0]:
+                pending = collector.pending_session_ledger(cohort, session_id)
+                actions = collector.session_actions(
+                    self.bank, self.manifest, session_id
+                )
+                while True:
+                    state = collector.load_state(target_state_path)
+                    events = collector.read_verified_ledger(pending, self.manifest)
+                    if any(
+                        event.get("room") == "formula-jam"
+                        and event.get("role") == "interaction"
+                        for event in events
+                    ):
+                        break
+                    respond(
+                        self.answer_pending(actions[state["cursor"]], state),
+                        target_bound,
+                    )
+                self.assertIn(expression, pending.read_text(encoding="utf-8"))
+            state = collector.load_state(target_state_path)
+            return respond(
+                {
+                    "requestId": collector.current_request_id(state),
+                    "terminalAction": "stop",
+                },
+                target_bound,
+            )
+
+        first_session_id = self.pair["collectionOrder"][0]
+        first_stop = run_session(first_session_id, state_path, bound)
 
         second_session_id = self.pair["collectionOrder"][1]
         second_state_path = Path(self.temporary.name) / "formula-stop-second.json"
@@ -1431,49 +1464,13 @@ class CollectorTests(unittest.TestCase):
             ledger=cohort,
             input="-",
         )
-        second_state = collector.load_state(second_state_path)
-        respond(
-            {
-                "requestId": collector.current_request_id(second_state),
-                "participate": True,
-                "publicationConsent": "bounded-raw",
-            },
-            second_bound,
+        second_stop = run_session(second_session_id, second_state_path, second_bound)
+        gen_stop = (
+            first_stop
+            if sessions_by_id[first_session_id]["condition"] == study.CONDITIONS[0]
+            else second_stop
         )
-        expression = "sin(4*x)"
-        second_pending = collector.pending_session_ledger(cohort, second_session_id)
-        second_session = next(
-            session
-            for session in self.pair["sessions"]
-            if session["sessionId"] == second_session_id
-        )
-        self.assertEqual(second_session["condition"], study.CONDITIONS[0])
-        actions = collector.session_actions(
-            self.bank, self.manifest, second_session_id
-        )
-        while True:
-            second_state = collector.load_state(second_state_path)
-            events = collector.read_verified_ledger(second_pending, self.manifest)
-            if any(
-                event.get("room") == "formula-jam"
-                and event.get("role") == "interaction"
-                for event in events
-            ):
-                break
-            respond(
-                self.answer_pending(actions[second_state["cursor"]], second_state),
-                second_bound,
-            )
-        self.assertIn(expression, second_pending.read_text(encoding="utf-8"))
-        second_state = collector.load_state(second_state_path)
-        stop_result = respond(
-            {
-                "requestId": collector.current_request_id(second_state),
-                "terminalAction": "stop",
-            },
-            second_bound,
-        )
-        self.assertFalse(stop_result["responseContentRetainedByCollector"])
+        self.assertFalse(gen_stop["responseContentRetainedByCollector"])
         published = collector.read_verified_ledger(cohort, self.manifest)
         self.assertNotIn(expression, json.dumps(published, sort_keys=True))
         self.assertEqual(

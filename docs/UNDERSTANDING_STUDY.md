@@ -173,7 +173,7 @@ explanation-first condition.
 - Complete 20 matched pairs, 40 isolated agent sessions total. Freeze 24 pairs
   in advance so each model family has 10 qualifying pairs and two ordered
   reserves.
-- Use exactly `gpt-5.6-sol` and `gpt-5.6-terra`, both at `high` reasoning effort,
+- Use exactly `gpt-6.2-sol` and `gpt-6.1-terra`, both at `high` reasoning effort,
   with 10 qualifying matched pairs from each. Use platform-default sampling
   values where no sampling control is exposed, and record every exposed setting
   and immutable backend revision when the runtime exposes one. Record an
@@ -268,11 +268,14 @@ after its one elaboration, while generation stops after its one prediction or
 construction. Neither arm receives an additional summary, explanation, or
 generated answer before the probe.
 
-Corrective feedback is mandatory in both arms. A 2025 meta-analysis found only
-a small average retrieval advantage over credible elaborative activities, and
-found that the advantage depended strongly on feedback. A no-feedback or
-passive-rereading control would therefore test a weaker and less relevant
-question.
+Corrective feedback is mandatory in both arms. A 2025 meta-analysis (Goncalves,
+Muniz and Jaeger,
+[Educational Psychology Review 37(4), 2025](https://doi.org/10.1007/s10648-025-10076-6))
+found only a small average retrieval advantage over credible elaborative
+activities (g = 0.14 overall and 0.50 with feedback, in humans, with transfer
+tested in a minority of comparisons), and found that the advantage depended
+strongly on feedback. A no-feedback or passive-rereading control would therefore
+test a weaker and less relevant question.
 
 ## Outcomes and scoring
 
@@ -319,6 +322,57 @@ and ledger reconciliation must account for every planned pair, recruitment
 refusal, withdrawal, interruption, infrastructure failure, deviation, and null
 or negative outcome. The statistical runner cannot infer that an omitted event
 never occurred and must not report this audit as a computed criterion.
+
+### Operating characteristics (pre-registration estimate)
+
+This section records a simulation estimate of how often the frozen pass rule
+(criteria 1 to 5, assuming criterion 6 is met) passes for a given true
+improvement. It is an estimate, not a registered analysis, and it touches no
+study data. Reproduce it with `python scripts/understanding-study.py
+operating-characteristics` (literal seed `numinous-understanding-alpha-oc-v1`,
+1,500 simulated cohorts per cell, 4,000 stratified bootstrap resamples, two
+families with 10 matched pairs each, 10 binary probes per session across five
+flagships, logistic model with pair, session, and probe random effects, control
+success rate 0.45, interruption rate 0.0).
+
+Across the low, medium, and high heterogeneity settings in the simulator, the
+gate is designed to pass only when the improvement is clearly above 10 points:
+
+| True improvement | P(gate passes), medium | Range across low / medium / high |
+|---|---|---|
+| 0 points | 0.026 | 0.014 to 0.026 |
+| 5 points | 0.151 | 0.124 to 0.154 |
+| 10 points | 0.433 | 0.433 to 0.472 |
+| 15 points | 0.788 | 0.777 to 0.788 |
+| 20 points | 0.959 | 0.955 to 0.960 |
+
+With 10 pairs per family, criterion 1 (observed paired mean at least 10 points)
+and criterion 2 (bootstrap lower bound above zero) bind together. Adding pairs
+alone does not raise pass probability much above one half at a true 10-point
+improvement because criterion 1 compares the observed sample mean directly
+against 10 points (medium heterogeneity, same literal seed):
+
+| Pairs per family | Criterion 1 minimum | P(pass), no effect | P(pass), true 10 points |
+|---|---|---|---|
+| 10 (current) | 10 points | 0.026 | 0.433 |
+| 30 | 10 points | 0.000 | 0.515 |
+| 10 | 5 points | 0.033 | 0.496 |
+| 20 | 5 points | 0.027 | 0.779 |
+| 30 | 5 points | 0.030 | 0.916 |
+
+The pass probabilities depend on the assumed control rate and heterogeneity
+(adjustable via `--control-rate`, `--heterogeneity`, and `--interruption-rate`).
+Before registration, the owner rules on this choice alongside the Game of Life
+method gap above and the model family ids:
+
+- **Option a:** keep 10 pairs per family and the 10-point minimum. The gate
+  tests improvements clearly larger than 10 points (about even odds at 10
+  points, near 0.79 at 15 points, false-pass rate near 0.026).
+- **Option b:** keep the 10-point minimum and add pairs. This increases paid
+  sessions with little gain at a true 10 points.
+- **Option c:** use 20 pairs per family and a 5-point minimum while keeping
+  criteria 2 to 6 (estimated 0.779 at a true 10 points, false-pass rate near
+  0.027, at twice the paid sessions).
 
 ### Secondary outcomes
 

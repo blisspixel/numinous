@@ -90,6 +90,15 @@ project uses evidence-labeled milestones (see [ROADMAP.md](docs/ROADMAP.md)), no
   bounces.
 
 ### Changed
+- Release packaging moved to the `macos-26` and `macos-26-intel` hosted runners
+  while retaining `MACOSX_DEPLOYMENT_TARGET` 15.0 and `ubuntu-24.04` (glibc
+  2.39) runtime floors. Understanding Alpha study defaults updated to
+  `gpt-6.2-sol` and `gpt-6.1-terra`, and `scripts/understanding-study.py
+  operating-characteristics` reproduces the pre-registration pass-probability
+  estimates documented in `docs/UNDERSTANDING_STUDY.md`.
+- `docs/ROADMAP.md` shows who can move each Next row, links active tracking
+  issues, clarifies Row 3's dependency on Row 1, and tightens Decisions
+  entries 2 and 13.
 - The pinned Rust toolchain and compiler floor moved from 1.99.1 (`1.99`) to
   1.100.1 (`1.100`) across `rust-toolchain.toml`, `Cargo.toml`, the workflows,
   installers, and engineering docs. Workflow policy tests now require every
