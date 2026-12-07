@@ -12,6 +12,7 @@ pub(super) enum WindowTitle {
     Cabinet(menu::MenuRoute),
     Study(&'static str),
     Show(&'static str),
+    Vibe(&'static str),
     Radio(&'static str),
     Room(&'static str, Era),
 }
@@ -26,6 +27,7 @@ impl fmt::Display for WindowTitle {
             Self::Cabinet(route) => write!(f, "Cabinet  |  {}", route.title()),
             Self::Study(room) => write!(f, "Study  |  {room}"),
             Self::Show(room) => write!(f, "The Show  |  {room}"),
+            Self::Vibe(station) => write!(f, "Vibe  |  {station}"),
             Self::Radio(station) => write!(f, "radio: {station}"),
             Self::Room(room, era) => {
                 f.write_str(room)?;
@@ -55,6 +57,8 @@ impl App {
             WindowTitle::Place("Journey")
         } else if self.overture.is_some() {
             WindowTitle::Place("The Overture")
+        } else if let Some(station) = self.vibe_station_name() {
+            WindowTitle::Vibe(station)
         } else if self.the_show {
             WindowTitle::Show(room)
         } else if self.audio_program == AudioProgram::Radio

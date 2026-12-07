@@ -283,6 +283,7 @@ impl App {
             return;
         }
         self.release_overture();
+        self.take_over_from_vibe();
         self.set_mouse_from_normalized(point);
         let action = mouse_input::left_press_action(self.left_press_context());
         self.set_pointer_state(mouse_input::pointer_state_after_left_press(action));
@@ -457,6 +458,7 @@ impl App {
         }
         if held {
             self.release_overture();
+            self.take_over_from_vibe();
         }
         self.set_mouse_from_normalized(point);
         if self.current_room_is_times_tables()
@@ -855,6 +857,7 @@ impl App {
 
     pub(super) fn activate_menu_choice(&mut self, choice: input_legend::MenuChoice) {
         self.close_menu();
+        self.stop_vibe();
         match choice {
             input_legend::MenuChoice::Quiz => self.quiz_next(),
             input_legend::MenuChoice::Munch => self.munch_start(),
@@ -864,6 +867,7 @@ impl App {
             input_legend::MenuChoice::Arcade => self.arcade_start(),
             input_legend::MenuChoice::Show => self.toggle_show(),
             input_legend::MenuChoice::Overture => self.start_overture(),
+            input_legend::MenuChoice::Vibe => self.start_vibe(),
             input_legend::MenuChoice::RouteLab => self.enter_route_lab_door(),
             input_legend::MenuChoice::Studio => self.enter_studio(),
             input_legend::MenuChoice::Journey => self.toggle_journey(),
@@ -947,6 +951,9 @@ impl App {
             _ => {}
         }
         if self.overture_gamepad(command) {
+            return;
+        }
+        if self.vibe_gamepad(command) {
             return;
         }
         let experiment_release =

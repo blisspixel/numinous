@@ -8,6 +8,14 @@ project uses evidence-labeled milestones (see [ROADMAP.md](docs/ROADMAP.md)), no
 ## [0.5.0-alpha.14] - 2026-12-07
 
 ### Added
+- Vibe: radio and chill (`Cabinet > Modes > Vibe`) built on core `VibeDirector`
+  and `VibeSeamClock`. The station leads on the live broadcast clock, choosing
+  flash-certified rooms matched to each track's tempo and key, changing rooms
+  only on eight-bar phrase or track seams through the dark-stage dissolve,
+  preserving screensaver manners (no reveals, prompts, scores, or Journey
+  accumulation, with only a brief fading track title on track changes),
+  holding certified stills under reduced motion until track boundaries, and
+  handing the current room into Play on any touch without stopping the radio.
 - Download-first human installation without GitHub CLI (`--archive`,
   `--attested-sha256`, `--soundtrack`, `--attested-soundtrack-sha256` on
   `scripts/install.sh` and `-Archive`, `-AttestedSha256`, `-Soundtrack`,

@@ -230,32 +230,36 @@ Watch mode has a headline form: a full-screen, self-directing, never-repeating a
 
 Design requirements it imposes on everything else: every room must have an **auto-director profile** (what "beautiful, evolving, hands-off" means for it, what to sweep and how slowly), and must degrade quality gracefully under the benchmark's load balancer. It is also the single best sharing and marketing engine in the product, a Benchmark session is an endless supply of clips, and the readout makes those clips legibly *about math*.
 
-### Vibe: radio and chill (Designed)
+### Vibe: radio and chill (Built)
 
-Vibe is Watch with the music in front. Put it on while you work, read, or
-wind down, the way you would put on a radio. A station plays its tracks
-through, and the screen answers the music with a slowly changing gallery of
-rooms, a math screensaver that listens. Nothing asks anything of you.
+Vibe is Watch with the music in front (`Cabinet > Modes > Vibe`). Put it on
+while you work, read, or wind down, the way you would put on a radio. A station
+plays its tracks through, and the screen answers the music with a slowly
+changing gallery of rooms, a math screensaver that listens. Nothing asks
+anything of you.
 
 - **The music leads.** The radio's stations (`MUSIC.md`), and later a Flow
-  State session, are the source. The Show director chooses each next room for
-  how it sits beside the current track, from the tempo and key it already
-  derives for every room, and the live mix's energy paces the room's phase
-  and intensity the way the visualizer already quickens The Show.
-- **Changes land on the music's seams.** Rooms change on phrase or track
-  boundaries, through the same dissolve every room switch uses, never mid
-  phrase.
+  State session, are the source. The core `VibeDirector` chooses each next room
+  from the active track's parsed BPM and key (`vibe_track_profile`) against the
+  per-room tempo and key features in `numinous-core`, while the live output mix
+  paces phase smoothly inside `VIBE_MAX_TIME_SCALE` (`1.5x`).
+- **Changes land on the music's seams.** `VibeSeamClock` changes rooms on
+  eight-bar phrase seams or track boundaries, through the dark-stage dissolve,
+  never mid-phrase.
 - **Screensaver manners.** No reveals, doorway text, prompts, scores, or
-  Journey progress. A track's title may surface briefly when it changes and
-  then fade. The session can run for hours without accumulating anything.
-- **Check the picture before a room joins the station.** Scripted tests measure
-  each room under rapid and musical beats, and the App spaces new beat points.
-  A Vibe station still needs measurements of its actual rooms, effects and
-  track changes together. Cap or leave out combinations that exceed the
-  budget. Reduced motion holds stills that change only on track boundaries.
+  Journey progress. The track title surfaces briefly on start or track change
+  and fades away completely. History is bounded so the session can run for
+  hours without accumulating state.
+- **Certified flash envelope.** `vibe_room_eligible` excludes near-static rooms
+  and every room on `KNOWN_OVER_FLASH_BUDGET` or `KNOWN_OVER_FLASH_AREA`, and
+  a core regression test measures a multi-room Vibe sequence with dark-stage
+  dissolves across all three stations at 60 FPS on both whole-frame and
+  regional flash screens. Reduced motion holds each room's certified still and
+  changes only on track boundaries.
   [Scripted input and flashing](MATHEMATICS.md#scripted-input-and-flashing)
-- **The hand is always welcome.** Any touch takes the current room into Play
-  without stopping the music; Esc returns to the Cabinet.
+- **The hand is always welcome.** Any touch takes the current room immediately
+  into Play without stopping the music; Esc returns to the Cabinet without
+  stopping the music, and `R` / `]` switch stations or skip tracks inside Vibe.
 
 ### Listen: the music display (Designed)
 

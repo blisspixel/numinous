@@ -105,8 +105,11 @@ From a source checkout: `cargo run --release --bin numinous-app`.
 
 **First touch:** use A/D to choose a room, then click or drag its picture.
 Try Times Tables and turn its dial. E or ? opens study whenever you want it.
-Esc opens the Cabinet; choose Modes > Watch to let The Show lead, or
-Modes > Create to make something. Controls lists the keys for your activity.
+Esc opens the Cabinet; choose Modes > Watch to let The Show lead,
+Modes > Vibe for lean-back radio and chill (the music paces flash-certified
+rooms on phrase and track seams, with screensaver manners and instant touch
+takeover into Play), or Modes > Create to make something. Controls lists the
+keys for your activity.
 Modes > The Overture plays an authored opening. Take over Mandelbrot to keep
 its current zoom. A supported GPU draws it at window resolution; the software
 fallback adapts detail to keep the room responsive. Choose the Times Tables

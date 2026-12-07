@@ -291,7 +291,9 @@ pub use show::{
     DirectedShowCue, DirectedShowLook, DirectorCue, DirectorProfile, Ease, ExactRatio, LockStep,
     MINDS_SHOW, OCTAVE_LOCK, OVERTURE, OVERTURE_SHOW, Overture, OvertureBeat, OvertureDissolve,
     OvertureKey, OvertureMoment, PhaseWindow, SHOW_SCORES, ShowDirector, ShowHandoff, ShowLookRole,
-    ShowMotion, ShowScore, director_profile,
+    ShowMotion, ShowScore, VIBE_MAX_TIME_SCALE, VIBE_TITLE_FADE_SECONDS, VibeDirector,
+    VibeSeamAction, VibeSeamClock, VibeTrackProfile, director_profile, vibe_room_eligible,
+    vibe_time_scale, vibe_track_profile,
 };
 pub use sim::{Lever, Sim, SimMeta, default_params, lever_value};
 pub use sims::{all_sims, sim_by_id};

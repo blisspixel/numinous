@@ -15,6 +15,7 @@ mod director;
 mod features;
 mod overture;
 mod profiles;
+mod vibe;
 
 pub use director::{DirectorCue, ShowDirector};
 pub use overture::{
@@ -22,6 +23,10 @@ pub use overture::{
     OvertureKey, OvertureMoment, ShowHandoff,
 };
 pub use profiles::{DirectorProfile, PhaseWindow, director_profile};
+pub use vibe::{
+    VIBE_MAX_TIME_SCALE, VIBE_TITLE_FADE_SECONDS, VibeDirector, VibeSeamAction, VibeSeamClock,
+    VibeTrackProfile, vibe_room_eligible, vibe_time_scale, vibe_track_profile,
+};
 
 use crate::{RoomWalk, STRANGE_LOOP_WALK, SplitMix64, room_by_id_with};
 

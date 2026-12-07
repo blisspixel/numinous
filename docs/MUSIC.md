@@ -266,6 +266,7 @@ cache erasure.
   sonification to the current station. The app has no global key or BPM today.
 - **Mode-aware mixing.**
   - *Watch* mode: radio forward, room sonification as gentle texture. Lean back.
+  - *Vibe* mode (Built): `Cabinet > Modes > Vibe` tunes a station on its live broadcast clock (defaulting to THE ATTRACTOR when no station is tuned), matches flash-certified rooms to each track's tempo and key, changes rooms only on phrase or track seams through the dark-stage dissolve, keeps screensaver manners, and hands the current room into Play on any touch without stopping the radio.
   - *Play* mode: room sonification forward (you are the instrument), radio as a bed you can turn down.
   - *Create* / Studio mode: the pattern engine (Engine A3) is the whole show; radio off by default.
   - *Listen* (Designed, a Watch form): the frame is a visualization preset driven by the same band analysis the meter already uses. The radio is the ordinary source, and loopback can answer music from outside Numinous. See `DESIGN.md`, "Listen: the music display".

@@ -53,6 +53,21 @@ pub struct DirectorCue {
 }
 
 impl DirectorCue {
+    /// Construct a cue from verified director fields.
+    pub(super) const fn from_parts(
+        position: usize,
+        profile: DirectorProfile,
+        catalog_index: usize,
+        variation: u64,
+    ) -> Self {
+        Self {
+            position,
+            profile,
+            catalog_index,
+            variation,
+        }
+    }
+
     /// Zero-based position after the opening room.
     #[must_use]
     pub const fn position(self) -> usize {
@@ -247,7 +262,7 @@ fn score(
 /// Whether two tempos can follow each other without the beat lurching:
 /// within a quarter of each other, or near a 2:1 or 3:2 relation (within six
 /// percent), which a listener hears as the same pulse regrouped.
-fn tempos_follow(a: u32, b: u32) -> bool {
+pub(super) fn tempos_follow(a: u32, b: u32) -> bool {
     let (low, high) = (u64::from(a.min(b)), u64::from(a.max(b)));
     let near = |numerator: u64, denominator: u64| {
         (high * denominator).abs_diff(low * numerator) * 100 <= 6 * low * numerator

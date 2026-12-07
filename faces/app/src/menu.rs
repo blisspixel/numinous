@@ -112,6 +112,8 @@ pub enum MenuItemId {
     Watch,
     /// The Overture: four rooms played as one piece.
     Overture,
+    /// Vibe: radio and chill screensaver led by the station.
+    Vibe,
     /// Route Lab, offered on Modes after the Overture holds the last dial.
     RouteLab,
     Play,
@@ -302,7 +304,7 @@ const HOME_ITEMS: [MenuItem; 6] = [
     },
 ];
 
-const MODE_ITEMS: [MenuItem; 8] = [
+const MODE_ITEMS: [MenuItem; 9] = [
     MenuItem {
         id: MenuItemId::Watch,
         title: "WATCH",
@@ -316,6 +318,13 @@ const MODE_ITEMS: [MenuItem; 8] = [
         description: "FOUR ROOMS, ONE PIECE. THE DIAL IS LEFT IN YOUR HAND.",
         shortcut: None,
         action: MenuAction::Intent(MenuIntent::Choose(MenuChoice::Overture)),
+    },
+    MenuItem {
+        id: MenuItemId::Vibe,
+        title: "VIBE",
+        description: "RADIO AND CHILL. MUSIC LEADS THE ROOMS; ANY TOUCH STEPS INTO PLAY.",
+        shortcut: Some('v'),
+        action: MenuAction::Intent(MenuIntent::Choose(MenuChoice::Vibe)),
     },
     MenuItem {
         id: MenuItemId::Play,
