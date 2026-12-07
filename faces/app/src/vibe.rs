@@ -55,6 +55,7 @@ impl App {
     pub(super) fn start_vibe(&mut self) {
         self.close_menu();
         self.release_overture();
+        self.stop_listen();
         self.the_show = false;
         self.show_journey = false;
         self.show_info = false;

@@ -2993,6 +2993,7 @@ fn controller_can_open_and_leave_every_menu_destination() {
         (MenuChoice::Show, MenuItemId::Watch, false),
         (MenuChoice::Overture, MenuItemId::Overture, false),
         (MenuChoice::Vibe, MenuItemId::Vibe, false),
+        (MenuChoice::Listen, MenuItemId::Listen, false),
         (MenuChoice::RouteLab, MenuItemId::RouteLab, false),
         (MenuChoice::Studio, MenuItemId::Create, false),
         (MenuChoice::Journey, MenuItemId::Journey, false),
@@ -3033,6 +3034,7 @@ fn controller_can_open_and_leave_every_menu_destination() {
             MenuChoice::Show => assert!(app.the_show),
             MenuChoice::Overture => assert!(app.overture.is_some()),
             MenuChoice::Vibe => assert!(app.vibe.is_some()),
+            MenuChoice::Listen => assert!(app.listen.is_some()),
             MenuChoice::RouteLab => {
                 assert_eq!(app.rooms[app.current].meta().id, "route-lab");
             }
@@ -3051,6 +3053,7 @@ fn controller_can_open_and_leave_every_menu_destination() {
             MenuChoice::Show => "The Show",
             MenuChoice::Overture => "The Overture",
             MenuChoice::Vibe => "Vibe",
+            MenuChoice::Listen => "Listen",
             MenuChoice::RouteLab => "Route Lab",
             MenuChoice::Studio => "The Studio",
             MenuChoice::Journey => "Journey",

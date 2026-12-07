@@ -269,7 +269,8 @@ cache erasure.
   - *Vibe* mode (Built): `Cabinet > Modes > Vibe` tunes a station on its live broadcast clock (defaulting to THE ATTRACTOR when no station is tuned), matches flash-certified rooms to each track's tempo and key, changes rooms only on phrase or track seams through the dark-stage dissolve, keeps screensaver manners, and hands the current room into Play on any touch without stopping the radio.
   - *Play* mode: room sonification forward (you are the instrument), radio as a bed you can turn down.
   - *Create* / Studio mode: the pattern engine (Engine A3) is the whole show; radio off by default.
-  - *Listen* (Designed, a Watch form): the frame is a visualization preset driven by the same band analysis the meter already uses. The radio is the ordinary source, and loopback can answer music from outside Numinous. See `DESIGN.md`, "Listen: the music display".
+  - *Listen* (Built, a Watch form): `Cabinet > Modes > Listen` renders full-frame original Numinous presets (Bars, Scope, Density Field) driven by the same seven-band analysis (`numinous_core::spectrum`) across room bed, mixed output, and OS loopback, with live preset switching, calm silent/muted frames, reduced-motion level modulation, and bounded flash-safe slew rates. See `DESIGN.md`, "Listen: the music display".
+- **ElevenLabs model override (`numinous tune2`).** `tune2` sends an explicit `model_id` (defaulting to the verified `music_v2` with `force_instrumental: true`, because the API default is deprecated `music_v1`). Set `ELEVENLABS_MUSIC_MODEL` (for example `music_v2_5`) beside `ELEVENLABS_API_KEY` to re-tune stations on a newer model without a release.
 - **Always mutable, beautiful in silence.** A prominent, respectful mute. The visuals must still be gorgeous with the sound off (the library, the office, the 2am room where someone is asleep).
 
 ## Open questions

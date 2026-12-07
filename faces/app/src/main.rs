@@ -35,6 +35,7 @@ mod hand_spring;
 mod hud;
 mod input_feedback;
 mod input_runtime;
+mod listen;
 mod live_render;
 mod mouse_input;
 mod overlays;
@@ -430,6 +431,8 @@ struct App {
     overture: Option<overture::OverturePlay>,
     /// Vibe: radio and chill screensaver mode led by the station.
     vibe: Option<vibe::VibePlay>,
+    /// Listen: full-frame music display driven by shared spectrum bands.
+    listen: Option<listen::ListenPlay>,
     /// Set when a performance holds the last dial, and kept for the session.
     route_lab_after_overture: bool,
     /// The one room transition: every change of room dims the leaving room to
@@ -740,6 +743,7 @@ impl App {
             the_show: false,
             overture: None,
             vibe: None,
+            listen: None,
             route_lab_after_overture: false,
             dissolve: dissolve::Dissolve::default(),
             hand: hand_spring::HandSpring::default(),
@@ -1715,6 +1719,7 @@ impl App {
         }
         self.release_overture();
         self.stop_vibe();
+        self.stop_listen();
         self.current = index;
         if deal == Deal::Fresh {
             self.rooms = room_input::redeal_rooms(&mut self.variation, &mut self.current);
@@ -2062,6 +2067,10 @@ impl App {
             self.advance_vibe(elapsed, presentation_elapsed);
             return;
         }
+        if self.listen.is_some() {
+            self.advance_listen(presentation_elapsed);
+            return;
+        }
         let first_contact_obscured = self.banner.is_some() && self.room_card > 0;
         let ambient = ambient_tick_seconds(elapsed, self.motion);
         let menu_open = self.show_help && self.menu.is_open();
@@ -2185,6 +2194,10 @@ impl App {
             return;
         }
         if let Some(raster) = self.modal_frame(width, height) {
+            self.present_raster(raster, width, height);
+            return;
+        }
+        if let Some(raster) = self.draw_listen_frame(width, height) {
             self.present_raster(raster, width, height);
             return;
         }
@@ -2955,6 +2968,9 @@ impl ApplicationHandler for App {
                         return;
                     }
                     if self.vibe_key(&logical_key) {
+                        return;
+                    }
+                    if self.listen_key(&logical_key) {
                         return;
                     }
                     let logical_key = controls::normalized_command_key(&logical_key);

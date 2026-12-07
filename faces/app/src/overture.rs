@@ -39,6 +39,7 @@ impl App {
     pub(super) fn start_overture(&mut self) {
         self.close_menu();
         self.stop_vibe();
+        self.stop_listen();
         self.the_show = false;
         self.show_journey = false;
         self.paused = false;

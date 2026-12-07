@@ -261,12 +261,14 @@ anything of you.
   into Play without stopping the music; Esc returns to the Cabinet without
   stopping the music, and `R` / `]` switch stations or skip tracks inside Vibe.
 
-### Listen: the music display (Designed)
+### Listen: the music display (Built)
 
-Listen is the Watch form you leave on because the picture is the music. The
-reference is a Winamp visualization plugin: one analysis of the sound, and a
-preset that draws the whole frame from it. You switch presets while the
-music keeps playing. Numinous draws its own presets.
+Listen is the Watch form you leave on because the picture is the music
+(`Cabinet > Modes > Listen`). The reference is a Winamp visualization plugin:
+one analysis of the sound (`numinous_core::spectrum`), and a preset that draws
+the whole frame from it (`crates/core/src/listen.rs`). You switch presets
+(`Left`/`Right`, `A`/`D`, or `1`/`2`/`3`) while the music keeps playing.
+Numinous draws its own presets.
 
 Vibe, above, stays a gallery of rooms that the radio paces. The meter that
 already ships stays a meter. It sits under the audio badge, and on the mixed
@@ -276,24 +278,27 @@ display is the picture.
 
 - **What it hears.** The three sources the visualizer already has: the room
   bed, the mixed output, and an operating-system loopback when one is
-  present. The radio is the ordinary source. Loopback is how the display can
-  answer music that is playing outside Numinous.
-- **What it draws.** A small set of presets, each a full frame of the same
-  bands. The first set is original: bars, a waveform scope, and a field whose
-  density follows the bands. A later shelf may offer catalog rooms as
-  presets, with the mix driving parameters those rooms already understand.
-  The first slice does not take on the whole catalog. It also does not load
-  third-party visualization plugins. The presets are Numinous drawings.
-- **Manners.** No reveals, prompts, scores, or Journey progress. A source or
-  track name may appear when it changes, then leave. Silence and mute hold a
-  calm frame; a dark room with the sound off is still a finished picture.
-  Reduced motion answers level with brightness or density and does not
-  strobe. Motion stays inside the certified flash envelope, and any
-  beat-driven speed the sweep does not yet measure is measured before the
-  mode ships. `NO_COLOR` keeps the meaning in shape. Any touch can leave
-  into Play. Esc returns to the Cabinet.
-- **Where it sits.** Cabinet, beside Watch. MCP `listen_room` stays the tool
-  that hears a room. It is not this mode.
+  present (`V` cycles sources live without stopping playback). The radio is the
+  ordinary source. Loopback is how the display can answer music that is playing
+  outside Numinous.
+- **What it draws.** Three original full-frame Numinous presets driven by the
+  shared seven-band analysis: **Bars** (seven damped frequency columns with
+  peak caps), **Scope** (harmonic waveform oscilloscope using live audio tap
+  samples when present), and **Density Field** (two-dimensional band-driven
+  interference field). A later shelf may offer catalog rooms as presets, with
+  the mix driving parameters those rooms already understand. Listen does not
+  load third-party visualization plugins.
+- **Manners and flash envelope.** No reveals, prompts, scores, or Journey
+  progress. A preset/source/track label surfaces briefly on change and fades
+  away completely. Silence and mute settle smoothly into a calm finished frame.
+  Reduced motion freezes oscillation phase and answers level with gentle
+  brightness and density smoothing without strobing. Bounded slew rates keep
+  every preset inside the certified whole-frame and regional flash envelopes,
+  verified in core tests under an adversarial 10 Hz square-wave audio pulse in
+  both full and reduced motion. `NO_COLOR` keeps meaning in shape. Any touch
+  leaves into Play without stopping music; Esc returns to the Cabinet.
+- **Where it sits.** `Cabinet > Modes > Listen`, beside Watch and Vibe. MCP
+  `listen_room` stays the tool that hears a room. It is not this mode.
 
 ## The Studio (the creative canvas)
 
