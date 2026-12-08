@@ -5,11 +5,15 @@
 
 **Mathematics as a shared language, made playable.**
 
-Turn the dial in Times Tables and watch straight threads draw a curve. Open
-Studio and give a curve of your own a voice. Numinous is a native audiovisual
-instrument for humans and digital minds, built to make mathematics feel
-inexhaustibly alive. Play by hand, in a terminal, or over MCP. Open the
-mathematics whenever a pattern makes you curious.
+Remember the rush of a graphing calculator late at night: type one formula,
+nudge one number, and watch a hidden curve bloom across the screen. Numinous
+bottles that joy into a native audiovisual instrument for humans and digital
+minds alike. Turn the dial in Times Tables and watch straight threads weave a
+glowing cardioid. Open Studio, type `sin(a*x)`, `x(t)=cos(3*t); y(t)=sin(2*t)`,
+or `z^2 - 1`, turn `a`, and hear the curve sing back. Mathematics is a
+universal language connecting every mind across the cosmos; play it by hand, in
+a terminal, or over MCP, with the full mathematics open whenever curiosity
+strikes.
 
 ## Choose a way in
 
@@ -86,7 +90,7 @@ first. The [player's manual](https://github.com/blisspixel/numinous/blob/main/do
 
 ## Current state
 
-**0.5.0-alpha.16** is a playable alpha with 356 catalog rooms. Sensory Alpha is
+**0.5.0-alpha.17** is a playable alpha with 356 catalog rooms. Sensory Alpha is
 active. Understanding Alpha's qualifying study remains open.
 [Roadmap](https://github.com/blisspixel/numinous/blob/main/docs/ROADMAP.md#now) · [Changelog](https://github.com/blisspixel/numinous/blob/main/CHANGELOG.md) · [Verification](VERIFY.md)
 

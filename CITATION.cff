@@ -7,7 +7,7 @@ authors:
 repository-code: "https://github.com/blisspixel/numinous"
 url: "https://github.com/blisspixel/numinous"
 license: Apache-2.0
-version: "0.5.0-alpha.16"
+version: "0.5.0-alpha.17"
 keywords:
   - mathematics
   - visualization

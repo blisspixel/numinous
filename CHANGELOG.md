@@ -5,6 +5,8 @@ project uses evidence-labeled milestones (see [ROADMAP.md](docs/ROADMAP.md)), no
 
 ## [Unreleased]
 
+## [0.5.0-alpha.17] - 2026-12-08
+
 ### Security
 - Fixed Linux/Android ARM and ARM64 `O_NOFOLLOW` flag (`0x8000` on `arm`/`aarch64`,
   `0x100000` on `powerpc`/`powerpc64`, `0x20000` on `x86`/`x86_64`) in

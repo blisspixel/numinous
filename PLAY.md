@@ -117,9 +117,10 @@ terminal. Run `numinous` for terminal play. From a source checkout:
   audio Bars, Scope, and Density Field from room bed, mixed output, or OS
   loopback; **Left/Right** or **1/2/3** switches presets live, **V** cycles
   audio sources, **R/Y** and **N** change station or track).
-- **Create:** press **Tab** (or **Modes > Create**) to open Studio, type a
-  formula (help dismisses as you edit, **F1** recalls it anytime), tune `a`
-  with **Up/Down**, and press **F4** to share.
+- **Create:** press **Tab** (or **Modes > Create**) to open Studio. Try typing
+  `sin(a*x)`, `x(t)=cos(3*t); y(t)=sin(2*t)`, or `z^2 - 1` (help dismisses as
+  you edit, **F1** recalls it anytime), turn `a` with **Up/Down**, press **F2**
+  to cycle curated curves, and press **F4** to share.
 - **Find any room:** open **Cabinet > Modes > Wings > Browse rooms** (Front Hall
   for curated starting rooms, Math study for authored mathematics readings, plus
   explanation and notes on every room; the same markers appear in
