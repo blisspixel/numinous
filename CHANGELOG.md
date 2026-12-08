@@ -5,6 +5,8 @@ project uses evidence-labeled milestones (see [ROADMAP.md](docs/ROADMAP.md)), no
 
 ## [Unreleased]
 
+## [0.5.0-alpha.15] - 2026-12-07
+
 ### Added
 - Listen: the music display (`Cabinet > Modes > Listen`) built on core
   `ListenDisplayState` and `ListenPreset` (`Bars`, `Scope`, `Density Field`).
