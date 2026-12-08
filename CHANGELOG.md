@@ -5,6 +5,8 @@ project uses evidence-labeled milestones (see [ROADMAP.md](docs/ROADMAP.md)), no
 
 ## [Unreleased]
 
+## [0.5.0-alpha.14] - 2026-12-07
+
 ### Added
 - Download-first human installation without GitHub CLI (`--archive`,
   `--attested-sha256`, `--soundtrack`, `--attested-soundtrack-sha256` on
