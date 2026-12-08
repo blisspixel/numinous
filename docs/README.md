@@ -10,8 +10,9 @@ it. If you find yourself duplicating a concept, stop and link instead.
 active line, with its machine qualification still open. Understanding Alpha's
 qualifying study remains open independently. Human playtests are optional. The headless core, CLI, MCP
 server, windowed App, GPU and audio adapters, 356 catalog rooms plus hidden
-content, 6 sims, 11+ games, Journey, standard-controller input, Studio, and a
-built-in 42-track radio are built.
+content, 6 sims, 11+ games, Journey, standard-controller input, Studio (with
+WAV, MIDI, and MusicXML 4.0 export), Vibe, Listen, and a built-in 42-track
+radio are built.
 
 The root [README](../README.md) is the public front door. The evidence-labeled
 plan, starting with its **Now** screen, lives in [ROADMAP.md](ROADMAP.md).
@@ -200,6 +201,12 @@ Designed, and Hypothesis have the meanings defined in [RESEARCH.md](RESEARCH.md)
 - [Package platforms](decisions/0004-package-platforms.md), the decision behind
   the Ubuntu 24.04 package floor, the macOS 15 deployment target, and keeping
   the Intel Mac package through August 2027.
+- [No magenta](decisions/0005-no-magenta.md), the decision replacing the
+  magenta spectral ink with teal and rejecting new magenta room accents.
+- [No companion](decisions/0006-no-companion.md), the decision keeping the
+  Cabinet, rooms, and MCP free of a drawn character glyph.
+- [MCP_EXAMPLE.md](MCP_EXAMPLE.md) a short, deterministic, script-generated
+  example of an AI agent playing over MCP.
 - [history/ROADMAP_LEDGER.md](history/ROADMAP_LEDGER.md) the roadmap's build
   ledger and dated syntheses through alpha 31. Frozen, not updated.
 - [releases/](releases/) the published release notes, one file per tag.
@@ -263,7 +270,7 @@ in doubt, this table decides where a thing belongs.
 
 ## Conventions
 
-- **House style:** no emojis, no em-dashes, no AI/tool attribution anywhere
+- **House style:** no emojis, no em dashes or en dashes, no AI/tool attribution anywhere
   (CI-enforced, see [ENGINEERING.md](ENGINEERING.md) and
   [QUALITY.md](QUALITY.md)).
 - **Link, do not duplicate.** If a second doc needs a concept, it links to the

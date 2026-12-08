@@ -262,9 +262,11 @@ impl App {
     /// Handle a keyboard press while Vibe is active.
     ///
     /// - `Esc` opens the Cabinet without stopping the music.
-    /// - `R` cycles the station and `]` skips to the next track inside Vibe,
+    /// - `R` cycles the station and `N` skips to the next track inside Vibe,
     ///   triggering a track-seam room change.
     /// - `M`, `-`, `=` keep mute and volume available inside Vibe.
+    /// - Modifier/lock/function keys stay passive so Alt+Tab or Shift combos do
+    ///   not accidentally eject Vibe.
     /// - Any play key hands the current room immediately into Play (returning
     ///   `false` so the caller can also act on the press, or consuming pure
     ///   hand-over keys cleanly).
@@ -278,15 +280,38 @@ impl App {
                 self.open_home_menu();
                 true
             }
-            Key::Character(ref c) if c.as_str() == "r" => {
+            Key::Named(
+                NamedKey::Shift
+                | NamedKey::Control
+                | NamedKey::Alt
+                | NamedKey::Super
+                | NamedKey::Meta
+                | NamedKey::CapsLock
+                | NamedKey::NumLock
+                | NamedKey::ScrollLock
+                | NamedKey::PrintScreen
+                | NamedKey::F1
+                | NamedKey::F2
+                | NamedKey::F3
+                | NamedKey::F4
+                | NamedKey::F5
+                | NamedKey::F6
+                | NamedKey::F7
+                | NamedKey::F8
+                | NamedKey::F9
+                | NamedKey::F10
+                | NamedKey::F11
+                | NamedKey::F12,
+            ) => false,
+            Key::Character(ref c) if matches!(c.as_str(), "r" | "y") => {
                 self.cycle_radio_in_vibe();
                 true
             }
-            Key::Character(ref c) if c.as_str() == "]" => {
+            Key::Character(ref c) if c.as_str() == "n" => {
                 self.skip_track_in_vibe();
                 true
             }
-            Key::Character(ref c) if matches!(c.as_str(), "m" | "-" | "=" | "+") => false,
+            Key::Character(ref c) if matches!(c.as_str(), "m" | "-" | "=" | "+" | "f") => false,
             _ => {
                 // Any touch welcomes the hand into Play without stopping music.
                 self.take_over_from_vibe();
@@ -297,7 +322,7 @@ impl App {
 
     /// Handle a gamepad command while Vibe is active.
     pub(super) fn vibe_gamepad(&mut self, command: gamepad::Command) -> bool {
-        if self.vibe.is_none() {
+        if !self.vibe_active() || self.study.is_some() || self.console.is_open() {
             return false;
         }
         match command {
@@ -307,6 +332,10 @@ impl App {
             }
             gamepad::Command::CycleRadio => {
                 self.cycle_radio_in_vibe();
+                true
+            }
+            gamepad::Command::Right | gamepad::Command::Faster => {
+                self.skip_track_in_vibe();
                 true
             }
             gamepad::Command::PrimaryDown
@@ -385,7 +414,7 @@ pub(super) fn draw_vibe_track_title(
     height: usize,
     text_size: numinous_core::StudyTextSize,
 ) {
-    if alpha <= 0.0 || title.is_empty() || width == 0 || height == 0 {
+    if !alpha.is_finite() || alpha <= 0.0 || title.is_empty() || width == 0 || height == 0 {
         return;
     }
     let base_scale = if width >= 1200 { 2 } else { 1 };
@@ -566,6 +595,21 @@ mod tests {
         assert!(app.vibe_key(&Key::Named(NamedKey::Escape)));
         assert!(app.menu.is_open());
         assert!(Arc::ptr_eq(&app.radio_track, &track));
+        // Gamepad must not hijack Cabinet navigation while menu is open over Vibe.
+        assert!(!app.vibe_gamepad(crate::gamepad::Command::Menu));
+        assert!(!app.vibe_gamepad(crate::gamepad::Command::PrimaryDown));
+        assert!(app.vibe.is_some());
+    }
+
+    #[test]
+    fn vibe_ignores_modifier_keys_and_skips_tracks_with_n() {
+        let mut app = headless("vibe-mods-skip");
+        app.start_vibe();
+        assert!(!app.vibe_key(&Key::Named(NamedKey::Shift)));
+        assert!(!app.vibe_key(&Key::Named(NamedKey::Alt)));
+        assert!(app.vibe.is_some(), "modifier keys must not exit Vibe");
+        assert!(app.vibe_key(&Key::Character("n".into())));
+        assert!(app.vibe.is_some(), "N track skip stays inside Vibe");
     }
 
     #[test]
@@ -588,5 +632,36 @@ mod tests {
             before,
             "vibe screensaver mode must draw zero chrome, prompts, or reveals once title fades"
         );
+    }
+
+    #[test]
+    fn vibe_and_listen_suppress_spectrum_pokes_and_audio_hud() {
+        let mut app = headless("vibe-listen-compose");
+        app.start_vibe();
+        app.advance_vibe(VIBE_TITLE_FADE_SECONDS + 1.0, VIBE_TITLE_FADE_SECONDS + 1.0);
+        let width = 320usize;
+        let height = 200usize;
+        let bands = Some((
+            [0.95f32; numinous_core::BAND_COUNT],
+            numinous_audio::VisualizerSource::OutputMix,
+        ));
+        let accent = app.rooms[app.current].meta().accent;
+        let blank = numinous_core::Raster::with_accent(width, height, accent);
+        let before = blank.to_rgba();
+        let (rgba, _, _) =
+            app.compose_frame_with_bands(blank, width, height, bands, std::time::Instant::now());
+        assert_eq!(rgba, before, "vibe compose must draw no audio/spectrum HUD");
+        assert!(app.pokes.is_empty(), "vibe must not plant spectrum pokes");
+
+        app.start_listen();
+        let blank2 = numinous_core::Raster::with_accent(width, height, accent);
+        let before2 = blank2.to_rgba();
+        let (rgba2, _, _) =
+            app.compose_frame_with_bands(blank2, width, height, bands, std::time::Instant::now());
+        assert_eq!(
+            rgba2, before2,
+            "listen compose must draw no audio/spectrum HUD"
+        );
+        assert!(app.pokes.is_empty(), "listen must not plant spectrum pokes");
     }
 }

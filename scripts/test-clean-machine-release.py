@@ -158,6 +158,41 @@ class ReceiptTests(unittest.TestCase):
         self.assertEqual(rendered, {"name": "a name", "passed": True, "detail": "a detail"})
         self.assertEqual(json.loads(json.dumps(rendered)), rendered)
 
+    def test_gate_aborts_before_delegating_when_provenance_fails(self) -> None:
+        import tempfile
+        from unittest import mock
+
+        tag = "v0.5.0-alpha.16"
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            archive = root / f"numinous-{tag}-x86_64-unknown-linux-gnu.tar.gz"
+            checksum = root / f"{archive.name}.sha256"
+            track, track_sum, track_content = MODULE.soundtrack_paths(root, tag)
+            for path in (archive, checksum, track, track_sum, track_content):
+                path.write_bytes(b"placeholder")
+            with (
+                mock.patch.object(MODULE, "find_build_output", return_value=[]),
+                mock.patch.object(
+                    MODULE,
+                    "verify_integrity",
+                    return_value=[MODULE.Check("integrity", True, "ok")],
+                ),
+                mock.patch.object(MODULE, "tag_revision", return_value="a" * 40),
+                mock.patch.object(
+                    MODULE,
+                    "verify_provenance",
+                    return_value=MODULE.Check("provenance", False, "bad attestation"),
+                ),
+                mock.patch.object(
+                    MODULE,
+                    "delegate",
+                    side_effect=AssertionError("delegate must not run after provenance failure"),
+                ) as delegate_mock,
+            ):
+                checks = MODULE.gate(tag, archive, checksum, skip_download=True)
+            delegate_mock.assert_not_called()
+            self.assertFalse(all(c.passed for c in checks))
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2 if "-v" in sys.argv else 1)

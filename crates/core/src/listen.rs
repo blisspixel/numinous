@@ -141,13 +141,18 @@ impl ListenDisplayState {
         self.label_remaining = LISTEN_LABEL_FADE_SECONDS;
     }
 
-    /// Cycle preset forward (`step > 0`) or backward (`step < 0`).
+    /// Cycle preset forward (`step > 0`) or backward (`step < 0`); `0` is a no-op.
     pub fn cycle_preset(&mut self, step: isize) {
-        self.preset = if step >= 0 {
-            self.preset.next()
-        } else {
-            self.preset.prev()
-        };
+        if step == 0 {
+            return;
+        }
+        let len = ListenPreset::ALL.len() as isize;
+        let current = ListenPreset::ALL
+            .iter()
+            .position(|&p| p == self.preset)
+            .unwrap_or(0) as isize;
+        let next_idx = (current + step).rem_euclid(len) as usize;
+        self.preset = ListenPreset::ALL[next_idx];
         self.label_remaining = LISTEN_LABEL_FADE_SECONDS;
     }
 
@@ -256,14 +261,14 @@ impl ListenDisplayState {
     fn render_bars(&self, raster: &mut Raster) {
         let w = raster.width() as i32;
         let h = raster.height() as i32;
-        if w < 16 || h < 16 {
-            return;
-        }
         let margin_x = (w / 10).max(6);
         let top = (h / 7).max(6);
         let bottom = h - (h / 6).max(8);
-        let usable_w = (w - 2 * margin_x).max(BAND_COUNT as i32);
-        let usable_h = (bottom - top).max(8);
+        if bottom <= top + 2 || w <= 2 * margin_x + BAND_COUNT as i32 {
+            return;
+        }
+        let usable_w = w - 2 * margin_x;
+        let usable_h = bottom - top;
 
         // Calm finished baseline and faint reference grid even in silence.
         raster.line(margin_x, bottom, w - margin_x, bottom, '-');
@@ -276,8 +281,8 @@ impl ListenDisplayState {
             }
         }
 
-        let slot_w = usable_w / BAND_COUNT as i32;
-        let bar_w = (slot_w * 3 / 5).max(3);
+        let slot_w = (usable_w / BAND_COUNT as i32).max(1);
+        let bar_w = (slot_w * 3 / 5).clamp(1, slot_w);
         let pad_x = (slot_w - bar_w) / 2;
 
         for band in 0..BAND_COUNT {

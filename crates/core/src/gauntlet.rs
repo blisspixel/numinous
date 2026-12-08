@@ -363,6 +363,14 @@ pub fn gauntlet_total(stage_scores: &[i64], cleared: &[bool]) -> i64 {
     total
 }
 
+/// Combo multiplier entering the next Gauntlet stage after `cleared`.
+///
+/// Counts consecutive clean stages at the tail of `cleared` plus one.
+#[must_use]
+pub fn gauntlet_next_combo(cleared: &[bool]) -> i64 {
+    cleared.iter().rev().take_while(|&&clean| clean).count() as i64 + 1
+}
+
 /// Grade either letter-choice stage from its already-established correctness.
 #[must_use]
 pub fn gauntlet_choice_grade(correct: bool) -> GauntletStageGrade {
@@ -449,5 +457,13 @@ mod tests {
     #[test]
     fn leaderboard_key_is_stable() {
         assert_eq!(gauntlet_score_key(7), "gauntlet seed:7");
+    }
+
+    #[test]
+    fn next_combo_counts_trailing_clean_streak() {
+        assert_eq!(super::gauntlet_next_combo(&[]), 1);
+        assert_eq!(super::gauntlet_next_combo(&[true]), 2);
+        assert_eq!(super::gauntlet_next_combo(&[false, true, true]), 3);
+        assert_eq!(super::gauntlet_next_combo(&[true, true, false]), 1);
     }
 }

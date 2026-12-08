@@ -63,6 +63,9 @@ pub(crate) const LIMITER_CEILING: f32 = 0.966_051;
 /// clipping it replaces. Only a loud sum reaches it: full-scale music near
 /// full master volume, or several buses peaking together.
 pub(crate) fn soft_limit(sample: f32) -> f32 {
+    if sample.is_nan() {
+        return 0.0;
+    }
     let magnitude = sample.abs();
     if magnitude <= LIMITER_KNEE {
         return sample;
@@ -73,7 +76,7 @@ pub(crate) fn soft_limit(sample: f32) -> f32 {
 }
 
 fn flush(value: f32) -> f32 {
-    if value.abs() < FLUSH_BELOW {
+    if !value.is_finite() || value.abs() < FLUSH_BELOW {
         0.0
     } else {
         value
@@ -569,6 +572,13 @@ mod tests {
             assert!(limited <= LIMITER_CEILING && LIMITER_CEILING - limited < 1.0e-6);
             assert_eq!(soft_limit(-extreme), -limited);
         }
+        assert_eq!(
+            soft_limit(f32::NAN),
+            0.0,
+            "NaN must map to silence, never DC"
+        );
+        assert_eq!(super::flush(f32::NAN), 0.0);
+        assert_eq!(super::flush(f32::INFINITY), 0.0);
         // It leaves the knee smoothly: one small step above the knee moves
         // the output by almost exactly the same small step.
         let nudge = 1.0e-3;

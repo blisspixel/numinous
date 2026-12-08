@@ -1,5 +1,12 @@
 # Music and sound
 
+**Status (reviewed 2026-12-07).** Built: deterministic room sonification,
+offline chiptune synthesis (`numinous tune`), 42-track built-in radio with live
+clock sync, Vibe (`Cabinet > Modes > Vibe`), Listen (`Cabinet > Modes > Listen`),
+WAV/MIDI/MusicXML 4.0 Studio exports, and `ELEVENLABS_MUSIC_MODEL` override on
+`numinous tune2 --yes`. Designed: the Pattern Studio event graph, Flow State,
+and additional stations. `ROADMAP.md` is the status authority.
+
 Sound is not decoration in Numinous. It is half the product. The visuals get you to stop; the music is why you stay, why you leave it running, and why a clip is worth sharing. The bar is simple: **the music has to be genuinely, unironically great**, the kind of thing you would put on even with the screen off.
 
 There are two engines, and they are designed to coexist and even harmonize.
@@ -84,7 +91,9 @@ the [GDC adaptive-music session](https://www.gdcvault.com/play/1012601/Adaptive-
 and the 2026 GDC session on
 [cohesive musical identity](https://schedule.gdconf.com/session/signature-sounds-crafting-a-cohesive-musical-identity-across-games/915870).
 The code can enforce seam, bounds, headroom, and continuity. It cannot certify
-that music is enjoyable, so a real listening panel remains a release gate.
+that music is enjoyable, so a musician listening panel remains an optional
+human-track claim gate rather than an agent-and-machine release blocker (see
+[ROADMAP.md](ROADMAP.md)).
 For reproducible level vocabulary, [EBU R 128 version 5.0](https://tech.ebu.ch/publications/r128),
 published November 21, 2023, defines LUFS programme loudness, Loudness Range,
 and Maximum True Peak descriptors. Its broadcast target is not adopted as a

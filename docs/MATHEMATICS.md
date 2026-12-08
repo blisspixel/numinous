@@ -1,5 +1,11 @@
 # Mathematics: room truth and numerical evidence
 
+**Status (reviewed 2026-12-07).** Built and Measured: reviewed room equations
+and numerical regressions below, whole-frame and regional CPU plus GPU
+post-stack photosensitivity sweeps, and twelve executable core mathematical
+oracles (`crates/core/src/oracles.rs`). Open: independent mathematical review
+of the full catalog.
+
 This document owns the mathematical review of implemented rooms. Room design
 lives in `ROOMS.md`, general testing in `QUALITY.md`, and priorities in
 `ROADMAP.md`. A deterministic render establishes reproducibility, not the truth
@@ -31,7 +37,8 @@ Lissajous, Standing Wave, Simple Pendulum, and Braess implementations, plus the
 shared numerical step used by Double Pendulum and the claims in Wet Oracle.
 The alpha 18 corrections add Henon-Heiles, Van der Pol, Duffing, and
 Gray-Scott. This is a focused source and
-numerical review, not an independent sign-off of the 355-room catalog.
+numerical review, not an independent sign-off of the catalog (355 rooms at that
+review; now 356).
 
 ### Kepler Areas
 

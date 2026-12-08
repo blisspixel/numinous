@@ -508,7 +508,8 @@ installing, `numinous <anything>` is equivalent.
 cargo run --bin numinous-app
 ```
 The window opens the Cabinet with a room waiting to play. Use Modes for
-Watch, Play, and Create, and Games for the available game modes. The current
+Watch, Vibe, Listen, The Overture, Play, Create, and Wings, and Games for the
+available game modes. The current
 controls live in [Playing](https://github.com/blisspixel/numinous/blob/main/docs/PLAYING.md); [Study](https://github.com/blisspixel/numinous/blob/main/docs/STUDY.md) covers E,
 ?, and the optional mathematical reader. Q requests an orderly quit. Visual
 Era is selected through Settings. Check the live window and input devices
@@ -658,11 +659,14 @@ before JSON decoding.
   content), sims, games (including nim and the chiptune composer), the Studio
   expression engine, the journey, scores, trophies, resonances, sound, eras,
   and the drawing surfaces.
-- `crates/gpu` adaptive wgpu rendering; `crates/audio` adaptive cpal output.
-- `faces/cli` the `numinous` binary; `faces/mcp` the `numinous-mcp` server.
+- `crates/gpu` adaptive wgpu rendering; `crates/audio` adaptive cpal output;
+  `crates/broadcast` local read-only Watch Agent session transport.
+- `faces/app` the native `numinous-app` windowed app; `faces/cli` the
+  `numinous` binary; `faces/mcp` the `numinous-mcp` server.
 - `docs/` (source checkout only) the full design and plan, starting at the
   [documentation map](https://github.com/blisspixel/numinous/blob/main/docs/README.md);
-  `CHANGELOG.md` the running record of what shipped; the
+  [CHANGELOG.md](https://github.com/blisspixel/numinous/blob/main/CHANGELOG.md)
+  the running record of what shipped; the
   [roadmap](https://github.com/blisspixel/numinous/blob/main/docs/ROADMAP.md#now)
   the evidence-labeled plan.
 - `.agent/` (gitignored) the working log; `renders/` (gitignored) generated output.

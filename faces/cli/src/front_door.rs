@@ -86,12 +86,20 @@ const HOME_MENU: &[(&str, &str)] = &[
     ),
     ("numinous watch {id}", "any one room, live, with its sound"),
     (
+        "numinous study {id}",
+        "read the explanation and mathematics anytime",
+    ),
+    (
+        "numinous plot \"sin(a*x)\"",
+        "draw and hear a formula in Studio",
+    ),
+    (
         "numinous radio",
-        "the music stations (Y in the app tunes them)",
+        "the music stations (R/Y in the app tunes them)",
     ),
     (
         "numinous journey",
-        "your constellation, level, locks, resonances",
+        "your constellation, level, trophies, resonances",
     ),
     (
         "numinous rooms",

@@ -86,13 +86,12 @@ impl App {
         let Key::Character(text) = key else {
             return false;
         };
-        // A text field owns the whole printable range while it is open, or
-        // the letters the global shortcuts claim cannot be typed: M made
-        // MANDELBROT unspellable in a fractal instrument, and every press
-        // flipped mute besides. The formula editor already carved out its
-        // own minus and equals for the same reason; a name is free prose,
-        // so it needs the carve-out entire.
-        if self.share_naming.is_some() {
+        // Text-input surfaces own the whole printable range while open:
+        // Console needs M / - / = / [ / ] for room ids like `mandelbrot` and
+        // `times-tables`; Studio needs M for `min`/`max`/`mod`/`im`, `-`/`=`
+        // for formulas, and `[`/`]` for named-knob cycling; share naming needs
+        // free prose. Controller audio controls and Settings remain available.
+        if self.share_naming.is_some() || self.console.is_open() || self.studio {
             return false;
         }
         if text.eq_ignore_ascii_case("m") {
@@ -103,10 +102,8 @@ impl App {
             return true;
         }
         let step = match text.as_str() {
-            "[" => Some(-VOLUME_STEP),
-            "]" => Some(VOLUME_STEP),
-            "-" if !self.studio => Some(-VOLUME_STEP),
-            "=" if !self.studio => Some(VOLUME_STEP),
+            "[" | "-" => Some(-VOLUME_STEP),
+            "]" | "=" => Some(VOLUME_STEP),
             _ => None,
         };
         if let Some(step) = step {

@@ -521,12 +521,18 @@ pub(super) fn parse_submitted_receipt(value: &Value) -> Result<SubmittedReceipt,
         .get("provenance")
         .and_then(Value::as_object)
         .ok_or_else(|| "A receipt must carry provenance.".to_string())?;
-    if provenance
+    reject_unknown_keys(
+        provenance,
+        &["packageVersion", "buildSemanticId"],
+        "receipt.provenance",
+    )?;
+    let package_version = provenance
         .get("packageVersion")
         .and_then(Value::as_str)
-        .is_none_or(str::is_empty)
-    {
-        return Err("A receipt must carry a nonempty packageVersion.".to_string());
+        .filter(|value| !value.is_empty())
+        .ok_or_else(|| "A receipt must carry a nonempty packageVersion.".to_string())?;
+    if package_version != env!("CARGO_PKG_VERSION") {
+        return Err("This receipt was issued by a different catalog or build.".to_string());
     }
     let build_id = provenance
         .get("buildSemanticId")
@@ -603,10 +609,47 @@ fn parse_digest(value: Option<&Value>, field: &str) -> Result<String, String> {
     Ok(text.to_string())
 }
 
+fn reject_unknown_keys(
+    object: &serde_json::Map<String, Value>,
+    known: &[&str],
+    context: &str,
+) -> Result<(), String> {
+    if let Some(unknown) = object.keys().find(|key| !known.contains(&key.as_str())) {
+        return Err(format!(
+            "Argument '{context}' has an unknown field '{unknown}'. A receipt is a closed object."
+        ));
+    }
+    Ok(())
+}
+
 fn parse_play_action(value: Option<&Value>) -> Result<PlayRoomAction, String> {
     let object = value
         .and_then(Value::as_object)
         .ok_or_else(|| "A receipt must carry a replayable action.".to_string())?;
+    reject_unknown_keys(
+        object,
+        &[
+            "room",
+            "t",
+            "width",
+            "height",
+            "variation",
+            "fromT",
+            "dwell",
+            "pokes",
+            "gesture",
+            "placeWager",
+            "numberWager",
+            "binWager",
+            "endingWager",
+            "speedWager",
+            "policyWager",
+            "dieChoice",
+            "counterWager",
+            "ahaSummon",
+        ],
+        "receipt.action",
+    )?;
     let room = object
         .get("room")
         .and_then(Value::as_str)
@@ -727,6 +770,19 @@ fn parse_listen_action(value: Option<&Value>) -> Result<ListenRoomAction, String
     let object = value
         .and_then(Value::as_object)
         .ok_or_else(|| "A listen receipt must carry a replayable action.".to_string())?;
+    reject_unknown_keys(
+        object,
+        &[
+            "room",
+            "t",
+            "variation",
+            "ambientEvents",
+            "audio",
+            "pokes",
+            "gesture",
+        ],
+        "receipt.action",
+    )?;
     let room = object
         .get("room")
         .and_then(Value::as_str)
@@ -789,6 +845,11 @@ fn parse_sing_action(value: Option<&Value>) -> Result<SingExpressionAction, Stri
     let object = value
         .and_then(Value::as_object)
         .ok_or_else(|| "A sing receipt must carry a replayable action.".to_string())?;
+    reject_unknown_keys(
+        object,
+        &["expr", "xmin", "xmax", "a", "notes", "scale", "audio"],
+        "receipt.action",
+    )?;
     let expr = object
         .get("expr")
         .and_then(Value::as_str)
@@ -831,8 +892,12 @@ fn parse_gesture(value: &Value) -> Result<CanonicalGesture, String> {
         .as_object()
         .ok_or_else(|| "A receipt gesture event must be an object.".to_string())?;
     match object.get("kind").and_then(Value::as_str) {
-        Some("cancel") => Ok(CanonicalGesture::Cancel),
+        Some("cancel") => {
+            reject_unknown_keys(object, &["kind"], "receipt.action.gesture")?;
+            Ok(CanonicalGesture::Cancel)
+        }
         Some(kind @ ("down" | "move" | "up")) => {
+            reject_unknown_keys(object, &["kind", "x", "y", "t"], "receipt.action.gesture")?;
             let x = object
                 .get("x")
                 .and_then(Value::as_f64)

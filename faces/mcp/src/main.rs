@@ -498,7 +498,24 @@ fn call_tool(
         "sing_expression" => sing_expression_tool(&domain_args),
         "explain_joke" => explain_joke_tool(&domain_args),
         "broadcast_session" => broadcast_session_tool(&domain_args, broadcast),
-        other => return Err((-32602_i64, format!("Unknown tool: {other}"))),
+        other => {
+            let safe = numinous_core::echoable_id(other);
+            let names: Vec<String> = tools_catalog()
+                .get("tools")
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+                .filter_map(|tool| tool.get("name").and_then(Value::as_str).map(str::to_string))
+                .collect();
+            let refs: Vec<&str> = names.iter().map(String::as_str).collect();
+            let suggestions = numinous_core::nearest_names(other, refs.iter().copied(), 3);
+            let hint = if suggestions.is_empty() {
+                String::new()
+            } else {
+                format!(" Did you mean: {}?", suggestions.join(", "))
+            };
+            return Err((-32602_i64, format!("Unknown tool: {safe}.{hint}")));
+        }
     };
     let result = apply_response_mode(name, response_mode, result);
     if let Err(message) = validate_declared_tool_output(name, &result) {

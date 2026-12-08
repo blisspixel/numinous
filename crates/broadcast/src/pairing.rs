@@ -263,6 +263,10 @@ impl PairingGate {
     /// Replaces the per-connection challenge and authenticates its transcript.
     pub fn host_proof(&mut self, hello: &HandshakeHello) -> Result<HandshakeProof, PairingError> {
         self.challenge = None;
+        if Instant::now() >= self.deadline {
+            self.revoked = true;
+            return Err(PairingError::Expired);
+        }
         if self.revoked
             || hello.wire_version != WIRE_VERSION
             || hex::decode::<32>(&hello.nonce).is_none()
@@ -638,6 +642,12 @@ mod tests {
         assert_eq!(
             revoked.verify(&request, UNIX_EPOCH),
             PairingVerdict::Revoked
+        );
+        let (_, mut expired) = prepare(offer());
+        expired.deadline = Instant::now() - Duration::from_secs(1);
+        assert_eq!(
+            expired.host_proof(&HandshakeHello::generate().expect("hello")),
+            Err(PairingError::Expired)
         );
         for (error, text) in [
             (PairingError::InvalidCode, "invalid pairing code"),

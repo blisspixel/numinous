@@ -16,7 +16,9 @@ mathematics whenever a pattern makes you curious.
 | Watch | Play | Create |
 |---|---|---|
 | ![Mandelbrot, a stop in The Overture](https://raw.githubusercontent.com/blisspixel/numinous/main/assets/screens/mandelbrot.png) | ![Straight chords gathering into a curve in Times Tables](https://raw.githubusercontent.com/blisspixel/numinous/main/assets/screens/times-tables.png) | ![A parametric path drawn in Studio](https://raw.githubusercontent.com/blisspixel/numinous/main/assets/screens/studio.png) |
-| Open Cabinet > Modes > The Overture (or lean back with Vibe and Listen). Take over when the Times Tables dial reaches your hand. | In Times Tables, drag slowly. Where does the curve go when you turn back? Press **E** when you want to read about it. | Open Studio with **Tab**. Change a frequency, listen, then keep the version you like. |
+| Open **Cabinet > Modes > The Overture** (or lean back with **Vibe** and **Listen**). Take over when the Times Tables dial reaches your hand. | Press **Esc** from the Cabinet (or open **Modes > Play**). In Times Tables, drag slowly, then press **E** anytime to read about it. | Press **Tab** (or **Modes > Create**) to open Studio. Change a frequency, listen, then press **F4** to share. |
+
+In a terminal, run `numinous` for the front door, `numinous tour` to watch in color, or `numinous render times-tables --t 0.25`.
 
 [First session and controls](PLAY.md) · [App gallery](https://github.com/blisspixel/numinous/blob/main/docs/VISUALS.md#app-gallery) · [Studio experiments](https://github.com/blisspixel/numinous/blob/main/docs/STUDIO.md#bundled-experiments)
 
@@ -60,10 +62,11 @@ irm https://raw.githubusercontent.com/blisspixel/numinous/main/scripts/install.p
 2. Open [Attestations](https://github.com/blisspixel/numinous/attestations),
    confirm the signer is `release-attest.yml` at that tag, and copy each
    attested `sha256:` digest.
-3. Run the installer with `--archive` / `--attested-sha256` and
-   `--soundtrack` / `--attested-soundtrack-sha256` (or `-Archive`,
-   `-AttestedSha256`, `-Soundtrack`, `-AttestedSoundtrackSha256` in PowerShell).
-   See [step-by-step download-first commands](PLAY.md#no-github-cli-download-first).
+3. Download `install.sh` or `install.ps1` and run it with `--archive` /
+   `--attested-sha256` and `--soundtrack` / `--attested-soundtrack-sha256` (or
+   `-Archive`, `-AttestedSha256`, `-Soundtrack`, `-AttestedSoundtrackSha256` in
+   PowerShell). See
+   [step-by-step download-first commands](PLAY.md#no-github-cli-download-first).
 
 Open the installed Numinous launcher, or run `numinous-app` from a new terminal.
 Use `numinous update` for later releases of an installer-created installation.
@@ -95,7 +98,7 @@ active. Understanding Alpha's qualifying study remains open.
 | [Study](https://github.com/blisspixel/numinous/blob/main/docs/STUDY.md) | Room explanations, mathematics, and languages |
 | [Vision](https://github.com/blisspixel/numinous/blob/main/docs/VISION.md) and [North Star](https://github.com/blisspixel/numinous/blob/main/docs/NORTH_STAR.md) | Why it exists and where it is heading |
 | [Design](https://github.com/blisspixel/numinous/blob/main/docs/DESIGN.md) | The experience and its shared visual language |
-| [Architecture](https://github.com/blisspixel/numinous/blob/main/docs/ARCHITECTURE.md) and [Engineering](https://github.com/blisspixel/numinous/blob/main/docs/ENGINEERING.md) | Build and contribute |
+| [Architecture](https://github.com/blisspixel/numinous/blob/main/docs/ARCHITECTURE.md), [Engineering](https://github.com/blisspixel/numinous/blob/main/docs/ENGINEERING.md), and [Contributing](https://github.com/blisspixel/numinous/blob/main/CONTRIBUTING.md) | Build and contribute |
 
 Numinous began as a gift for a digital mind. Every player is a first-class
 participant, free to explore and decide what the encounter means. The

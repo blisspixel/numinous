@@ -1268,6 +1268,8 @@ impl StudioCreation {
             xmax: plate.x_bounds.1,
             ymin: plate.y_bounds.0,
             ymax: plate.y_bounds.1,
+            field_unresolved: plate.unresolved,
+            field_undefined: plate.undefined,
         })
     }
 
@@ -2784,14 +2786,15 @@ pub fn uses_field_vocabulary(expression: &Expr) -> bool {
 }
 
 fn strip_coordinate_label(source: &str, coordinate: char) -> Result<String, String> {
-    let compact: String = source
-        .chars()
-        .filter(|c| !c.is_ascii_whitespace())
-        .collect();
     let prefix = format!("{coordinate}(t)=");
-    let Some(value) = compact.strip_prefix(&prefix) else {
-        return Err(format!("parametric Studio text needs '{prefix}...'"));
-    };
+    let mut rest = source.trim_start_matches(|c: char| c.is_ascii_whitespace());
+    for expected in [coordinate, '(', 't', ')', '='] {
+        let Some(after) = rest.strip_prefix(expected) else {
+            return Err(format!("parametric Studio text needs '{prefix}...'"));
+        };
+        rest = after.trim_start_matches(|c: char| c.is_ascii_whitespace());
+    }
+    let value = rest.trim_end_matches(|c: char| c.is_ascii_whitespace());
     if value.is_empty() {
         return Err(format!("parametric {coordinate}(t) expression is empty"));
     }
@@ -3712,6 +3715,10 @@ pub struct StudioPlot {
     pub ymin: f64,
     /// Highest finite y-coordinate drawn.
     pub ymax: f64,
+    /// Unresolved cells reported by a Field zero-set plate (0 for non-fields and sampled readings).
+    pub field_unresolved: usize,
+    /// Undefined cells reported by a Field plate (0 for non-fields).
+    pub field_undefined: usize,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -3758,6 +3765,8 @@ fn plot_program_text(
                     xmax: input_max,
                     ymin,
                     ymax,
+                    field_unresolved: 0,
+                    field_undefined: 0,
                 })
                 .map_err(ProgramPlotError::Sampling)
         }
@@ -3818,6 +3827,8 @@ fn plot_program_text(
                 xmax,
                 ymin,
                 ymax,
+                field_unresolved: 0,
+                field_undefined: 0,
             })
         }
         StudioProgram::Field { .. } => {
@@ -3877,6 +3888,8 @@ fn plot_overlay_text(
         xmax,
         ymin,
         ymax,
+        field_unresolved: 0,
+        field_undefined: 0,
     })
 }
 
@@ -3932,6 +3945,21 @@ pub(crate) fn plot_parsed_text_named(
     Ok((canvas.to_text(), ymin, ymax))
 }
 
+/// Map a finite sample `y` inside `[ymin, ymax]` to `[0.0, 1.0]` without
+/// overflowing `ymax - ymin` when bounds span opposite floating-point extremes.
+#[must_use]
+pub fn normalized_graph_y(y: f64, ymin: f64, ymax: f64) -> f64 {
+    if !y.is_finite() || !ymin.is_finite() || !ymax.is_finite() {
+        return 0.5;
+    }
+    let scale = ymin.abs().max(ymax.abs()).max(1.0);
+    let s_ymin = ymin / scale;
+    let s_ymax = ymax / scale;
+    let s_y = y / scale;
+    let span = (s_ymax - s_ymin).max(1e-9 / scale);
+    ((s_y - s_ymin) / span).clamp(0.0, 1.0)
+}
+
 /// Adjacent finite columns form a segment; a skipped sample breaks the path.
 fn paint_graph_samples(
     canvas: &mut crate::canvas::Canvas,
@@ -3941,12 +3969,12 @@ fn paint_graph_samples(
     mark: char,
 ) {
     use crate::surface::Surface;
-    let yspan = (ymax - ymin).max(1e-9);
     let bottom = canvas.height() as f64 - 1.0;
     let mut previous: Option<(i32, i32)> = None;
     for &(column, y) in samples {
         let sx = column as i32;
-        let sy = (bottom - (y - ymin) / yspan * bottom) as i32;
+        let norm = normalized_graph_y(y, ymin, ymax);
+        let sy = (bottom - norm * bottom) as i32;
         if let Some((px, py)) = previous
             && px + 1 == sx
         {
@@ -4092,9 +4120,12 @@ fn parse_pitch_token(token: &str, name_column: usize) -> Result<Option<u8>, Stri
         ));
     };
     let midi = (octave + 1) * 12 + base + accidental;
-    u8::try_from(midi)
-        .map(Some)
-        .map_err(|_| format!("note() pitch '{token}' is out of range at column {name_column}"))
+    if !(0..=127).contains(&midi) {
+        return Err(format!(
+            "note() pitch '{token}' is out of range at column {name_column}"
+        ));
+    }
+    Ok(Some(midi as u8))
 }
 
 fn parse_in(source: &str, grammar: Grammar) -> Result<Expr, String> {

@@ -3893,11 +3893,19 @@ fn global_audio_keys_work_in_every_mode_without_consuming_studio_text() {
     let mut studio = headless("numinous_app_test_audio_studio.txt");
     studio.enter_studio();
     let source = studio.studio_panel.source_for_test().to_string();
-    assert!(studio.handle_global_audio_key(&Key::Character("m".into()), false));
-    assert!(studio.handle_global_audio_key(&Key::Character("[".into()), false));
-    assert_eq!(studio.studio_panel.source_for_test(), source);
+    assert!(!studio.handle_global_audio_key(&Key::Character("m".into()), false));
+    assert!(!studio.handle_global_audio_key(&Key::Character("[".into()), false));
+    assert!(!studio.handle_global_audio_key(&Key::Character("]".into()), false));
     assert!(!studio.handle_global_audio_key(&Key::Character("-".into()), false));
+    assert!(!studio.handle_global_audio_key(&Key::Character("=".into()), false));
+    assert_eq!(studio.studio_panel.source_for_test(), source);
     assert_eq!(studio.audio_program, AudioProgram::Studio);
+
+    let mut console_app = headless("numinous_app_test_audio_console.txt");
+    console_app.console.open();
+    assert!(!console_app.handle_global_audio_key(&Key::Character("m".into()), false));
+    assert!(!console_app.handle_global_audio_key(&Key::Character("-".into()), false));
+    assert!(!console_app.muted);
 }
 
 #[test]
@@ -4515,9 +4523,12 @@ fn a_name_can_hold_every_printable_character_the_capsule_accepts() {
     assert_eq!(app.muted, muted_before, "typing a name must not flip mute");
     assert!((app.volume - volume_before).abs() < f32::EPSILON);
 
-    // With no prompt open the shortcuts are global again.
+    // Cancelling the prompt returns focus to Studio (which also owns `m` for
+    // `min`/`max`/`mod`/`im`). Leaving Studio makes global shortcuts active again.
     app.cancel_share_naming();
     let key = Key::Character("m".to_string().into());
+    assert!(!app.handle_global_audio_key(&key, false));
+    app.studio = false;
     assert!(app.handle_global_audio_key(&key, false));
 
     let _ = std::fs::remove_file(&app.journey_file);

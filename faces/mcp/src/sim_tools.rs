@@ -115,5 +115,9 @@ fn unknown_sim(id: &str) -> String {
         .iter()
         .map(|sim| sim.meta().id)
         .collect();
-    format!("No sim with id '{id}'. Known sims: {}", known.join(", "))
+    format!(
+        "No sim with id '{}'. Known sims: {}",
+        numinous_core::echoable_id(id),
+        known.join(", ")
+    )
 }

@@ -218,7 +218,10 @@ App reverb and playback levels do not change those source facts.
 Use `plot_expression` and `sing_expression` when you want to make rather
 than observe. `sing_expression` with `midi: true` returns a Standard MIDI
 File: 12-TET keys plus pitch bend of leftover cents over plus or minus two
-semitones. A successful plot or song returns `structuredContent.next` as a
+semitones. `sing_expression` with `musicxml: true` returns a MusicXML 4.0
+partwise score (`application/vnd.recordare.musicxml+xml`, 960 divisions/s on a
+4/4 120 BPM staff with fractional semitone `<alter>` for microtonal steps);
+`structuredContent.musicxml` reports projection limits. A successful plot or song returns `structuredContent.next` as a
 `save_creation` call with the expression and window already bound. Follow it to
 keep the experiment; a glance is a door, not a dead picture.
 
@@ -235,7 +238,7 @@ no host file is read. `family` selects `returning-home` (`full-return`,
 
 A formula may name extra knobs besides `a`; each is a slider with a value and a
 declared range, passed as `sliders`. Type `sin(x) & cos(x)` to overlay graphs;
-every graph sings in WAV, and MIDI stays the first curve. Type `euclid(3,8)` for
+every graph sings in WAV, and MIDI stays the first curve (MusicXML exports that lead voice too). Type `euclid(3,8)` for
 a Euclidean rhythm. Type `x..x..x.` or `pat(x..x..x.)` to write tracker marks.
 Type `note("c e g")` for named MIDI pitches; a rest is `.`. An integer 0/1
 window reports `pattern` as tracker text and `grid` as a numbered step grid:
@@ -275,7 +278,7 @@ picture. The trial does not gate play.
   tone per recognized frequency. A thirteenth term and a drawn path have no
   partial reading.
 
-The capsule, the text preview, and `melody.mid` stay the player's source.
+The capsule, the text preview, `melody.mid`, and `melody.musicxml` stay the player's source.
 After `another-ratio`, the App walk continues into `closing-voices`, then
 `shorter-window`, then `wandering-voices`.
 

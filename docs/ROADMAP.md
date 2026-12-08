@@ -658,7 +658,7 @@ without relying on the founder's machine or undocumented context?"
 ### 0.2 Flagship Proof ("does it slap?")
 
 **Status:** exit met on the agent-and-machine bar (2026-07-24). The current
-0.4 line preserves that evidence. Human stranger hallway is **not**
+0.5 Sensory Alpha line preserves that evidence. Human stranger hallway is **not**
 part of this exit; it is deferred to 0.8 / 1.0.
 
 **Goal:** Build **one** flagship room (and a second on the same pattern) to
@@ -842,7 +842,7 @@ verified installers with native launchers and clean uninstall; the portable
 Agent Plugins package in every archive; bounded archive verification; the
 physical input receipt contract; and a nightly clean-machine gate that installs
 the **published** release on three operating systems from runners that never
-built it. Measured: the July 2026 adjacent-revision dependency migration
+built it. Measured: the August 2026 adjacent-revision dependency migration
 receipt on the Windows reference machine (`PERFORMANCE.md`). The dated detail
 is in the frozen ledger.
 
@@ -874,9 +874,10 @@ audible-sound observation need real machines (decisions entry 10).
   negotiation, durable opaque handles, bounded retention, polling backoff,
   cancellation, restart recovery, input updates, and exact final-result parity.
   Keep instant room and game operations as ordinary complete results.
-- Export MIDI of the sung Studio melody is built on CLI, MCP, and the App F4
-  share. Broader MIDI performance exchange and MusicXML remain only where the
-  event data maps honestly to conventional notation.
+- Export of the sung Studio melody as Standard MIDI File and MusicXML 4.0
+  partwise score is built on CLI, MCP, and the App F4 share. Broader
+  multi-track MIDI performance exchange and richer MusicXML notation remain
+  only where future event data maps honestly to conventional notation.
 - Render WAV, lossless FLAC, and shareable MP3 through one deterministic core.
   Expose the same operation in the app, CLI, and MCP, with host-approved bounded
   artifact delivery for MCP rather than arbitrary filesystem writes.
@@ -986,7 +987,7 @@ enjoys it, all without a guide, and nothing in it embarrasses us.
 
 **Retires the risk:** "is this actually the exceptional thing we set out to make?"
 
-**Gate evidence today (reviewed 2026-10-04).** No calibrated method supports
+**Gate evidence today (reviewed 2026-12-07).** No calibrated method supports
 assigning completion percentages to subjective taste gates, so this table
 records evidence instead.
 
@@ -999,11 +1000,11 @@ checks land; writing more designs does not enlarge the frozen candidate scope.
 | 1.0 gate | Evidence today | Missing evidence or work |
 |---|---|---|
 | Complete coherent collection | 356 catalog rooms are built and listed | A coherent cold start, pacing, keep-or-cut review, and several planned signature rooms |
-| Every room earns its place | Every catalog room has a verb, variation, image, and motif; no doorway states a value its own reveal states, and no unplayed status recites one | Stranger discovery, room-specific depth, held input where useful, and per-room human scorecards; two rooms carry a standing dull or mute verdict from packaged play, `attention` and `strange-loop`, and the catalog tracks the remaining doorways with captions under seventy characters |
+| Every room earns its place | Every catalog room has a verb, variation, image, and motif; no doorway states a value its own reveal states, and no unplayed status recites one | Stranger discovery, room-specific depth, held input where useful, and per-room human scorecards; one room still carries a standing dull verdict from packaged play, `attention` (`strange-loop` cleared its post-rebuild packaged round as worth staying in), and the catalog tracks the remaining doorways with captions under seventy characters |
 | Full sensory identity | Four Eras, deterministic synthesis, chiptune, GPU fractal paths, the shared mark ramp and accent band, saved study body sizes, saved Interface Text for Cabinet and room lettering, separate persisted audio levels, and flagship luminance and spectral golden gates are built | Post-stack physical promotion, catalog-wide perceptual comparison, and remaining flash and color-vision decisions; human sensory review is optional |
 | Three faces are genuinely good | App, CLI, and MCP paths are implemented and tested; the MCP face retains notes when optional audio exceeds the reply budget. Published Linux execution and native ARM Linux workspace tests are observed | Current native device qualification on each supported system; independent human usability sessions are optional |
 | Meta and lore are alive | Journey, levels, trophies, resonances, hidden content, and the Cairn are built | Evidence that they deepen curiosity without controlling play |
-| Real creative surface | Studio graphs, paired parametric paths, fields over the plane with three stored readings, named sliders with declared ranges, overlay programs of two to four graphs, and Euclidean rhythms as `euclid(hits, steps)`, tracker marks as `pat(x..x..x.)` or the editor form `x..x..x.`, piano roll of the sung MIDI voice, continuous and named-scale voices, versioned `.num` serialization with title, author, era, lineage, and editable prose credit, links, plotting, animation, singing, WAV, Standard MIDI File, and MusicXML 4.0 export of the sung melody on CLI, MCP, and the App F4 share, exact paused App reopen, the one-key share bundle, the local Gallery wall, and fork with recorded descent exist | Safe share preview for incoming links and clean-install round trip |
+| Real creative surface | Studio graphs, paired parametric paths, fields over the plane with three stored readings, named sliders with declared ranges, overlay programs of two to four graphs, and Euclidean rhythms as `euclid(hits, steps)`, tracker marks as `pat(x..x..x.)` or the editor form `x..x..x.`, piano roll of the sung MIDI voice, continuous and named-scale voices, versioned `.num` serialization with title, author, era, lineage, and editable prose credit, links, plotting, animation, singing, WAV, Standard MIDI File, and MusicXML 4.0 export of the sung melody on CLI, MCP, and the App F4 share, exact paused App reopen, the one-key share bundle, the local Gallery wall, and fork with recorded descent exist | OS-registered URL handler preview and clean-install round trip |
 | Rigor and care are provable | Dated full-gate and coverage evidence in `QUALITY.md`, pinned Rust 1.100.1, Clippy, style, supply-chain CI, tagged build provenance, and a native SPDX Rust plus packaged-native SBOM attested from the exact audited release set | Independent math review, accessibility, real-hardware soak, platform signing, runtime-resolved native versions, and embedded per-binary Rust reachability |
 | It plays like a game | Games, dailies, scores, Gauntlet, boons, and progression are built | Observed voluntary return play and evidence that progression does not crowd out the instrument |
 | Beautiful and honest throughout | An exact matrix of 3081 screens and a 42-lens review cover every catalog room plus captured game, input-aware controller, pause, overlay, Show, Studio, reset, phase, persistent Life, audio-state, and Times Tables landmark branches | Perceptual regression, representative human judgment, uncaptured persistent states, and removal of every unsupported claim |
@@ -1146,7 +1147,7 @@ survival to one wallet or one person's attention.
 
 ## Scorecard
 
-### Agent-and-machine track (reviewed 2026-10-02)
+### Agent-and-machine track (reviewed 2026-12-07)
 
 | Am milestone | Status | Automated evidence now |
 |---|---|---|

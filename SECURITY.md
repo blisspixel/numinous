@@ -40,7 +40,9 @@ the download-first path when GitHub CLI is not installed.
   dependencies, `cargo audit`, `cargo deny`, and CodeQL scanning in CI.
 - **No hidden network traffic:** play never phones home. Network access occurs
   only for explicit release checks/updates (`numinous update`), installer
-  downloads, or explicit local music generation (`numinous tune` / `tune2`).
+  downloads, or opt-in AI soundtrack generation (`numinous tune2 --yes`,
+  requiring `ELEVENLABS_API_KEY`). Local chiptune synthesis (`numinous tune`)
+  stays offline.
 - **Bounded inputs and files:** `.num` creations, `numinous://` links, Studio
   expressions, archive extraction, and local persistence paths enforce strict
   size, grammar, and path-containment caps. See [docs/EXTENSIBILITY.md](docs/EXTENSIBILITY.md).

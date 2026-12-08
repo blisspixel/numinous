@@ -638,7 +638,23 @@ assert_safe_tar_members() (
     expected_root="$2"
     members="$(mktemp "${TMPDIR:-/tmp}/numinous-members.XXXXXX")" \
         || fail "could not stage the release archive inventory"
-    trap 'rm -f -- "$members"' EXIT HUP INT TERM
+    verbose="$(mktemp "${TMPDIR:-/tmp}/numinous-verbose.XXXXXX")" \
+        || { rm -f -- "$members"; fail "could not stage the release archive inventory"; }
+    trap 'rm -f -- "$members" "$verbose"' EXIT HUP INT TERM
+    tar -tvzf "$archive_path" >"$verbose" \
+        || fail "the release tar archive could not be inspected"
+    [ -s "$verbose" ] || fail "the release tar archive is empty"
+    while IFS= read -r entry || [ -n "$entry" ]; do
+        case "$entry" in
+            -* | d*) ;;
+            *) fail "the release tar archive contains a non-file member" ;;
+        esac
+        case "$entry" in
+            *" -> "* | *" link to "*)
+                fail "the release tar archive contains a link member"
+                ;;
+        esac
+    done <"$verbose"
     tar -tzf "$archive_path" >"$members" \
         || fail "the release tar archive could not be listed"
     [ -s "$members" ] || fail "the release tar archive is empty"
@@ -656,7 +672,7 @@ assert_safe_tar_members() (
                 ;;
         esac
     done <"$members"
-    rm -f -- "$members"
+    rm -f -- "$members" "$verbose"
     trap - EXIT HUP INT TERM
 )
 
@@ -982,6 +998,9 @@ install_latest_release() (
             soundtrack_current=1
             soundtrack_hash="$(tr -d '\r\n' <"$SOUNDTRACK_PATH/.archive.sha256")"
             say "Keeping the verified built-in soundtrack already installed."
+        fi
+        if [ -L "$BINARY_PATH" ]; then
+            fail "the bin directory inside NUMINOUS_HOME is a symlink; refusing to write through it"
         fi
         rm -rf -- "$BINARY_PATH/radio"
         install_release_payload "$payload_path" "$SOURCE_PATH" "$payload_root" \
@@ -2250,11 +2269,11 @@ fi
 
 # A downloader is needed for online installs, rustup, and the source fallback.
 if have curl; then
-    fetch_with_headers() { curl -fsSL -D "$3" "$1" -o "$2"; }
-    fetch() { curl -fsSL "$1" -o "$2"; }
+    fetch_with_headers() { curl --proto '=https' --tlsv1.2 -fsSL -D "$3" "$1" -o "$2"; }
+    fetch() { curl --proto '=https' --tlsv1.2 -fsSL "$1" -o "$2"; }
 elif have wget; then
-    fetch_with_headers() { wget -S -O "$2" "$1" 2>"$3"; }
-    fetch() { wget -qO "$2" "$1"; }
+    fetch_with_headers() { wget --https-only --secure-protocol=TLSv1_2 -S -O "$2" "$1" 2>"$3"; }
+    fetch() { wget --https-only --secure-protocol=TLSv1_2 -qO "$2" "$1"; }
 elif [ "$SOURCE_MODE" -eq 1 ] || [ -z "$LOCAL_ARCHIVE" ]; then
     fail "neither curl nor wget is installed; install one and re-run"
 fi
@@ -2267,7 +2286,7 @@ fi
 
 cd "$install_parent"
 if [ ! -e "$install_name" ]; then
-    mkdir "$install_name"
+    mkdir -m 700 -- "$install_name"
 fi
 if [ ! -d "$install_name" ] || [ -L "$install_name" ]; then
     fail "NUMINOUS_HOME changed while the installer was starting"

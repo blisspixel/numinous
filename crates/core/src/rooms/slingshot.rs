@@ -180,18 +180,16 @@ fn ambient_probe(t: f64, seed: u64) -> (Probe, usize) {
 }
 
 fn launch_from_points(from: (f64, f64), to: (f64, f64)) -> Probe {
-    // Pull back from `to` toward `from` like a sling: release at `to`, velocity
-    // points opposite the pull (from - to) is wrong for slingshot; classic is
-    // grab at rest point, pull to `to`, release so velocity is from pull dir.
-    // We treat `before` as pull tip and `at` as release point: velocity = at - before
-    // times gain (flick forward). Double-pendulum uses fling; here pull-back:
-    // velocity = (before - at) * gain so pulling left launches right.
-    let dx = from.0 - to.0;
-    let dy = from.1 - to.1;
+    let fx = from.0.clamp(0.0, 1.0);
+    let fy = from.1.clamp(0.0, 1.0);
+    let tx = to.0.clamp(0.0, 1.0);
+    let ty = to.1.clamp(0.0, 1.0);
+    let dx = fx - tx;
+    let dy = fy - ty;
     let gain = 2.8;
     Probe {
-        x: to.0.clamp(0.0, 1.0),
-        y: to.1.clamp(0.0, 1.0),
+        x: tx,
+        y: ty,
         vx: dx * gain,
         vy: dy * gain,
     }
@@ -200,8 +198,14 @@ fn launch_from_points(from: (f64, f64), to: (f64, f64)) -> Probe {
 fn combine_suns(seed: u64, inputs: &[RoomInput]) -> Vec<Body> {
     let mut suns = course_suns(seed);
     // Stationary hold grows a sun (HOLD grows suns); a dragged hold is an aim.
-    if let Some(Gesture::Held { from, at }) = latest_gesture(inputs) {
-        let drag = (from.0 - at.0).hypot(from.1 - at.1);
+    if let Some(Gesture::Held { from, at }) = latest_gesture(inputs)
+        && from.0.is_finite()
+        && from.1.is_finite()
+        && at.0.is_finite()
+        && at.1.is_finite()
+    {
+        let drag = (from.0.clamp(0.0, 1.0) - at.0.clamp(0.0, 1.0))
+            .hypot(from.1.clamp(0.0, 1.0) - at.1.clamp(0.0, 1.0));
         if drag < 0.04 {
             let plant = Body {
                 x: at.0.clamp(0.0, 1.0),
@@ -319,7 +323,11 @@ fn pack(
 fn mission(t: f64, seed: u64, inputs: &[RoomInput]) -> Mission {
     let suns = combine_suns(seed, inputs);
     match latest_gesture(inputs) {
-        Some(Gesture::Held { from, at }) => {
+        Some(Gesture::Held { from, at })
+            if from.0.is_finite() && from.1.is_finite() && at.0.is_finite() && at.1.is_finite() =>
+        {
+            let from = (from.0.clamp(0.0, 1.0), from.1.clamp(0.0, 1.0));
+            let at = (at.0.clamp(0.0, 1.0), at.1.clamp(0.0, 1.0));
             let drag = (from.0 - at.0).hypot(from.1 - at.1);
             if drag < 0.04 {
                 // Stationary hold: grow a sun, show ambient course under it.
@@ -328,24 +336,30 @@ fn mission(t: f64, seed: u64, inputs: &[RoomInput]) -> Mission {
                 pack(suns, path, stats, None, "SUN")
             } else {
                 // Dragged hold: aim rubber band from rest (`from`) to tip (`at`).
-                let aim = Some(((from.0, from.1), (at.0, at.1)));
-                let probe = launch_from_points((from.0, from.1), (at.0, at.1));
+                let aim = Some((from, at));
+                let probe = launch_from_points(from, at);
                 let (path, stats) = integrate(probe, &suns, 180);
                 pack(suns, path, stats, aim, "AIM")
             }
         }
-        Some(Gesture::Released { before, at }) => {
+        Some(Gesture::Released { before, at })
+            if at.0.is_finite()
+                && at.1.is_finite()
+                && before.0.is_finite()
+                && before.1.is_finite() =>
+        {
             // Rubber band: rest is the original down; tip is the release point.
             let rest = newest_down(inputs).unwrap_or((before.0, before.1));
-            let tip = (at.0, at.1);
+            let rest = (rest.0.clamp(0.0, 1.0), rest.1.clamp(0.0, 1.0));
+            let tip = (at.0.clamp(0.0, 1.0), at.1.clamp(0.0, 1.0));
             let pull = (rest.0 - tip.0).hypot(rest.1 - tip.1);
             let probe = if pull > 0.02 {
                 launch_from_points(rest, tip)
             } else {
                 // Tap-release: default mission velocity.
                 Probe {
-                    x: tip.0.clamp(0.0, 1.0),
-                    y: tip.1.clamp(0.0, 1.0),
+                    x: tip.0,
+                    y: tip.1,
                     vx: 0.65,
                     vy: -0.1,
                 }
@@ -354,7 +368,7 @@ fn mission(t: f64, seed: u64, inputs: &[RoomInput]) -> Mission {
             let (path, stats) = integrate(probe, &suns, steps);
             pack(suns, path, stats, None, "LAUNCH")
         }
-        Some(Gesture::Cancelled { at }) => {
+        Some(Gesture::Cancelled { at }) if at.0.is_finite() && at.1.is_finite() => {
             // Soft release: become a comet with gentle drift.
             let probe = Probe {
                 x: at.0.clamp(0.0, 1.0),
@@ -365,7 +379,7 @@ fn mission(t: f64, seed: u64, inputs: &[RoomInput]) -> Mission {
             let (path, stats) = integrate(probe, &suns, ENTRY_STEPS);
             pack(suns, path, stats, None, "COMET")
         }
-        None => {
+        _ => {
             // Bare pokes: launch from newest point toward the main sun.
             let pokes = pokes_from_inputs(inputs);
             if let Some(&(x, y)) = pokes

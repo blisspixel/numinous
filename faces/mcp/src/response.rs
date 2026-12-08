@@ -140,8 +140,16 @@ fn compact_result_summary(name: &str, structured: &Value) -> Option<String> {
                 (false, false, true) => "render, encounter, ",
                 (false, false, false) => "render, ",
             };
+            let reveal_closed_by_aha = structured
+                .get("engineeredAha")
+                .is_some_and(|aha| aha.get("allowReveal").and_then(Value::as_bool) != Some(true));
+            let closing = if reveal_closed_by_aha {
+                "read structuredContent.engineeredAha for the next beat, or call study_room for ungated reading."
+            } else {
+                "ask reveal_room for the explanation."
+            };
             summary.push_str(&format!(
-                " Read structuredContent.{optional_fields}pokes, gesture, status, delta, goal, goalMet, and engineeredAha for the complete result; ask reveal_room for the explanation."
+                " Read structuredContent.{optional_fields}pokes, gesture, status, delta, goal, goalMet, and engineeredAha for the complete result; {closing}"
             ));
             Some(summary)
         }

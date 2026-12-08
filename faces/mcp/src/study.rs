@@ -1,7 +1,7 @@
 //! Read-only MCP access to shared room study, without Journey admission.
 
 use numinous_core::{
-    echoable_id, room_by_id,
+    room_by_id,
     study::{
         MAX_STUDY_BLOCK_ID_BYTES, MAX_STUDY_LOCALE_BYTES, StudyDepth, StudyFallback, StudyRequest,
         StudyTranslationStatus,
@@ -268,12 +268,7 @@ fn response(args: &Value) -> Result<(String, Value), String> {
         optional_string(args, "block")?,
     )
     .map_err(|error| error.to_string())?;
-    let room = room_by_id(room_id).ok_or_else(|| {
-        format!(
-            "Unknown study room '{}'. Use list_rooms for catalog ids.",
-            echoable_id(room_id)
-        )
-    })?;
+    let room = room_by_id(room_id).ok_or_else(|| super::unknown_room(room_id))?;
     let selected = request
         .read(room.as_ref())
         .map_err(|error| error.to_string())?;

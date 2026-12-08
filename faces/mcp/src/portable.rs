@@ -6,7 +6,7 @@ use numinous_core::{EncounterTool, Journal};
 use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
 
-use super::journal::{MAX_PAGE_ENTRIES, page_json, verify_receipt};
+use super::journal::{MAX_PAGE_ENTRIES, page_json};
 
 /// Stable schema emitted by the portable evidence export.
 pub(super) const CAPSULE_SCHEMA: &str = "numinous.portable-evidence-capsule";
@@ -51,11 +51,12 @@ pub(super) fn export(
     }));
 
     let receipt_result_digest = if let Some(receipt) = args.get("receipt") {
-        let digest = verify_receipt(receipt, replay)?;
+        let (digest, canonical_receipt) =
+            super::journal::verify_receipt_canonical(receipt, replay)?;
         files.push(PayloadFile {
             path: "native/encounter-receipt.json".to_string(),
             media_type: "application/json",
-            content: json_text(&canonical_json(receipt))?,
+            content: json_text(&canonical_json(&canonical_receipt))?,
         });
         Some(digest)
     } else {

@@ -99,29 +99,38 @@ both built and smoked on macOS 26 runners (`macos-26` and `macos-26-intel`)
 targeting macOS 15.0.
 
 Open the installed **Numinous** launcher, or run `numinous-app` in a new
-terminal. Run `numinous` for terminal play. Prefer a download? Use a platform
-archive from [Releases](https://github.com/blisspixel/numinous/releases).
-From a source checkout: `cargo run --release --bin numinous-app`.
+terminal. Run `numinous` for terminal play. From a source checkout:
+`cargo run --release --bin numinous-app`.
 
-**First touch:** use A/D to choose a room, then click or drag its picture.
-Try Times Tables and turn its dial. E or ? opens study whenever you want it.
-Esc opens the Cabinet; choose Modes > Watch to let The Show lead,
-Modes > Vibe for lean-back radio and chill (the music paces flash-certified
-rooms on phrase and track seams, with screensaver manners and instant touch
-takeover into Play), Modes > Listen for full-frame audio visualizations
-(Bars, Scope, and Density Field drawn from the room bed, mixed output, or
-OS loopback, with live preset switching on Left/Right or 1/2/3), or
-Modes > Create to make something. Controls lists the keys for your activity.
-Modes > The Overture plays an authored opening. Take over Mandelbrot to keep
-its current zoom. A supported GPU draws it at window resolution; the software
-fallback adapts detail to keep the room responsive. Choose the Times Tables
-experiment with U or Cabinet > Experiment to leave the score with the current dial.
-To pick a room by name, open Cabinet > Modes > Wings > Browse rooms.
-Choose Front Hall for a curated starting room or Math study for a room with
-an authored mathematics reading. Every room also has an explanation and notes.
-The same text markers appear in `numinous rooms`.
-Check [motion, sound, and flashing](#motion-sound-and-flashing) before play
-if those affect you.
+**First 60 seconds:** the App opens on the Cabinet menu.
+
+- **Step into a room:** press **Esc** (or choose **Modes > Play**) to enter the
+  current room, or choose **Modes > The Overture** for a four-room opening piece
+  that hands you the Times Tables dial.
+- **Play and read:** use **A/D** (or Left/Right) to switch rooms, click or drag
+  the picture, and press **E** or **?** anytime to read the explanation or
+  mathematics.
+- **Lean back:** choose **Modes > Watch** (guided tour), **Modes > Vibe**
+  (radio-led flash-certified rooms on phrase and track seams, with screensaver
+  manners; **R** or **Y** switches station, **N** skips track, **F** toggles
+  fullscreen, any play touch hands into Play), or **Modes > Listen** (full-frame
+  audio Bars, Scope, and Density Field from room bed, mixed output, or OS
+  loopback; **Left/Right** or **1/2/3** switches presets live, **V** cycles
+  audio sources, **R/Y** and **N** change station or track).
+- **Create:** press **Tab** (or **Modes > Create**) to open Studio, type a
+  formula (help dismisses as you edit, **F1** recalls it anytime), tune `a`
+  with **Up/Down**, and press **F4** to share.
+- **Find any room:** open **Cabinet > Modes > Wings > Browse rooms** (Front Hall
+  for curated starting rooms, Math study for authored mathematics readings, plus
+  explanation and notes on every room; the same markers appear in
+  `numinous rooms`), or press backtick (`` ` ``) to jump by name.
+
+Controls lists the keys for your activity. Take over Mandelbrot to keep its
+current zoom (a supported GPU draws it at window resolution; the software
+fallback adapts detail to stay responsive). Choose the Times Tables experiment
+with **U** or **Cabinet > Experiment** to leave the score with the current dial.
+Check [motion, sound, and flashing](#motion-sound-and-flashing) before play if
+those affect you.
 
 Use `numinous update` for an installer-created installation. It prints
 `update=installed`, `update=current`, or `update=refused`. A refusal exits
@@ -171,7 +180,7 @@ workflows. It is readable offline in a release archive.
 
 | You want to... | Try this |
 |---|---|
-| Watch and listen | App Cabinet > Modes > Watch, or The Overture for the four-room piece. CLI `numinous tour`, or MCP `watch_show` with `{"show":"overture"}` for the piece. |
+| Watch and listen | App Cabinet > Modes > Watch, Vibe, Listen, or The Overture for the four-room piece. CLI `numinous tour`, or MCP `watch_show` with `{"show":"overture"}` for the piece. |
 | Read the mathematics | App E or ?, CLI `numinous study lissajous`, or MCP `study_room`. |
 | Draw and hear a formula | App Tab, CLI `numinous plot "sin(a*x)"`, or MCP `plot_expression` with `{"expr":"sin(a*x)"}`. |
 | Solve a route puzzle | Open Route Lab, run `numinous route-lab`, or call MCP `route_lab` with `{}`. V in the App, or `choices` then `choice_step` over CLI and MCP, watches nearest-next choose. |
@@ -266,7 +275,7 @@ Try `euclid(3,8)`, `pat(x..x..x.)`, or `note("c e g")`. An integer 0/1 window
 reports `pattern` as tracker text and `grid` as a numbered step grid:
 `x..x..x.` under `12345678`. A sung graph reports `roll` as a MIDI piano roll.
 With an overlay such as `sin(x) & cos(x)`, every graph sings in WAV, and
-MIDI stays the first curve.
+MIDI stays the first curve (MusicXML exports that lead voice too).
 
 Readings are available for recognized forms, not arbitrary expressions:
 
@@ -389,7 +398,9 @@ MCP `listen_room`, `sing_expression`, and `watch_show` can attach a WAV with
 reason (`segment.sound.audioOmission` for a show). Your client determines
 whether you hear an attachment. CLI `numinous sonify mandelbrot --layer
 mathematical --t 0 --out mandelbrot.wav` saves a room voice; Studio uses
-`numinous sing "sin(x)" --out melody.wav`. Exports are pre-master sources.
+`numinous sing "sin(x)" --out melody.wav` (`.mid` writes a Standard MIDI File
+and `.musicxml` writes a MusicXML 4.0 score; App F4 share bundles include both
+`melody.mid` and `melody.musicxml`). Exports are pre-master sources.
 See [accessibility](https://github.com/blisspixel/numinous/blob/main/docs/PLAYING.md#accessibility) for the full boundaries.
 
 ## Keep, share, or leave

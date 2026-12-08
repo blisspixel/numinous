@@ -707,7 +707,7 @@ enum Command {
         #[arg(long)]
         seed: Option<u64>,
     },
-    /// Sing a function: turn y = f(x) into a melody and write WAV or MIDI.
+    /// Sing a function: turn y = f(x) into a melody and write WAV, MIDI, or MusicXML.
     /// Height and phase fields sing along the real axis; zero stays silent.
     Sing {
         /// The same Studio expression grammar, a .num file path, or a numinous:// link.
@@ -740,7 +740,7 @@ enum Command {
     },
     /// Print a shell completion script.
     Completion {
-        /// Which shell will source the script: bash, zsh, or fish.
+        /// Which shell will source the script: bash, zsh, fish, or powershell.
         #[arg(value_enum)]
         shell: CompletionShell,
     },
@@ -853,6 +853,7 @@ enum CompletionShell {
     Bash,
     Zsh,
     Fish,
+    Powershell,
 }
 
 impl From<CompletionShell> for clap_complete::Shell {
@@ -861,6 +862,7 @@ impl From<CompletionShell> for clap_complete::Shell {
             CompletionShell::Bash => Self::Bash,
             CompletionShell::Zsh => Self::Zsh,
             CompletionShell::Fish => Self::Fish,
+            CompletionShell::Powershell => Self::PowerShell,
         }
     }
 }
@@ -3082,8 +3084,15 @@ fn radio_tune(station_id: &str, seconds: Option<u64>, count: usize, yes: bool) -
             }
         },
     };
+    let model_id = match read_elevenlabs_music_model_env() {
+        Ok(model) => model,
+        Err(reason) => {
+            eprintln!("{reason}");
+            return ExitCode::FAILURE;
+        }
+    };
     println!(
-        "Tuning {count} track(s) for {} via ElevenLabs, a paid API call per track.",
+        "Tuning {count} track(s) for {} via ElevenLabs ({model_id}), a paid API call per track.",
         station.name
     );
     println!("Key source: {key_source}.");
@@ -3106,7 +3115,7 @@ fn radio_tune(station_id: &str, seconds: Option<u64>, count: usize, yes: bool) -
         let secs = seconds
             .unwrap_or_else(|| numinous_core::length_for(station, track))
             .clamp(10, 600);
-        if !fetch_track(station, track, secs, &key, &dir) {
+        if !fetch_track(station, track, secs, &key, &model_id, &dir) {
             return ExitCode::FAILURE;
         }
     }
@@ -3118,8 +3127,19 @@ fn radio_tune(station_id: &str, seconds: Option<u64>, count: usize, yes: bool) -
     ExitCode::SUCCESS
 }
 
-/// Fetch one track of a station's playlist. True on success.
+/// Verified default ElevenLabs music model for `numinous tune2`.
 const DEFAULT_ELEVENLABS_MUSIC_MODEL: &str = "music_v2";
+
+/// Read and validate `ELEVENLABS_MUSIC_MODEL` from the environment.
+fn read_elevenlabs_music_model_env() -> Result<String, String> {
+    match std::env::var("ELEVENLABS_MUSIC_MODEL") {
+        Ok(value) => resolve_elevenlabs_music_model(Some(&value)),
+        Err(std::env::VarError::NotPresent) => resolve_elevenlabs_music_model(None),
+        Err(std::env::VarError::NotUnicode(_)) => {
+            Err("ELEVENLABS_MUSIC_MODEL must be valid UTF-8".to_string())
+        }
+    }
+}
 
 /// Resolve the ElevenLabs music `model_id` for `numinous tune2`.
 ///
@@ -3152,22 +3172,15 @@ fn resolve_elevenlabs_music_model(override_value: Option<&str>) -> Result<String
     }
 }
 
+/// Fetch one track of a station's playlist. True on success.
 fn fetch_track(
     station: &numinous_core::Station,
     track: usize,
     seconds: u64,
     key: &str,
+    model_id: &str,
     dir: &Path,
 ) -> bool {
-    let model_id = match resolve_elevenlabs_music_model(
-        std::env::var("ELEVENLABS_MUSIC_MODEL").ok().as_deref(),
-    ) {
-        Ok(model) => model,
-        Err(reason) => {
-            eprintln!("{reason}");
-            return false;
-        }
-    };
     println!(
         "Tuning {} ({}): brief {:03}, {seconds} seconds, model {model_id}...",
         station.id,
@@ -3406,11 +3419,18 @@ fn sing_to_path(
 ) -> Result<String, String> {
     let (wav_spec, midi_spec) =
         overlay_or_graph_melody(source, xmin, xmax, notes, a, scale, sliders, reading)?;
-    let ext = path
-        .extension()
-        .and_then(|ext| ext.to_str())
-        .unwrap_or("wav")
-        .to_ascii_lowercase();
+    let ext = match path.extension() {
+        None => "wav".to_string(),
+        Some(raw) => match raw.to_str() {
+            Some(valid) => valid.to_ascii_lowercase(),
+            None => {
+                return Err(format!(
+                    "sing writes .wav, .mid, or .musicxml; non-UTF-8 extension on {}\n",
+                    terminal_safe_path(path)
+                ));
+            }
+        },
+    };
     let spec = match ext.as_str() {
         "wav" => {
             write_wav(path, &wav_spec.render(44_100), 44_100, 1)?;
@@ -3430,7 +3450,8 @@ fn sing_to_path(
         }
         other => {
             return Err(format!(
-                "sing writes .wav, .mid, or .musicxml, not .{other}\n"
+                "sing writes .wav, .mid, or .musicxml, not .{}\n",
+                terminal_safe(other)
             ));
         }
     };
@@ -3670,11 +3691,16 @@ fn reveal_report(
     let m = room.meta();
     if !journey.explanation_open(m.id) {
         return Err(if numinous_core::is_engineered_aha_room(m.id) {
-            "This explanation is still closed. Complete the room's wager and summon in the App or through play_room first."
+            format!(
+                "This explanation is still closed. Complete the room's wager and summon in the App (or MCP play_room) first, or read anytime with: numinous study {}",
+                m.id
+            )
         } else {
-            "This explanation is still closed. Render or play the room once, then ask again."
-        }
-        .to_string());
+            format!(
+                "This explanation is still closed. Render or play the room once, then ask again, or read anytime with: numinous study {}",
+                m.id
+            )
+        });
     }
 
     let level = journey.level();

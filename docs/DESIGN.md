@@ -2,17 +2,17 @@
 
 How Numinous feels, moment to moment, and the rules that keep it feeling that way.
 
-**Status (reviewed 2026-10-03).** This is the experience specification, not a
+**Status (reviewed 2026-12-07).** This is the experience specification, not a
 claim that every element below ships in the current alpha. Built: the native
-app, CLI, MCP face, catalog, Show, deterministic room voices, four Visual Eras,
-Studio expression surface, PNG postcards, short APNG loops, exact file and link
-reopening through App arguments and drops, the local Gallery, the doorway
-rules in **Voice** below, and the chrome rules in **Interface rules** below.
-Room changes fade through the stage; drag dials and Studio knobs use
-critically damped springs. Sound shares articulation, reverb, limiting,
-persisted source levels, and room-change washes. Designed: longer video
-export, operating-system URL registration, the community creator platform,
-the complete audio architecture, and Listen, the music display below.
+app, CLI, MCP face, catalog, Show, Vibe, Listen, deterministic room voices,
+four Visual Eras, Studio expression surface, PNG postcards, short APNG loops,
+exact file and link reopening through App arguments and drops, the local
+Gallery, the doorway rules in **Voice** below, and the chrome rules in
+**Interface rules** below. Room changes fade through the stage; drag dials and
+Studio knobs use critically damped springs. Sound shares articulation, reverb,
+limiting, persisted source levels, and room-change washes. Designed: longer
+video export, operating-system URL registration, the community creator platform,
+and the complete audio architecture.
 The window stays dark. A light chrome table is checked for contrast and is
 not a theme the App offers.
 `ROADMAP.md` is the status authority.

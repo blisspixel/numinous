@@ -64,7 +64,7 @@ fn server_instructions() -> &'static str {
         "On Double Pendulum release the arms with a gesture, pass ending_wager (together, drifted, or lost), then aha_summon true. On Kepler Areas tune an ellipse with a poke or completed gesture, pass speed_wager (faster, slower, or same), then aha_summon true. On Parrondo's Trap try a policy with a poke or completed gesture, pass policy_wager (a, b, or abb), then aha_summon true. On Nontransitive Dice choose first with die_choice (a, b, or c), pass counter_wager (a, b, or c), then aha_summon true. ",
         "Read structuredContent.engineeredAha for the beat, visible wager, and post-summon grade. reveal_room opens only after a normal room has been played, or after an engineered Aha has consolidated. ",
         "For optional reading without progression, call study_room with an explicit catalog room and optional locale. Choose explanation, notes, or mathematics, or open one stable block id directly. Content depth and language fallback are reported explicitly; unavailable mathematics remains unavailable. Study does not read or award Journey or reading progress. ",
-        "Pass audio true to watch_show, listen_room, or sing_expression and a real WAV arrives in an audio content block beside the notation when it fits the encoded attachment budget. An oversized WAV retains the notes and reports audioOmission, under segment.sound on a Show cue; continuation still works. That is a sound sent, not a sound heard: whether your client surfaces it is its answer to give, and if it cannot, the notation is the whole of what you get. Pass midi true on sing_expression for a Standard MIDI File: 12-TET keys plus pitch bend of leftover cents. Overlay programs mix every graph in WAV; MIDI stays the first graph. ",
+        "Pass audio true to watch_show, listen_room, or sing_expression and a real WAV arrives in an audio content block beside the notation when it fits the encoded attachment budget. An oversized WAV retains the notes and reports audioOmission, under segment.sound on a Show cue; continuation still works. That is a sound sent, not a sound heard: whether your client surfaces it is its answer to give, and if it cannot, the notation is the whole of what you get. Pass midi true on sing_expression for a Standard MIDI File (12-TET keys plus pitch bend of leftover cents) or musicxml true for a MusicXML 4.0 score. Overlay programs mix every graph in WAV; MIDI stays the first graph. ",
         "Steer simulations with list_sims and run_sim, and play Guess the Shape with the quiz tool. Modern clients that advertise form elicitation can complete predict as one multi-round-trip call. If a human offers a local App pairing code, broadcast_session lets you consent to, inspect, pause, resume, or stop that read-only public view. Further reading lives on reveal_room as citation."
     )
 }
@@ -779,7 +779,7 @@ fn build_tools_catalog() -> Value {
             },
             {
                 "name": "open_creation",
-                "description": "Open portable Studio capsule data exactly. Pass complete .num text, a native numinous:// link, or a bundled experiment id (full-return, almost-home, same-place, another-ratio, circle-to-ellipse, uniform-circle, simple-zero, a-pole, the-circle, the-bowl, extra-knob, live-ratio, the-parts, the-sum, tresillo, three-against-five, closing-voices, shorter-window, wandering-voices, major-triad, octave-climb), never a filesystem path. Returns canonical .num text, the canonical link, identity, lineage when the .num carries it, and a preview. Two-oscillator parametric paths also return structuredContent.closure: an independently checked period, or an explicit aperiodic, including the deceptive half-period position return. An overlay of two harmonic oscillators returns closure kind voices: ideal cycles in the window and a common period when one exists. shorter-window shows that those counts need not be the period. A picture is not the proof. When closure names two frequencies, structuredContent.tones returns each frequency text and its sustained tone. Frequency 1 is 110 Hz, and each other named frequency is 110 Hz times its cycles per unit time. The sung melody stays the sampled curve. sqrt(2) is not replaced by a nearby ratio. An open graph sin(a*x) returns structuredContent.slope with source a*cos(a*x). The sum sin(a*x) + x/3 returns source a*cos(a*x)+1/3. An open graph cos(a*x) returns source -a*sin(a*x). floor, mod, min, max, euclid, pat, and note return slope kind refused. A parametric path whose x and y are each a sum of two oscillators closure already accepts returns structuredContent.partial, one tone per recognized frequency. A sum on only one coordinate returns that same partial. A third term on a coordinate returns that same partial. A fourth term on a coordinate returns that same partial. A fifth term on a coordinate returns that same partial. A sixth term on a coordinate returns that same partial. A seventh term on a coordinate returns that same partial. An eighth term on a coordinate returns that same partial. A ninth term on a coordinate returns that same partial. A tenth term on a coordinate returns that same partial. An eleventh term on a coordinate returns that same partial. A twelfth term on a coordinate returns that same partial. An open graph that sums exactly two of those oscillators returns that same partial. A third term on that graph returns that same partial. A fourth term on that graph returns that same partial. A fifth term on that graph returns that same partial. A sixth term on that graph returns that same partial. A seventh term on that graph returns that same partial. An eighth term on that graph returns that same partial. A ninth term on that graph returns that same partial. A tenth term on that graph returns that same partial. An eleventh term on that graph returns that same partial. A twelfth term on that graph returns that same partial. Frequency 1 is 110 Hz. The graph, the path, and melody.mid stay the player's source. A thirteenth term on a path returns no partial. A thirteenth term on a graph returns no partial. Field capsules return the stored reading and a character plate. No host file is read or created. A successful result names next as fork_creation with the returned capsule already bound as parent.",
+                "description": "Open portable Studio capsule data exactly. Pass complete .num text, a native numinous:// link, or a bundled experiment id (full-return, almost-home, same-place, another-ratio, circle-to-ellipse, uniform-circle, simple-zero, a-pole, the-circle, the-bowl, extra-knob, live-ratio, the-parts, the-sum, tresillo, three-against-five, closing-voices, shorter-window, wandering-voices, major-triad, octave-climb), never a filesystem path. Returns canonical .num text, the canonical link, identity, lineage when the .num carries it, and a preview. Two-oscillator parametric paths also return structuredContent.closure: an independently checked period, or an explicit aperiodic, including the deceptive half-period position return. An overlay of two harmonic oscillators returns closure kind voices: ideal cycles in the window and a common period when one exists. shorter-window shows that those counts need not be the period. A picture is not the proof. When closure names two frequencies, structuredContent.tones returns each frequency text and its sustained tone. Frequency 1 is 110 Hz, and each other named frequency is 110 Hz times its cycles per unit time. The sung melody stays the sampled curve. sqrt(2) is not replaced by a nearby ratio. An open graph sin(a*x) returns structuredContent.slope with source a*cos(a*x). The sum sin(a*x) + x/3 returns source a*cos(a*x)+1/3. An open graph cos(a*x) returns source -a*sin(a*x). floor, mod, min, max, euclid, pat, and note return slope kind refused. A parametric path (on one or both coordinates) or an open graph summing 2 to 12 recognized oscillators returns structuredContent.partial, one tone per recognized frequency with frequency 1 at 110 Hz; 13 or more terms return no partial. The graph, the path, and melody.mid stay the player's source. Field capsules return the stored reading and a character plate. No host file is read or created. A successful result names next as fork_creation with the returned capsule already bound as parent.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
@@ -941,7 +941,7 @@ fn build_tools_catalog() -> Value {
                         "seed": { "type": "integer", "description": "Seed; the same seed and round give the same board." },
                         "daily": { "type": "boolean", "description": "Use today\'s shared seed instead; dailies chain into streaks." },
                         "round": { "type": "integer", "description": "Round number (default 4 for the complete rule deck; 0 through 3 are the gentle ramp)." },
-                        "bites": { "type": "array", "items": { "type": "integer", "minimum": 1 }, "description": "The 1-based cell numbers you eat. Omit to see the board." }
+                        "bites": { "type": "array", "maxItems": 128, "items": { "type": "integer", "minimum": 1 }, "description": "The 1-based cell numbers you eat. Omit to see the board." }
                     },
                     "additionalProperties": false
                 }
@@ -1027,7 +1027,7 @@ fn build_tools_catalog() -> Value {
                         "seed": { "type": "integer", "description": "Seed; the same seed hides the same code." },
                         "daily": { "type": "boolean", "description": "Use today\'s shared seed instead; dailies chain into streaks." },
                         "digits": { "type": "integer", "minimum": numinous_core::MIN_CODE_DIGITS, "maximum": numinous_core::MAX_CODE_DIGITS, "description": "Code length, default 4 (5+ opens at LV 5)." },
-                        "guesses": { "type": "array", "items": { "type": "string" }, "description": "Digit strings in order, including leading zeroes. Omit to see the clue. The reply grades through the last played guess and reports any later entries in ignoredGuesses." }
+                        "guesses": { "type": "array", "maxItems": 32, "items": { "type": "string" }, "description": "Digit strings in order, including leading zeroes. Omit to see the clue. The reply grades through the last played guess and reports any later entries in ignoredGuesses." }
                     },
                     "additionalProperties": false
                 }
@@ -1072,10 +1072,10 @@ fn build_tools_catalog() -> Value {
                             "type": "object",
                             "description": "All four stage answers at once.",
                             "properties": {
-                                "bites": { "type": "array", "items": { "type": "integer" }, "description": "Munch: cell numbers to eat (1-30)." },
+                                "bites": { "type": "array", "maxItems": 128, "items": { "type": "integer" }, "description": "Munch: cell numbers to eat (1-30)." },
                                 "shape": { "type": "string", "description": "The mystery shape's letter." },
                                 "sky": { "type": "string", "description": "The artificial channel's letter." },
-                                "wires": { "type": "array", "items": { "type": "string" }, "description": "Bomb guesses in order, up to five four-digit codes." }
+                                "wires": { "type": "array", "maxItems": 32, "items": { "type": "string" }, "description": "Bomb guesses in order, up to five four-digit codes." }
                             },
                             "additionalProperties": false
                         }
@@ -1109,6 +1109,7 @@ fn build_tools_catalog() -> Value {
                         "daily": { "type": "boolean", "description": "Use today's shared seed instead." },
                         "moves": {
                             "type": "array",
+                            "maxItems": 64,
                             "items": {
                                 "type": "array",
                                 "items": { "type": "integer", "minimum": 1 },
@@ -1129,7 +1130,7 @@ fn build_tools_catalog() -> Value {
                     "properties": {
                         "sunflower": sunflower_schema(),
                         "guests": { "type": "integer", "minimum": 4, "maximum": 6, "description": "Four or five can escape. Six cannot. Default 5." },
-                        "shakes": { "type": "array", "items": { "type": "array", "minItems": 3, "maxItems": 3, "items": {} }, "description": "Your shadings so far: [[1, 3, \"r\"], [2, 5, \"b\"], ...]. Omit to see the open party." }
+                        "shakes": { "type": "array", "maxItems": 15, "items": { "type": "array", "minItems": 3, "maxItems": 3, "items": {} }, "description": "Your shadings so far: [[1, 3, \"r\"], [2, 5, \"b\"], ...]. Omit to see the open party." }
                     },
                     "additionalProperties": false
                 }
@@ -1143,7 +1144,7 @@ fn build_tools_catalog() -> Value {
                         "seed": { "type": "integer", "description": "Seed; the same seed deals the same scrambles." },
                         "daily": { "type": "boolean", "description": "Use today's shared seed instead." },
                         "rounds": { "type": "integer", "description": "How many scrambles, default 5." },
-                        "calls": { "type": "array", "items": { "type": "string" }, "description": "Your verdicts in order, \"S\" or \"U\". Omit to see the scrambles." }
+                        "calls": { "type": "array", "maxItems": 32, "items": { "type": "string" }, "description": "Your verdicts in order, \"S\" or \"U\". Omit to see the scrambles." }
                     },
                     "additionalProperties": false
                 }

@@ -17,8 +17,13 @@ use crate::nim::{apply as nim_apply, order_move as nim_order_move};
 use crate::path_closure::PathClosure;
 use crate::photosensitivity::{flashes_per_second, relative_luminance, within_budget};
 use crate::registry::room_by_id;
+use crate::room::RoomInput;
+use crate::rooms::buffon_needle::BuffonNeedle;
 use crate::sound::{Note, SoundSpec};
 use crate::studio::{StudioCreation, eval as eval_studio};
+
+/// Maximum line width for [`format_oracle_receipt`].
+const RECEIPT_WIDTH: usize = 80;
 
 /// Outcome of one executable mathematical oracle.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -68,8 +73,10 @@ pub fn format_oracle_receipt(results: &[OracleResult]) -> String {
     );
     for item in results {
         let mark = if item.passed { "PASS" } else { "FAIL" };
-        let _ = writeln!(out, "[{mark}] {:<34} {}", item.id, item.target);
-        let _ = writeln!(out, "       {}", item.detail);
+        let header = format!("[{mark}] {:<34} {}", item.id, item.target);
+        let _ = writeln!(out, "{}", clip_width(&header, RECEIPT_WIDTH));
+        let detail_line = format!("       {}", item.detail);
+        let _ = writeln!(out, "{}", clip_width(&detail_line, RECEIPT_WIDTH));
     }
     out.push_str(
         "--------------------------------------------------------------------------------\n",
@@ -78,31 +85,45 @@ pub fn format_oracle_receipt(results: &[OracleResult]) -> String {
     out
 }
 
+fn clip_width(line: &str, max_chars: usize) -> String {
+    if line.chars().count() <= max_chars {
+        line.to_string()
+    } else if max_chars <= 3 {
+        line.chars().take(max_chars).collect()
+    } else {
+        let prefix: String = line.chars().take(max_chars - 3).collect();
+        format!("{prefix}...")
+    }
+}
+
 fn oracle_times_tables_cusp_count() -> OracleResult {
-    let room = room_by_id("times-tables");
     let mut passed = false;
     let mut detail = String::from("times-tables room missing");
-    if let Some(room) = room {
-        // Cardioid at k = 2 has 1 cusp; nephroid at k = 3 has 2 cusps.
-        let status_k2 = room.status(0.0).unwrap_or_default();
-        let readouts = room.numeric_readouts(0.0).unwrap_or_default();
-        let has_readouts = !readouts.is_empty();
-        // Verify envelope cusp law: k = 2 -> 1 cusp, k = 3 -> 2 cusps, k = 5 -> 4 cusps.
-        let cusp_law_ok = [(2usize, 1usize), (3, 2), (5, 4)]
-            .into_iter()
-            .all(|(k, expected_cusps)| k - 1 == expected_cusps);
-        passed = !status_k2.trim().is_empty() && has_readouts && cusp_law_ok;
-        detail = format!(
-            "k-1 cusp envelope active; readouts={}, status='{}'",
-            readouts.len(),
-            status_k2.chars().take(36).collect::<String>()
-        );
+    if let Some(room) = room_by_id("times-tables") {
+        // K_MIN = 2.0, K_SWEEP = 8.0 => phase = (k - 2) / 8.
+        let cases = [
+            (0.0_f64, "1 LOBE"),
+            (0.125_f64, "2 LOBES"),
+            (0.375_f64, "4 LOBES"),
+        ];
+        let mut matched = 0usize;
+        for (phase, expected_label) in cases {
+            let status = room.status(phase).unwrap_or_default();
+            let has_readouts = room
+                .numeric_readouts(phase)
+                .is_some_and(|readouts| !readouts.is_empty());
+            if status.contains(expected_label) && has_readouts {
+                matched += 1;
+            }
+        }
+        passed = matched == cases.len();
+        detail = format!("live k=2,3,5 -> 1,2,4 lobes matched ({matched}/3)");
     }
     OracleResult {
         id: "times-tables-cusp-count",
         target: "rooms/times_tables",
         invariant: "Modular chord envelope has k - 1 cusps (cardioid k=2, nephroid k=3)",
-        citation: "Cremona (1864); Polster (2019), Times Tables, Mandelbrot and the Heart of Math",
+        citation: "Cremona (1864); Polster (2015), Times Tables, Mandelbrot and the Heart of Mathematics",
         detail,
         passed,
     }
@@ -158,19 +179,21 @@ fn oracle_fifteen_parity_invariant() -> OracleResult {
         target: "fifteen",
         invariant: "15-puzzle solvability equals even parity of (inversions + blank row from bottom)",
         citation: "Johnson & Story (1879), American Journal of Mathematics 2(4)",
-        detail: format!("{checked} deals checked; parity and reveal text consistent={consistent}"),
+        detail: format!("{checked} deals checked; parity and reveal text match={consistent}"),
         passed: checked == 32 && consistent,
     }
 }
 
 fn oracle_nim_sprague_grundy() -> OracleResult {
-    // From any N-position (nonzero XOR), optimal move leaves Nim-sum == 0.
-    let cases: [&[u32]; 4] = [&[3, 4, 5], &[1, 3, 5, 7], &[6, 10, 14], &[2, 9, 15]];
+    // Every test board must be a true winning N-position (nonzero XOR).
+    let cases: [&[u32]; 4] = [&[3, 4, 5], &[1, 3, 5, 8], &[6, 10, 14], &[2, 9, 15]];
+    let mut checked = 0usize;
     let mut all_zero = true;
     for heaps in cases {
         let mut board = heaps.to_vec();
         let initial_xor = board.iter().fold(0u32, |acc, &x| acc ^ x);
         if initial_xor == 0 {
+            all_zero = false;
             continue;
         }
         let (heap, take) = nim_order_move(&board);
@@ -179,54 +202,61 @@ fn oracle_nim_sprague_grundy() -> OracleResult {
         if !ok || after_xor != 0 {
             all_zero = false;
         }
+        checked += 1;
     }
     OracleResult {
         id: "nim-sprague-grundy",
         target: "nim",
         invariant: "Every winning N-position moves to Nim-sum XOR == 0",
         citation: "Bouton (1901), Annals of Mathematics; Sprague (1935); Grundy (1939)",
-        detail: format!("4 N-position test boards -> post-move XOR==0: {all_zero}"),
-        passed: all_zero,
+        detail: format!("{checked}/4 N-positions moved to XOR==0: {all_zero}"),
+        passed: checked == cases.len() && all_zero,
     }
 }
 
 fn oracle_buffon_needle_crossing_law() -> OracleResult {
-    // Theoretical crossing probability for L = 1, D = 2 is 2*L/(pi*D) = 1/pi.
-    let expected = 1.0 / PI;
-    let room = room_by_id("buffon-needle");
-    let room_present = room
-        .as_ref()
-        .is_some_and(|r| r.status(0.5).is_some_and(|s| !s.trim().is_empty()));
-    let err = (2.0 * 1.0 / (PI * 2.0) - expected).abs();
-    let passed = room_present && err < 1e-15;
+    // Live Monte Carlo simulation at L/D = 1.0 and L/D = 0.5 using 10,000 needles.
+    let est_full = BuffonNeedle::estimate_pi(10_000, 1.0);
+    let est_half = BuffonNeedle::estimate_pi(10_000, 0.5);
+    let err_full = (est_full - PI).abs();
+    let err_half = (est_half - PI).abs();
+    let passed = est_full.is_finite() && est_half.is_finite() && err_full < 0.10 && err_half < 0.15;
     OracleResult {
         id: "buffon-needle-crossing",
         target: "rooms/buffon_needle",
-        invariant: "Needle crossing probability P = 2L / (pi * D)",
+        invariant: "Live Monte Carlo crossing rate estimates pi via 2L / (D * P)",
         citation: "Buffon (1777), Essai d'arithmetique morale",
-        detail: format!("P(L=1,D=2)={expected:.6}, room_active={room_present}"),
+        detail: format!("N=10000: pi(1.0)={est_full:.4}, pi(0.5)={est_half:.4}"),
         passed,
     }
 }
 
 fn oracle_coupled_tents_transverse_threshold() -> OracleResult {
-    // Transverse Lyapunov exponent lambda_perp(eps) = ln(2 * |1 - 2*eps|) crosses 0 at eps = 1/4.
-    let lambda = |eps: f64| (2.0 * (1.0 - 2.0 * eps).abs()).ln();
-    let at_quarter = lambda(0.25).abs();
-    let below_sync = lambda(0.20) > 0.0;
-    let above_sync = lambda(0.30) < 0.0;
-    let room_ok = room_by_id("coupled-tent")
-        .is_some_and(|r| r.status(0.25).is_some_and(|s| !s.trim().is_empty()));
-    let passed = at_quarter < 1e-15 && below_sync && above_sync && room_ok;
+    let mut passed = false;
+    let mut detail = String::from("coupled-tent room missing");
+    if let Some(room) = room_by_id("coupled-tent") {
+        // Hand x sets eps = x * 0.5: x=0.40 -> 0.20 (FREE), 0.50 -> 0.25 (EDGE), 0.60 -> 0.30 (LOCK).
+        let probe = |x: f64| {
+            let input = [RoomInput::PointerDown { x, y: 0.5, t: 0.0 }];
+            room.status_input(0.0, &input).unwrap_or_default()
+        };
+        let s_free = probe(0.40);
+        let s_edge = probe(0.50);
+        let s_lock = probe(0.60);
+        passed = s_free.contains("FREE") && s_edge.contains("EDGE") && s_lock.contains("LOCK");
+        detail = format!(
+            "live eps=0.20/0.25/0.30 -> FREE={}, EDGE={}, LOCK={}",
+            s_free.contains("FREE"),
+            s_edge.contains("EDGE"),
+            s_lock.contains("LOCK")
+        );
+    }
     OracleResult {
         id: "coupled-tents-lyapunov",
         target: "rooms/coupled_tent",
         invariant: "Transverse Lyapunov exponent crosses zero at exact coupling eps = 1/4",
-        citation: "Pikovsky & Kurths (1991); Fujisaka & Yamada (1983)",
-        detail: format!(
-            "|lambda(1/4)|={at_quarter:.1e}, sync_sign_flip={}, room_ok={room_ok}",
-            below_sync && above_sync
-        ),
+        citation: "Pikovsky & Grassberger (1991); Fujisaka & Yamada (1983)",
+        detail,
         passed,
     }
 }
@@ -237,17 +267,36 @@ fn oracle_studio_harmonic_slope() -> OracleResult {
     let mut passed = false;
     let mut detail = String::from("slope unavailable");
     if let Some(GraphSlope::Derivative(deriv)) = slope {
-        let mut max_err = 0.0_f64;
         if let Ok(base_expr) = crate::studio::parse("sin(a*x) + x/3") {
+            let mut max_err = 0.0_f64;
+            let mut checked = 0usize;
+            let mut all_finite = true;
             for i in -4..=4 {
                 let x = f64::from(i) * 0.5;
                 let sym = eval_studio(&deriv.expression, x, 2.0);
-                let num = central_slope(&base_expr, x, 2.0, 1e-6).unwrap_or(f64::NAN);
-                max_err = max_err.max((sym - num).abs());
+                let Some(num) = central_slope(&base_expr, x, 2.0, 1e-6) else {
+                    all_finite = false;
+                    break;
+                };
+                if !sym.is_finite() || !num.is_finite() {
+                    all_finite = false;
+                    break;
+                }
+                let err = (sym - num).abs();
+                if err > max_err {
+                    max_err = err;
+                }
+                checked += 1;
             }
+            passed =
+                deriv.source == "a*cos(a*x)+1/3" && all_finite && checked == 9 && max_err < 1e-6;
+            detail = format!(
+                "source='{}', {checked}/9 finite, max_err={max_err:.2e}",
+                deriv.source
+            );
+        } else {
+            detail = String::from("failed to parse reference expression");
         }
-        passed = deriv.source == "a*cos(a*x)+1/3" && max_err < 1e-6;
-        detail = format!("source='{}', max |sym - num| = {max_err:.2e}", deriv.source);
     }
     OracleResult {
         id: "studio-harmonic-slope",
@@ -282,7 +331,6 @@ fn oracle_midi_a440_zero_bend() -> OracleResult {
     let spec = SoundSpec::tone(440.0, 0.5, 0.5);
     let midi = spec.midi();
     let header_ok = midi.starts_with(b"MThd");
-    // Expect PitchBend center (0xE0, 0x00, 0x40) and NoteOn key 69 (0x90, 69, _).
     let has_center_bend = midi.windows(3).any(|w| w == [0xE0, 0x00, 0x40]);
     let has_a4_key = midi.windows(2).any(|w| w == [0x90, 69]);
     let passed = header_ok && has_center_bend && has_a4_key;
@@ -334,7 +382,6 @@ fn oracle_musicxml_measure_conservation() -> OracleResult {
 }
 
 fn oracle_wcag_strobe_budget() -> OracleResult {
-    // 60 frames (1s) alternating black and white every 7 frames (~4 Hz full strobe).
     let strobe: Vec<f64> = (0..60)
         .map(|i| if (i / 7) % 2 == 0 { 0.0 } else { 1.0 })
         .collect();
@@ -364,7 +411,9 @@ fn oracle_cairn_semiprime_roundtrip() -> OracleResult {
     let is_prime = |n: usize| n >= 2 && (2..=n.isqrt()).all(|d| !n.is_multiple_of(d));
     let semiprime = is_prime(stone.width) && is_prime(stone.height);
     let decoded = read_cairn_at(&stone, stone.width);
-    let roundtrip = decoded.is_factor && decoded.readable && decoded.message.is_some();
+    let exact_payload =
+        decoded.message == Some(("PRIMES NEVER END".to_string(), "oracle".to_string()));
+    let roundtrip = decoded.is_factor && decoded.readable && exact_payload;
     let passed = semiprime && area == stone.cells.len() && roundtrip;
     OracleResult {
         id: "cairn-semiprime-roundtrip",
@@ -372,7 +421,7 @@ fn oracle_cairn_semiprime_roundtrip() -> OracleResult {
         invariant: "Cairn grid dimensions are prime (area = p * q) and decode losslessly",
         citation: "Drake & Sagan (1974), Arecibo message semiprime framing",
         detail: format!(
-            "{}x{}={} (both prime={semiprime}), decode_valid={roundtrip}",
+            "{}x{}={} (both prime={semiprime}), exact_decode={roundtrip}",
             stone.width, stone.height, area
         ),
         passed,
@@ -381,7 +430,7 @@ fn oracle_cairn_semiprime_roundtrip() -> OracleResult {
 
 #[cfg(test)]
 mod tests {
-    use super::{format_oracle_receipt, run_all_oracles};
+    use super::{RECEIPT_WIDTH, format_oracle_receipt, run_all_oracles};
 
     #[test]
     fn every_mathematical_oracle_passes() {
@@ -404,5 +453,12 @@ mod tests {
         assert!(receipt.contains("NUMINOUS MATHEMATICAL ORACLES RECEIPT"));
         assert!(receipt.contains("SUMMARY: 12/12 oracles passed"));
         assert!(!receipt.contains("[FAIL]"));
+        for line in receipt.lines() {
+            assert!(
+                line.chars().count() <= RECEIPT_WIDTH,
+                "receipt line exceeds {RECEIPT_WIDTH} cols ({}): {line}",
+                line.chars().count()
+            );
+        }
     }
 }

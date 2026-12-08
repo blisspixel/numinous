@@ -330,12 +330,17 @@ def gate(tag: str, archive: Path, checksum: Path, skip_download: bool) -> list[C
     )
 
     checks.extend(verify_integrity(archive, checksum))
+    checks.extend(verify_integrity(track, track_sum))
     if not all(check.passed for check in checks):
         # Nothing unpacks an archive whose bytes are unproven.
         return checks
 
     revision = tag_revision(tag)
     checks.append(verify_provenance(tag, archive, revision))
+    checks.append(verify_provenance(tag, track, revision))
+    if not all(check.passed for check in checks):
+        # Nothing unpacks or executes an archive whose provenance is unproven.
+        return checks
 
     checks.append(
         delegate(

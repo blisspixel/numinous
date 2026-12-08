@@ -362,6 +362,7 @@ impl StudioPanel {
     /// new voice. Height and phase remix the plate and sing the real axis.
     /// Zero remixes the plate and returns silence: it is a proof.
     pub fn cycle_scale(&mut self) -> Option<SoundSpec> {
+        self.show_help = false;
         self.pause_auto();
         self.morph = None;
         self.begin_remix();
@@ -371,7 +372,14 @@ impl StudioPanel {
             .is_some_and(|program| program.kind() == StudioKind::Field)
             || self.field_locked
         {
-            self.reading = self.reading.next();
+            let real_valued = self.program.as_ref().is_none_or(|program| {
+                numinous_core::field_is_real_valued(program.voice_expression())
+            });
+            let mut next = self.reading.next();
+            if next == FieldReading::Zero && !real_valued {
+                next = next.next();
+            }
+            self.reading = next;
             if let Some(program) = self.program.take() {
                 self.program = Some(program.with_reading(self.reading));
             }
@@ -411,16 +419,26 @@ impl StudioPanel {
     /// The drawn curve glides to the new value unless `motion` is reduced.
     pub fn adjust_parameter(&mut self, steps: i32, motion: Motion) -> Option<SoundSpec> {
         if self.selected_knob == 0 {
-            return self.set_parameter(self.parameter + f64::from(steps) * 0.25, motion);
+            let sound = self.set_parameter(self.parameter + f64::from(steps) * 0.25, motion);
+            if sound.is_some() {
+                self.show_help = false;
+            }
+            return sound;
         }
         let index = self.selected_knob.checked_sub(1)?;
-        let slider = self.sliders.get(index)?.clone();
-        let updated = slider.stepped(steps).ok()?;
-        if updated.value() == self.sliders[index].value() {
+        let previous_slider = self.sliders.get(index)?.clone();
+        let updated = previous_slider.clone().stepped(steps).ok()?;
+        if updated.value() == previous_slider.value() {
             return None;
         }
+        self.sliders[index] = updated.clone();
+        if self.creation_for_parameter(self.parameter).is_err() {
+            self.sliders[index] = previous_slider;
+            return None;
+        }
+        self.sliders[index] = previous_slider;
         self.move_slider(index, updated, motion);
-        self.creation_for_parameter(self.parameter).ok()?;
+        self.show_help = false;
         self.pause_auto();
         self.morph = None;
         self.begin_remix();
@@ -434,12 +452,21 @@ impl StudioPanel {
             return self.set_parameter(numinous_core::DEFAULT_STUDIO_PARAMETER, motion);
         }
         let index = self.selected_knob.checked_sub(1)?;
-        let slider = self.sliders.get(index)?.clone();
-        let updated = slider
+        let previous_slider = self.sliders.get(index)?.clone();
+        let updated = previous_slider
+            .clone()
             .with_value(numinous_core::DEFAULT_SLIDER_VALUE)
             .ok()?;
+        if updated.value() == previous_slider.value() {
+            return None;
+        }
+        self.sliders[index] = updated.clone();
+        if self.creation_for_parameter(self.parameter).is_err() {
+            self.sliders[index] = previous_slider;
+            return None;
+        }
+        self.sliders[index] = previous_slider;
         self.move_slider(index, updated, motion);
-        self.creation_for_parameter(self.parameter).ok()?;
         self.pause_auto();
         self.morph = None;
         self.begin_remix();
@@ -606,16 +633,21 @@ impl StudioPanel {
     /// Re-parse the Studio text, keeping the last good curve alive on errors.
     fn reparse(&mut self) -> Option<SoundSpec> {
         self.morph = None;
-        let parsed = if self.field_locked && !self.source.contains(';') {
-            StudioProgram::field(&self.source)
-        } else {
-            StudioProgram::from_editor(&self.source)
-        };
+        let parsed =
+            if self.field_locked && !self.source.contains(';') && !self.source.contains('&') {
+                StudioProgram::field(&self.source)
+            } else {
+                StudioProgram::from_editor(&self.source)
+            };
         match parsed {
             Ok(program) => {
                 self.field_locked = program.kind() == StudioKind::Field;
                 if !self.field_locked {
                     self.reading = FieldReading::default();
+                } else if self.reading == FieldReading::Zero
+                    && !numinous_core::field_is_real_valued(program.voice_expression())
+                {
+                    self.reading = FieldReading::Phase;
                 }
                 let program = program.with_reading(self.reading);
                 self.expr = Some(program.voice_expression().clone());
@@ -634,6 +666,7 @@ impl StudioPanel {
     /// Remove one character and reparse. Editing pauses Auto.
     pub fn backspace(&mut self) -> Option<SoundSpec> {
         self.source.pop()?;
+        self.show_help = false;
         self.pause_auto();
         self.begin_remix();
         self.reparse()
@@ -644,6 +677,7 @@ impl StudioPanel {
         if text.is_empty() || !self.can_append(text) {
             return None;
         }
+        self.show_help = false;
         self.pause_auto();
         self.begin_remix();
         self.source.push_str(text);
