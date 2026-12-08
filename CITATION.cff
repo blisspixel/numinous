@@ -1,0 +1,19 @@
+cff-version: 1.2.0
+title: "Numinous: Mathematics as a Shared Language, Made Playable"
+message: "If you use Numinous in teaching, research, or digital-mind studies, please cite it using this metadata."
+type: software
+authors:
+  - name: "Numinous Contributors"
+repository-code: "https://github.com/blisspixel/numinous"
+url: "https://github.com/blisspixel/numinous"
+license: Apache-2.0
+version: "0.5.0-alpha.15"
+keywords:
+  - mathematics
+  - visualization
+  - sonification
+  - rust
+  - mcp
+  - digital-minds
+  - pedagogy
+  - musicxml

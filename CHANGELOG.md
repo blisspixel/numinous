@@ -6,6 +6,10 @@ project uses evidence-labeled milestones (see [ROADMAP.md](docs/ROADMAP.md)), no
 ## [Unreleased]
 
 ### Added
+- Consolidated executable mathematical oracles (`crates/core/src/oracles.rs`,
+  12 primary-cited live core invariants with an 80-column verification receipt
+  in `format_oracle_receipt`, documented in `docs/MATHEMATICS.md`) and
+  `CITATION.cff` software citation metadata.
 - Full 356-room machine catalog scorecard (`crates/core/src/scorecard.rs`,
   committed and CI-locked in `docs/evidence/catalog-scorecard.json`) measuring
   postcard rendering, poke-changed pixels, structural depth, citations,

@@ -91,6 +91,7 @@ pub mod munchers;
 pub mod musicxml;
 pub mod nim;
 mod numerics;
+pub mod oracles;
 pub mod palette;
 pub mod party;
 pub mod path_closure;
@@ -214,6 +215,7 @@ pub use nim::{
     apply as nim_apply, finished as nim_finished, new_game as nim_new, order_move as nim_order,
     the_secret as nim_secret,
 };
+pub use oracles::{OracleResult, format_oracle_receipt, run_all_oracles};
 pub use path_closure::{
     AperiodicClosure, ClosureCheckpoint, GraphPartial, HarmonicPartial,
     OSCILLATOR_TONE_REFERENCE_HZ, OscillatorTone, OscillatorTones, PathClosure, PeriodicClosure,
