@@ -5196,8 +5196,12 @@ mod tests {
         let err = super::open_private_append(&link).expect_err("O_NOFOLLOW must reject symlink");
         assert_eq!(
             err.kind(),
-            io::ErrorKind::InvalidInput,
-            "kernel O_NOFOLLOW must map ELOOP to InvalidInput, got {err:?}"
+            io::ErrorKind::InvalidData,
+            "kernel O_NOFOLLOW must map ELOOP via symlink_state_error (InvalidData), got {err:?}"
+        );
+        assert!(
+            err.to_string().contains("symlink"),
+            "error should identify symlink refusal, got {err}"
         );
         assert_eq!(
             std::fs::read(&target).expect("target intact"),
