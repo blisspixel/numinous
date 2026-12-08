@@ -48,9 +48,10 @@ hit and `.` on a rest, and a numbered step-grid reading the App draws as
 cells. Tracker marks are a formula: type `x..x..x.` or `pat(x..x..x.)`.
 The sung MIDI voice also reads as a piano roll, pitch over time. Saved,
 opened, and forked creations carry the
-[readings](#readings-closure-tones-slope-and-partial) below. Designed, not
-built: MIDI-in, MusicXML, raw shader authoring, and community rooms.
-`ROADMAP.md` is the status authority.
+[readings](#readings-closure-tones-slope-and-partial) below. The sung melody
+exports as WAV, Standard MIDI File type 0, and MusicXML 4.0 partwise across
+CLI, MCP, and the App F4 share. Designed, not built: MIDI-in, raw shader
+authoring, and community rooms. `ROADMAP.md` is the status authority.
 
 CLI and MCP plot and melody calls resolve through core `PlotRequest` and
 `SingRequest` types. Those types own curated discovery, expression parsing,

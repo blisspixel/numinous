@@ -6522,6 +6522,29 @@ fn sing_writes_midi_when_the_path_says_so() {
 }
 
 #[test]
+fn sing_writes_musicxml_when_the_path_says_so() {
+    let path = std::env::temp_dir().join("numinous_sing_test.musicxml");
+    let _ = std::fs::remove_file(&path);
+    let message = super::sing_to_path(
+        "sin(x)",
+        -3.0,
+        3.0,
+        16,
+        1.0,
+        numinous_core::StudioScale::Pentatonic,
+        &[],
+        None,
+        &path,
+    )
+    .expect("sing musicxml");
+    assert!(message.contains("wrote"));
+    let xml = std::fs::read_to_string(&path).expect("musicxml text");
+    assert!(xml.contains("<score-partwise version=\"4.0\">"));
+    assert!(xml.contains("<work-title>sin(x)</work-title>"));
+    let _ = std::fs::remove_file(&path);
+}
+
+#[test]
 fn sing_refuses_an_unknown_export_extension() {
     let path = std::env::temp_dir().join("numinous_sing_test.mp3");
     let error = super::sing_to_path(
@@ -6536,7 +6559,7 @@ fn sing_refuses_an_unknown_export_extension() {
         &path,
     )
     .expect_err("mp3 is not this rung");
-    assert!(error.contains(".wav or .mid"), "{error}");
+    assert!(error.contains(".wav, .mid, or .musicxml"), "{error}");
     assert!(std::fs::metadata(&path).is_err());
 }
 

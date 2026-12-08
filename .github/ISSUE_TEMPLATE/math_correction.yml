@@ -1,0 +1,25 @@
+name: Math Correction
+description: Report an inaccurate equation, simulation behavior, reveal, or citation.
+labels: ["math"]
+body:
+  - type: input
+    id: room
+    attributes:
+      label: Room, Game, or Studio Feature
+      placeholder: e.g. times-tables, fifteen, Studio slope
+    validations:
+      required: true
+  - type: textarea
+    id: claim
+    attributes:
+      label: What Is Currently Shown or Stated
+      description: Quote the status readout, reveal, visual behavior, or documentation line.
+    validations:
+      required: true
+  - type: textarea
+    id: correction
+    attributes:
+      label: Mathematical Correction and Proof or Reference
+      description: Explain why the current statement or calculation is wrong and cite a source or derivation.
+    validations:
+      required: true

@@ -5030,4 +5030,72 @@ mod tests {
         remove_persisted_file(&path).expect("second remove");
         assert_eq!(load_scoreboard_file(&path), Scoreboard::default());
     }
+
+    #[test]
+    fn release_operations_migration_and_rollback_drill() {
+        let root = temp_file("migration_rollback_drill");
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).expect("drill dir");
+
+        // 1. Legacy v1 preferences migrate forward cleanly while preserving player choices.
+        let prefs_path = root.join("preferences.txt");
+        let v1_prefs = "NUMINOUS_PREFERENCES 1\nvolume_percent 45\nmuted true\nera phosphor\nwindow_mode windowed\n";
+        std::fs::write(&prefs_path, v1_prefs).expect("write v1 prefs");
+        let loaded = read_app_preferences_file(&prefs_path).expect("v1 prefs load cleanly");
+        assert_eq!(loaded.era, Era::Phosphor);
+        assert!(loaded.muted);
+        assert_eq!(loaded.music_volume_percent, 100);
+
+        // 2. A newer persisted preferences file written cleanly survives round-trip,
+        //    and an unsupported future schema version fails closed without erasing on-disk bytes.
+        let upgraded = AppPreferences {
+            era: Era::Modern,
+            window_mode: WindowModePreference::Borderless,
+            ..AppPreferences::default()
+        };
+        persist_app_preferences_file(&prefs_path, upgraded).expect("persist upgraded prefs");
+        let roundtrip = read_app_preferences_file(&prefs_path).expect("upgraded prefs load");
+        assert_eq!(roundtrip.era, Era::Modern);
+        assert_eq!(roundtrip.window_mode, WindowModePreference::Borderless);
+
+        let future_bytes = b"NUMINOUS_PREFERENCES 999\nvolume_percent 45\n";
+        std::fs::write(&prefs_path, future_bytes).expect("write future prefs");
+        let error = read_app_preferences_snapshot(&prefs_path)
+            .expect_err("future schema version must fail closed");
+        assert_eq!(error.kind(), io::ErrorKind::InvalidData);
+        assert_eq!(
+            std::fs::read(&prefs_path).expect("future bytes intact"),
+            future_bytes,
+            "failed migration read must not overwrite player file"
+        );
+
+        // 3. Journey and scoreboard delta saves preserve existing state on reload.
+        let journey_path = root.join("journey.txt");
+        let before = Journey::default();
+        let mut after = Journey::default();
+        after.visit("times-tables");
+        after.play();
+        persist_journey_delta(&journey_path, &before, &after).expect("save journey");
+        let saved_journey = load_journey_file(&journey_path);
+        assert_eq!(saved_journey.plays, 1);
+        assert!(saved_journey.visited.contains("times-tables"));
+
+        let scores_path = root.join("scores.txt");
+        record_score_file(&scores_path, "munch seed:7 board:0", 42).expect("save score");
+        let saved_scores = load_scoreboard_file(&scores_path);
+        assert_eq!(saved_scores.entries.get("munch seed:7 board:0"), Some(&42));
+
+        // 4. Legacy v1 Studio capsule parses cleanly and future capsule version fails closed.
+        let legacy_v1 = "NUMINOUS_STUDIO 1\nexpr=sin(x)\nxmin=-6.283185\nxmax=6.283185\na=1\n";
+        let reopened_v1 =
+            crate::StudioCreation::from_num_file(legacy_v1).expect("v1 capsule opens cleanly");
+        assert_eq!(reopened_v1.source(), "sin(x)");
+        let future_capsule =
+            "NUMINOUS_STUDIO 99\nexpr=sin(x)\nxmin=-6.283185\nxmax=6.283185\na=1\n";
+        let future_err = crate::StudioCreation::from_num_file(future_capsule)
+            .expect_err("future capsule fails closed");
+        assert!(future_err.contains("newer Numinous"), "{future_err}");
+
+        let _ = std::fs::remove_dir_all(&root);
+    }
 }

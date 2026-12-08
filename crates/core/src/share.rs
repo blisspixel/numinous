@@ -166,6 +166,7 @@ impl StudioShareMeta {
             "- creation.num      the creation itself; reopens exactly".to_string(),
             "- postcard.png      still frame of the curve".to_string(),
             "- melody.mid        the sung melody as a Standard MIDI File".to_string(),
+            "- melody.musicxml   the sung melody as a MusicXML 4.0 score".to_string(),
             "- README.share.txt  this note".to_string(),
             String::new(),
             "Reopen it: drop creation.num on the Numinous window, pass it as a".to_string(),
@@ -184,7 +185,9 @@ impl StudioShareMeta {
             "program's MIDI is the first graph; every graph sings in WAV.".to_string(),
             "The declared duration and trailing silence remain; the native".to_string(),
             "waveform and overlapping envelopes do not. Open it in a DAW or".to_string(),
-            "player that reads Standard MIDI Files.".to_string(),
+            "player that reads Standard MIDI Files. The MusicXML score uses the".to_string(),
+            "same 960-divisions-per-second 4/4 grid at 120 BPM with fractional".to_string(),
+            "semitone alters for microtonal steps.".to_string(),
         ]);
         if let Some(descends) = &self.descends {
             lines.push(String::new());
@@ -375,6 +378,7 @@ mod tests {
         assert!(text.contains("creation.num"));
         assert!(text.contains("postcard.png"));
         assert!(text.contains("melody.mid"));
+        assert!(text.contains("melody.musicxml"));
         assert!(text.contains("12-TET"));
         assert!(text.contains("plus or minus two"));
         assert!(text.contains("clamped"));

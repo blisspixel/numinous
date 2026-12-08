@@ -1,0 +1,25 @@
+name: Room or Feature Proposal
+description: Propose a new mathematical room, interaction, or Studio capability.
+labels: ["proposal"]
+body:
+  - type: textarea
+    id: phenomenon
+    attributes:
+      label: Mathematical Phenomenon
+      description: What is the true, meaningful, and novel idea not already in the catalog?
+    validations:
+      required: true
+  - type: textarea
+    id: gesture
+    attributes:
+      label: First Gesture and Visual or Sonic Response
+      description: How does the player touch or steer it, and how does the picture or sound answer?
+    validations:
+      required: true
+  - type: textarea
+    id: reveal
+    attributes:
+      label: Earned Insight and Reference
+      description: What short insight rewards play, and what primary reference verifies the math?
+    validations:
+      required: true

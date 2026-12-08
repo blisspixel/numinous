@@ -41,6 +41,11 @@ pub(super) fn midi_requested(arguments: &Value) -> Result<bool, String> {
     flag(arguments, "midi")
 }
 
+/// Whether this call asked for a MusicXML 4.0 score of the same melody.
+pub(super) fn musicxml_requested(arguments: &Value) -> Result<bool, String> {
+    flag(arguments, "musicxml")
+}
+
 fn flag(arguments: &Value, name: &'static str) -> Result<bool, String> {
     match arguments.get(name) {
         None | Some(Value::Null) => Ok(false),
@@ -169,6 +174,41 @@ pub(super) fn midi_block(spec: &SoundSpec) -> Result<(Value, Value), String> {
     ))
 }
 
+/// Wrap a melody as a MusicXML 4.0 resource block, or say why it will not fit.
+pub(super) fn musicxml_block(
+    spec: &SoundSpec,
+    title: Option<&str>,
+) -> Result<(Value, Value), String> {
+    let xml = spec.musicxml(title);
+    if xml.len() > MAX_WIRE_AUDIO_BYTES {
+        return Err(format!(
+            "One reply carries at most {MAX_WIRE_AUDIO_BYTES} bytes of MusicXML. This score would be {} bytes. Leave 'musicxml' off and read the notes.",
+            xml.len()
+        ));
+    }
+    let described = json!({
+        "mimeType": "application/vnd.recordare.musicxml+xml",
+        "format": "musicxml-4.0-partwise",
+        "divisionsPerQuarter": numinous_core::MUSICXML_DIVISIONS,
+        "tempoBpm": numinous_core::MUSICXML_TEMPO_BPM,
+        "beatsPerMeasure": numinous_core::MUSICXML_BEATS_PER_MEASURE,
+        "sourceNoteCount": spec.notes.len(),
+        "bytes": xml.len(),
+        "loss": "nearest 12-TET pitch steps plus fractional semitone alters for microtonal steps; monophonic 4/4 at 120 BPM (960 divisions per second), last valid source note wins shared starts; declared duration rounded up to whole measures, native waveform and overlapping envelopes omitted",
+    });
+    Ok((
+        json!({
+            "type": "resource",
+            "resource": {
+                "uri": "numinous://studio-melody.musicxml",
+                "mimeType": "application/vnd.recordare.musicxml+xml",
+                "text": xml
+            }
+        }),
+        described,
+    ))
+}
+
 /// Attach an audio block to a tool result that already has content.
 pub(super) fn attach(mut result: Value, audio: Value) -> Value {
     if let Some(content) = result
@@ -214,7 +254,7 @@ fn base64(bytes: &[u8]) -> String {
 mod tests {
     use super::{
         MAX_WIRE_AUDIO_BYTES, WIRE_SAMPLE_RATE, Wav, attach, base64, block, midi_block,
-        midi_requested, requested,
+        midi_requested, musicxml_block, musicxml_requested, requested,
     };
     use numinous_core::SoundSpec;
     use serde_json::json;
@@ -351,6 +391,30 @@ mod tests {
         assert_eq!(midi_requested(&json!({})), Ok(false));
         assert_eq!(midi_requested(&json!({"midi": true})), Ok(true));
         assert!(midi_requested(&json!({"midi": "yes"})).is_err());
+    }
+
+    #[test]
+    fn a_melody_leaves_as_a_musicxml_score() {
+        let spec = SoundSpec::tone(440.0, 0.5, 0.5);
+        let (block, described) =
+            musicxml_block(&spec, Some("A4 tone")).expect("a short melody fits");
+        assert_eq!(block["type"], "resource");
+        assert_eq!(
+            block["resource"]["mimeType"],
+            "application/vnd.recordare.musicxml+xml"
+        );
+        assert_eq!(described["format"], "musicxml-4.0-partwise");
+        let text = block["resource"]["text"].as_str().expect("xml text");
+        assert!(text.contains("<score-partwise version=\"4.0\">"));
+        assert!(text.contains("<work-title>A4 tone</work-title>"));
+        assert_eq!(described["bytes"], text.len());
+    }
+
+    #[test]
+    fn asking_for_musicxml_is_opt_in_and_typed() {
+        assert_eq!(musicxml_requested(&json!({})), Ok(false));
+        assert_eq!(musicxml_requested(&json!({"musicxml": true})), Ok(true));
+        assert!(musicxml_requested(&json!({"musicxml": "yes"})).is_err());
     }
 
     #[test]
