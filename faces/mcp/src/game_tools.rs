@@ -398,16 +398,13 @@ pub(super) fn munch_tool(args: &Value) -> Value {
                 .map(|n| (n - 1) as usize)
                 .collect();
             let outcome = numinous_core::grade_munch(&board, &bites);
-            let verdict = if outcome.left_behind == 0 && outcome.bad_bites == 0 && outcome.hits > 0
-            {
-                "PERFECT."
-            } else {
-                "Munched."
-            };
+            let perfect = numinous_core::munch_clean_win(&outcome);
+            let verdict = if perfect { "PERFECT." } else { "Munched." };
             tool_structured(
                 &format!(
-                    "{verdict} {} eaten, {} bad bites, {} left behind. Score: {} (seed {seed}, round {round}).",
-                    outcome.hits, outcome.bad_bites, outcome.left_behind, outcome.score
+                    "{verdict} {}. Score: {} (seed {seed}, round {round}).",
+                    outcome.counts_summary(),
+                    outcome.score
                 ),
                 json!({
                     "game": "munch",
@@ -418,7 +415,7 @@ pub(super) fn munch_tool(args: &Value) -> Value {
                     "leftBehind": outcome.left_behind,
                     "wronglyEaten": outcome.wrongly_eaten,
                     "missed": outcome.missed,
-                    "perfect": outcome.left_behind == 0 && outcome.bad_bites == 0 && outcome.hits > 0,
+                    "perfect": perfect,
                     "score": outcome.score
                 }),
             )

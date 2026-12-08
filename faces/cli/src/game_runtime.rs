@@ -1131,10 +1131,7 @@ pub(super) fn munch_with_input(
                 outcome.hits, outcome.score
             );
         } else {
-            println!(
-                "{} eaten, {} bad bites, {} left behind. +{} points.",
-                outcome.hits, outcome.bad_bites, outcome.left_behind, outcome.score
-            );
+            println!("{}. +{} points.", outcome.counts_summary(), outcome.score);
             // The dense feedback: exactly which judgments went wrong.
             if !outcome.wrongly_eaten.is_empty() {
                 let bad: Vec<String> = outcome.wrongly_eaten.iter().map(u64::to_string).collect();

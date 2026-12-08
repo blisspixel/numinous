@@ -2648,6 +2648,32 @@ fn munch_presents_then_grades_the_same_board_for_everyone() {
 }
 
 #[test]
+fn munch_summary_uses_singular_for_one_bad_bite_and_plural_otherwise() {
+    let one_bad = handle_request(&json!({
+        "jsonrpc":"2.0","id":610,"method":"tools/call",
+        "params":{"name":"munch","arguments":{"seed":2,"round":0,"bites":[7]}}
+    }))
+    .expect("tools/call must respond");
+    let one_text = one_bad["result"]["content"][0]["text"]
+        .as_str()
+        .unwrap_or_default();
+    assert_eq!(one_bad["result"]["structuredContent"]["badBites"], 1);
+    assert!(one_text.contains("1 bad bite,"), "got: {one_text}");
+    assert!(!one_text.contains("1 bad bites"), "got: {one_text}");
+
+    let zero_bad = handle_request(&json!({
+        "jsonrpc":"2.0","id":611,"method":"tools/call",
+        "params":{"name":"munch","arguments":{"seed":2,"round":0,"bites":[]}}
+    }))
+    .expect("tools/call must respond");
+    let zero_text = zero_bad["result"]["content"][0]["text"]
+        .as_str()
+        .unwrap_or_default();
+    assert_eq!(zero_bad["result"]["structuredContent"]["badBites"], 0);
+    assert!(zero_text.contains("0 bad bites,"), "got: {zero_text}");
+}
+
+#[test]
 fn munch_defaults_to_the_shared_complete_deck_round() {
     let shown = handle_request(&json!({
         "jsonrpc":"2.0","id":62,"method":"tools/call",

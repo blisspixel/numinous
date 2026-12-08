@@ -123,6 +123,23 @@ pub struct Munched {
     pub missed: Vec<u64>,
 }
 
+impl Munched {
+    /// Human-readable count summary shared by the CLI and MCP faces, using
+    /// singular `1 bad bite` and plural `{n} bad bites` otherwise.
+    #[must_use]
+    pub fn counts_summary(&self) -> String {
+        let bad_label = if self.bad_bites == 1 {
+            "bad bite"
+        } else {
+            "bad bites"
+        };
+        format!(
+            "{} eaten, {} {bad_label}, {} left behind",
+            self.hits, self.bad_bites, self.left_behind
+        )
+    }
+}
+
 /// Trial-division primality, plenty for board-sized numbers.
 fn is_prime(n: u64) -> bool {
     if n < 2 {
@@ -454,5 +471,29 @@ mod tests {
             assert_eq!(label, expected);
             assert!(!label.contains("Eat the"), "no duplicate verb in {label}");
         }
+    }
+
+    #[test]
+    fn counts_summary_uses_singular_for_exactly_one_bad_bite() {
+        let make = |bad_bites: u32| super::Munched {
+            hits: 2,
+            bad_bites,
+            left_behind: 5,
+            score: 0,
+            wrongly_eaten: Vec::new(),
+            missed: Vec::new(),
+        };
+        assert_eq!(
+            make(0).counts_summary(),
+            "2 eaten, 0 bad bites, 5 left behind"
+        );
+        assert_eq!(
+            make(1).counts_summary(),
+            "2 eaten, 1 bad bite, 5 left behind"
+        );
+        assert_eq!(
+            make(2).counts_summary(),
+            "2 eaten, 2 bad bites, 5 left behind"
+        );
     }
 }

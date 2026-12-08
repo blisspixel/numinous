@@ -76,6 +76,10 @@ project uses evidence-labeled milestones (see [ROADMAP.md](docs/ROADMAP.md)), no
   `*.cff` files to `scripts/check-style.sh` and `scripts/check-style.ps1`.
 
 ### Fixed
+- Fixed Munch mistake summary wording (`#521`) across both CLI and MCP via a
+  shared `Munched::counts_summary` helper in `crates/core/src/munchers.rs` so
+  exactly one wrong bite reads `1 bad bite` while zero or multiple read
+  `bad bites`.
 - Fixed Munch Arcade head-on Vexation pass-through capture (`resolve_capture` on
   player move) and shortened-slice bounds in `munchers::board_text` and
   `munch_arcade::board_text`; fixed GPU post/surface uncaptured `wgpu` device

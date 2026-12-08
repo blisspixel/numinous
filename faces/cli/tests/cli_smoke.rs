@@ -1577,3 +1577,40 @@ fn munch_miss_line_reads_cleanly_for_multiple_rule_kinds() {
         );
     }
 }
+
+#[test]
+fn munch_summary_uses_singular_for_one_bad_bite_and_plural_otherwise() {
+    use std::io::Write;
+    use std::process::Stdio;
+    let fixture = ProjectCliFixture::new("munch-singular-bad-bite");
+    for (input, expected, forbidden) in [
+        ("3\n", "0 bad bites,", "0 bad bite,"),
+        ("2\n", "1 bad bite,", "1 bad bites"),
+        ("1 2\n", "2 bad bites,", "2 bad bite,"),
+    ] {
+        let mut child = fixture
+            .command(&["munch", "--seed", "1", "--rounds", "1"])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .expect("spawn munch");
+        child
+            .stdin
+            .as_mut()
+            .unwrap()
+            .write_all(input.as_bytes())
+            .unwrap();
+        let output = child.wait_with_output().expect("munch output");
+        assert!(output.status.success());
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        assert!(
+            stdout.contains(expected),
+            "input {input:?} expected {expected:?} in:\n{stdout}"
+        );
+        assert!(
+            !stdout.contains(forbidden),
+            "input {input:?} must not contain {forbidden:?} in:\n{stdout}"
+        );
+    }
+}
