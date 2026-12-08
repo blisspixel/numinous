@@ -25,6 +25,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Any
 
@@ -506,6 +507,89 @@ def check_prose_credit(cli: list[str], work: Path, env: dict[str, str]) -> dict[
     }
 
 
+def check_musicxml_export(cli: list[str], work: Path, env: dict[str, str]) -> dict[str, Any]:
+    path_a = work / "melody-a.musicxml"
+    path_b = work / "melody-b.musicxml"
+    args = ["sing", "sin(x)", "--notes", "8", "--scale", "pentatonic", "--out"]
+    code_a, out_a, err_a = run_cli(cli, [*args, str(path_a)], env)
+    if code_a != 0 or not path_a.is_file():
+        return {
+            "name": "musicxml export",
+            "passed": False,
+            "detail": f"musicxml export failed: {(err_a or out_a)[:400]}",
+        }
+    code_b, out_b, err_b = run_cli(cli, [*args, str(path_b)], env)
+    if code_b != 0 or not path_b.is_file():
+        return {
+            "name": "musicxml export",
+            "passed": False,
+            "detail": f"second musicxml export failed: {(err_b or out_b)[:400]}",
+        }
+    text_a = path_a.read_text(encoding="utf-8")
+    text_b = path_b.read_text(encoding="utf-8")
+    if text_a != text_b:
+        return {
+            "name": "musicxml export",
+            "passed": False,
+            "detail": "musicxml export was not byte-identical across repeated runs",
+        }
+    try:
+        root = ET.fromstring(text_a)
+    except ET.ParseError as error:
+        return {
+            "name": "musicxml export",
+            "passed": False,
+            "detail": f"invalid MusicXML XML: {error}",
+        }
+    if root.tag != "score-partwise" or root.attrib.get("version") != "4.0":
+        return {
+            "name": "musicxml export",
+            "passed": False,
+            "detail": f"unexpected root element: <{root.tag} version={root.attrib.get('version')!r}>",
+        }
+    measures = root.findall("./part/measure")
+    if not measures:
+        return {
+            "name": "musicxml export",
+            "passed": False,
+            "detail": "MusicXML score contained no measures",
+        }
+    pitched = 0
+    for measure in measures:
+        total = 0
+        for note in measure.findall("note"):
+            dur_elem = note.find("duration")
+            if dur_elem is None or dur_elem.text is None:
+                return {
+                    "name": "musicxml export",
+                    "passed": False,
+                    "detail": "MusicXML note missing <duration>",
+                }
+            total += int(dur_elem.text)
+            if note.find("pitch") is not None:
+                pitched += 1
+        if total != 1920:
+            return {
+                "name": "musicxml export",
+                "passed": False,
+                "detail": f"measure {measure.attrib.get('number')} summed to {total}, expected 1920",
+            }
+    if pitched < 8:
+        return {
+            "name": "musicxml export",
+            "passed": False,
+            "detail": f"expected at least 8 pitched notes, got {pitched}",
+        }
+    return {
+        "name": "musicxml export",
+        "passed": True,
+        "detail": (
+            f"deterministic MusicXML 4.0 ({len(measures)} measures, "
+            f"{pitched} pitched notes, 1920 divisions per measure)"
+        ),
+    }
+
+
 def main() -> int:
     OUT.mkdir(parents=True, exist_ok=True)
     cli = resolve_cli()
@@ -519,6 +603,7 @@ def main() -> int:
         results.append(check_settings_survive(cli, work, env))
         results.append(check_parametric_pair(cli, work, env))
         results.append(check_prose_credit(cli, work, env))
+        results.append(check_musicxml_export(cli, work, env))
         for expr in EXPRESSIONS:
             results.append(check_expression(cli, expr, work, env))
     failed = [item for item in results if not item.get("passed")]

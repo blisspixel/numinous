@@ -247,16 +247,20 @@ fn fill_studio_share_bundle(
     // folder before a melody lands next to an incomplete share. The MIDI
     // bytes are the same SoundSpec projection CLI `sing --out song.mid` and
     // MCP `midi: true` already write.
+    let midi_melody = creation.to_midi_melody(numinous_core::DEFAULT_MELODY_NOTES);
     let midi_path = dir.join("melody.mid");
     let mut midi_file = OpenOptions::new()
         .write(true)
         .create_new(true)
         .open(&midi_path)?;
-    midi_file.write_all(
-        &creation
-            .to_midi_melody(numinous_core::DEFAULT_MELODY_NOTES)
-            .midi(),
-    )?;
+    midi_file.write_all(&midi_melody.midi())?;
+
+    let musicxml_path = dir.join("melody.musicxml");
+    let mut musicxml_file = OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&musicxml_path)?;
+    musicxml_file.write_all(midi_melody.musicxml(creation.title()).as_bytes())?;
 
     numinous_core::write_studio_share_readme(
         dir,
@@ -615,7 +619,18 @@ mod tests {
         );
         let readme = std::fs::read_to_string(dir.join("README.share.txt")).expect("readme");
         assert!(readme.contains("melody.mid"), "{readme}");
+        assert!(readme.contains("melody.musicxml"), "{readme}");
         assert!(readme.contains("12-TET"), "{readme}");
+        let musicxml =
+            std::fs::read_to_string(dir.join("melody.musicxml")).expect("melody.musicxml");
+        assert!(musicxml.contains("<score-partwise version=\"4.0\">"));
+        assert_eq!(
+            musicxml,
+            graph
+                .to_midi_melody(numinous_core::DEFAULT_MELODY_NOTES)
+                .musicxml(graph.title()),
+            "the share MusicXML must match the stored melody"
+        );
 
         let parametric = numinous_core::StudioCreation::new_parametric(
             "cos(3*t)",

@@ -1,0 +1,45 @@
+name: Bug Report
+description: Report a defect in the App, CLI, MCP server, installer, or core engine.
+labels: ["bug"]
+body:
+  - type: dropdown
+    id: face
+    attributes:
+      label: Affected Face or Component
+      options:
+        - App (numinous-app)
+        - CLI (numinous)
+        - MCP server (numinous-mcp)
+        - Core engine (numinous-core)
+        - Installer or release package
+        - Documentation
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version or Commit
+      placeholder: e.g. v0.5.0-alpha.15 or commit SHA
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Operating System and Hardware
+      placeholder: e.g. Windows 11, macOS 15 (arm64), Ubuntu 24.04
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Reproduction Steps
+      description: Exact command, MCP tool call, or App actions to reproduce the issue.
+    validations:
+      required: true
+  - type: textarea
+    id: expected_actual
+    attributes:
+      label: Expected vs Actual Behavior
+      description: State what you expected and what actually happened.
+    validations:
+      required: true

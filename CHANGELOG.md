@@ -5,6 +5,26 @@ project uses evidence-labeled milestones (see [ROADMAP.md](docs/ROADMAP.md)), no
 
 ## [Unreleased]
 
+### Added
+- Full 356-room machine catalog scorecard (`crates/core/src/scorecard.rs`,
+  committed and CI-locked in `docs/evidence/catalog-scorecard.json`) measuring
+  postcard rendering, poke-changed pixels, structural depth, citations,
+  doorway length, regional flash status, and fixed-grid luminance signatures
+  for every catalog room across all 13 wings.
+- Public repository governance and release-operations readiness: `SECURITY.md`,
+  `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, structured `.github/ISSUE_TEMPLATE/`
+  forms (`bug_report.yml`, `math_correction.yml`, `room_proposal.yml`,
+  `config.yml`), and automated save-migration and rollback drill coverage in
+  `crates/core/src/persistence.rs`.
+- MusicXML 4.0 partwise export (`crates/core/src/musicxml.rs`, `SoundSpec::musicxml`)
+  of the sung Studio melody across all three faces: CLI (`numinous sing --out
+  song.musicxml`), MCP (`sing_expression` with `musicxml: true` returning
+  `numinous://studio-melody.musicxml`), and the App F4 Studio share bundle
+  (`melody.musicxml` alongside `melody.mid`). Uses a 4/4 120 BPM grid at 480
+  divisions per quarter note (960 divisions/sec) with barline ties, rests, and
+  fractional `<alter>` values for microtonal steps, independently validated in
+  `scripts/creator-roundtrip.py`.
+
 ## [0.5.0-alpha.15] - 2026-12-07
 
 ### Added

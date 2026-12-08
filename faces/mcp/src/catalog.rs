@@ -881,6 +881,10 @@ fn build_tools_catalog() -> Value {
                             "type": "boolean",
                             "description": "Also return the melody as a Standard MIDI File type 0 resource (audio/midi). Off by default. The native voice stays frequencies in time; MIDI is 12-TET keys plus pitch bend of leftover cents over plus or minus two semitones, with that range declared in the file. Overlay programs keep the first graph. StructuredContent.midi names that loss."
                         },
+                        "musicxml": {
+                            "type": "boolean",
+                            "description": "Also return the melody as a MusicXML 4.0 partwise score resource (application/vnd.recordare.musicxml+xml). Off by default. Uses 960 divisions per second on a 4/4 120 BPM staff with fractional semitone alters for microtonal steps. Overlay programs keep the first graph. StructuredContent.musicxml names that loss."
+                        },
                         "notes": {
                             "type": "integer",
                             "minimum": 1,

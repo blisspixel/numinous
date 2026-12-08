@@ -3100,6 +3100,41 @@ fn overlay_programs_sing_every_graph_in_wav_and_keep_the_first_in_midi() {
 }
 
 #[test]
+fn sing_expression_returns_musicxml_matching_core_and_overlay_lead() {
+    let sung = call(
+        "sing_expression",
+        json!({
+            "expr": "sin(x) & cos(x)",
+            "xmin": -1.0,
+            "xmax": 1.0,
+            "notes": 8,
+            "musicxml": true
+        }),
+    );
+    assert_eq!(sung["result"]["isError"], false, "{sung}");
+    let content = &sung["result"]["structuredContent"];
+    assert_eq!(content["musicxml"]["format"], "musicxml-4.0-partwise");
+    assert_eq!(content["musicxml"]["sourceNoteCount"], 8);
+    let xml = sung["result"]["content"]
+        .as_array()
+        .expect("content")
+        .iter()
+        .find(|block| {
+            block["type"] == "resource"
+                && block["resource"]["uri"] == "numinous://studio-melody.musicxml"
+        })
+        .expect("musicxml block")["resource"]["text"]
+        .as_str()
+        .expect("xml text");
+    assert!(xml.contains("<score-partwise version=\"4.0\">"));
+    let lead = numinous_core::StudioCreation::new("sin(x)", -1.0, 1.0, 1.0)
+        .expect("lead")
+        .to_midi_melody(8)
+        .musicxml(Some("sin(x) & cos(x)"));
+    assert_eq!(xml, lead, "overlay MusicXML keeps the first graph");
+}
+
+#[test]
 fn height_and_phase_fields_sing_and_zero_stays_a_proof() {
     let height = call(
         "sing_expression",

@@ -366,7 +366,8 @@ world's determinism.
 So the useful half is native. Another reading of a capsule the player
 already wrote, replayed from core on the App, the CLI, and MCP together.
 The instrument rungs (the sixth rock in the history ledger) now reach named
-pitches; MusicXML remains there. Built: frequency tones; the slope of
+pitches and MusicXML 4.0 score export of the sung melody across core, CLI, MCP,
+and the App F4 share. Built: frequency tones; the slope of
 `sin(a*x)` and `cos(a*x)`, including a sum with a line or an integer power of
 `x`; and slopes of sums of up to twelve oscillator terms, on a path or a graph.
 Still hypotheses: the rest of the slope grammar, a thirteenth term, and the
@@ -415,7 +416,7 @@ above without adding release gates or reordering **Next, in order**.
   green; it is not contributor critical-path work.
 - **Needs real machines:** clean-machine App and device sessions on two GPU
   vendors, and code signing (decisions entry 10).
-- **Later, not next:** creator depth continues inside 0.7 (MusicXML, then the
+- **Later, not next:** creator depth continues inside 0.7 (the
   in-app capability quest in `PROGRESSION.md`). Mind's Seat reflection
   proposals wait on their own evidence and consent review
   (`DIGITAL_DEVELOPMENT.md`).
@@ -980,7 +981,7 @@ checks land; writing more designs does not enlarge the frozen candidate scope.
 | Full sensory identity | Four Eras, deterministic synthesis, chiptune, GPU fractal paths, the shared mark ramp and accent band, saved study body sizes, saved Interface Text for Cabinet and room lettering, separate persisted audio levels, and flagship luminance and spectral golden gates are built | Post-stack physical promotion, catalog-wide perceptual comparison, and remaining flash and color-vision decisions; human sensory review is optional |
 | Three faces are genuinely good | App, CLI, and MCP paths are implemented and tested; the MCP face retains notes when optional audio exceeds the reply budget. Published Linux execution and native ARM Linux workspace tests are observed | Current native device qualification on each supported system; independent human usability sessions are optional |
 | Meta and lore are alive | Journey, levels, trophies, resonances, hidden content, and the Cairn are built | Evidence that they deepen curiosity without controlling play |
-| Real creative surface | Studio graphs, paired parametric paths, fields over the plane with three stored readings, named sliders with declared ranges, overlay programs of two to four graphs, and Euclidean rhythms as `euclid(hits, steps)`, tracker marks as `pat(x..x..x.)` or the editor form `x..x..x.`, piano roll of the sung MIDI voice, continuous and named-scale voices, versioned `.num` serialization with title, author, era, lineage, and editable prose credit, links, plotting, animation, singing, WAV and Standard MIDI File export of the sung melody on CLI, MCP, and the App F4 share, exact paused App reopen, the one-key share bundle, the local Gallery wall, and fork with recorded descent exist | MusicXML, safe share preview for incoming links, and clean-install round trip |
+| Real creative surface | Studio graphs, paired parametric paths, fields over the plane with three stored readings, named sliders with declared ranges, overlay programs of two to four graphs, and Euclidean rhythms as `euclid(hits, steps)`, tracker marks as `pat(x..x..x.)` or the editor form `x..x..x.`, piano roll of the sung MIDI voice, continuous and named-scale voices, versioned `.num` serialization with title, author, era, lineage, and editable prose credit, links, plotting, animation, singing, WAV, Standard MIDI File, and MusicXML 4.0 export of the sung melody on CLI, MCP, and the App F4 share, exact paused App reopen, the one-key share bundle, the local Gallery wall, and fork with recorded descent exist | Safe share preview for incoming links and clean-install round trip |
 | Rigor and care are provable | Dated full-gate and coverage evidence in `QUALITY.md`, pinned Rust 1.100.1, Clippy, style, supply-chain CI, tagged build provenance, and a native SPDX Rust plus packaged-native SBOM attested from the exact audited release set | Independent math review, accessibility, real-hardware soak, platform signing, runtime-resolved native versions, and embedded per-binary Rust reachability |
 | It plays like a game | Games, dailies, scores, Gauntlet, boons, and progression are built | Observed voluntary return play and evidence that progression does not crowd out the instrument |
 | Beautiful and honest throughout | An exact matrix of 3081 screens and a 42-lens review cover every catalog room plus captured game, input-aware controller, pause, overlay, Show, Studio, reset, phase, persistent Life, audio-state, and Times Tables landmark branches | Perceptual regression, representative human judgment, uncaptured persistent states, and removal of every unsupported claim |
@@ -1132,8 +1133,8 @@ survival to one wallet or one person's attention.
 | 0.4 Understanding | Method prep only | dual auditors A/B, dry-run registration; cohort owner-blocked |
 | 0.5 Sensory | Partial | Built: flagship visual and audio goldens, reduced motion, `NO_COLOR` across all terminal surfaces, mono downmix, source-bound color-independence sweeps (`docs/evidence/color-independence.json`), and regression-locked Studio gaps, reading visibility, cursor visibility, native footer scaling, persisted study body text sizes, and independent music, effect, and room volumes. Built: the mark brightness ramp, validated accent band, and catalog-wide color-free touch responses. Built: persisted Interface Text for Cabinet menus, room HUD lettering, and pause, banner, and journey overlays. Built: flagship golden plates gate a fixed-grid luminance signature beside the exact PNG hash, and room beds gate a normalized spectral fingerprint. Open: physical Sensory Lift promotion, catalog-wide perceptual comparison, and the designed diff classifier. Automated evidence does not establish human sensory or disability usability |
 | 0.6 Portable | Partial | Built: release packaging; engagement smoke judged on signal and PNG geometry against a freshly built binary through one shared resolver; provenance and SBOM; a nightly install, play, and uninstall roundtrip on three operating systems that keeps every player-owned file byte-identical; commit-pinned workflow actions; all 42 bundled tracks decoded nightly on each platform; and every ignored test named by a workflow or script. Open: physical clean-machine sessions and signing |
-| 0.7 Creator | Partial | Built: the CLI creator gate (12 checks); CLI and MCP parity (20 plot and 14 sing cases through face-neutral core types, with measured WAV pitch); exact App reopen, F4 share with `melody.mid`, the F5 Gallery with its remix tree; capsule versions 3 to 7; Euclidean rhythms, pattern text, step grid, tracker formulas, piano roll, and named pitches. Open: MusicXML |
-| 0.8 Coherence | Open | soak + nightly; keep/cut scorecard not complete |
+| 0.7 Creator | Met (am-track core) | Built: the CLI creator gate (13 checks, including deterministic MusicXML 4.0 XML validation); CLI and MCP parity (20 plot and 14 sing cases through face-neutral core types, with measured WAV pitch); exact App reopen, F4 share with `melody.mid` and `melody.musicxml`, the F5 Gallery with its remix tree; capsule versions 3 to 7; Euclidean rhythms, pattern text, step grid, tracker formulas, piano roll, named pitches, and MusicXML 4.0 export across core, CLI, MCP, and App F4 share. Open: clean-install human creator round trip and broader MIDI-in |
+| 0.8 Coherence | Partial | Built and Measured: full 356-room machine catalog scorecard committed and CI-locked in `docs/evidence/catalog-scorecard.json` (`crates/core/src/scorecard.rs`) covering non-blank postcards, poke deltas, depth/citation counts, regional flash flags, and per-room fixed-grid luminance signatures across all 13 wings; soak + nightly green. Open: owner keep-or-cut rulings and post-Lift re-baseline |
 | 1.0-am First Light | Open | requires 0.4 cohort + remaining am exits |
 
 ## Standing law
@@ -1225,9 +1226,12 @@ on equal terms. This is a values commitment, not a feature, and it holds from
   plus coarse support, adjacent-tile, and color-change floors. A single-writer
   guard prevents competing generators from corrupting the evidence directory.
   The five flagship plates also gate a fixed-grid luminance signature and a
-  room-bed spectral fingerprint, beside the exact PNG hash. Catalog-wide
-  perceptual comparison of every room, Era, mode, overlay, and game remains
-  to be built before 1.0, and the designed diff classifier remains designed.
+  room-bed spectral fingerprint, beside the exact PNG hash, and
+  `docs/evidence/catalog-scorecard.json` (`crates/core/src/scorecard.rs`) now
+  locks a fixed-grid luminance signature and poke-responsiveness reading for
+  all 356 catalog rooms at their postcard phases. Multi-era perceptual
+  comparison of every room, overlay, and game remains to be built before 1.0,
+  and the designed diff classifier remains designed.
   Human screen reviews are optional feedback, not a release gate.
 - **The hallway test and diverse focus groups:** source-blind agent rounds
   exercise every face before a candidate. Human stranger sessions and diverse
@@ -1246,8 +1250,9 @@ on equal terms. This is a values commitment, not a feature, and it holds from
 - **Accessibility:** hard mute and keyboard plus pointer operation ship today.
   Reduced motion, NO_COLOR, and a mono downmix are built and CI-locked.
   Controller certification and assistive-technology evidence remain open.
-- **Shareability:** PNG postcards, `.num` files and links, and WAV export exist.
-  Loop export and native reopening are built. MusicXML remains open.
+- **Shareability:** PNG postcards, `.num` files and links, WAV, Standard MIDI
+  File, and MusicXML 4.0 export exist. Loop export and native reopening are
+  built.
 - **Generation decides:** nothing counts as learned, mastered, collected, or
   won without an act of generation. Delight metrics (reveal-opens, dwell,
   shares) inform; a generation-based measure (a prediction, a construction, a

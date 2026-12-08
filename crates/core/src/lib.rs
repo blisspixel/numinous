@@ -88,6 +88,7 @@ pub mod motifs;
 pub mod motion;
 pub mod munch_arcade;
 pub mod munchers;
+pub mod musicxml;
 pub mod nim;
 mod numerics;
 pub mod palette;
@@ -113,6 +114,7 @@ pub mod rooms;
 pub mod route;
 pub mod route_creation;
 pub mod route_workbench;
+pub mod scorecard;
 pub mod scores;
 pub mod secret;
 pub mod session;
@@ -205,6 +207,9 @@ pub use munchers::{
     Board, FULL_DECK_ROUND, Munched, board_text, build_board, clean_win as munch_clean_win,
     grade as grade_munch, score_key as munch_score_key,
 };
+pub use musicxml::{
+    MUSICXML_BEATS_PER_MEASURE, MUSICXML_DIVISIONS, MUSICXML_TEMPO_BPM, musicxml_score,
+};
 pub use nim::{
     apply as nim_apply, finished as nim_finished, new_game as nim_new, order_move as nim_order,
     the_secret as nim_secret,
@@ -273,6 +278,10 @@ pub use room_walk::{RoomWalk, RoomWalkStep, STRANGE_LOOP_WALK};
 pub use rooms::{ROOM_CATALOG, canonical_room_id, catalog_index, room_meta_by_id};
 pub use route_creation::{
     MAX_ROUTE_CAPSULE_BYTES, ROUTE_CAPSULE_HEADER, RouteCreation, RouteCreationError,
+};
+pub use scorecard::{
+    CatalogScorecard, RoomScorecardEntry, SCORECARD_HEIGHT, SCORECARD_WIDTH,
+    SHORT_DOORWAY_THRESHOLD, build_catalog_scorecard, catalog_scorecard_json,
 };
 pub use scores::Scoreboard;
 pub use secret::{akousma, behind_the_veil, deep_akousma};

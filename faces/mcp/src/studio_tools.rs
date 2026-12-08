@@ -1342,6 +1342,14 @@ pub(super) fn sing_expression_tool(args: &Value) -> Value {
         Ok(false) => None,
         Err(message) => return tool_error(&message),
     };
+    let musicxml = match audible::musicxml_requested(args) {
+        Ok(true) => match audible::musicxml_block(&midi_spec, Some(source)) {
+            Ok(rendered) => Some(rendered),
+            Err(message) => return tool_error(&message),
+        },
+        Ok(false) => None,
+        Err(message) => return tool_error(&message),
+    };
     if let Some(notice) = audible.notice() {
         lines.push(notice.to_owned());
     }
@@ -1362,6 +1370,14 @@ pub(super) fn sing_expression_tool(args: &Value) -> Value {
                 .to_string(),
         );
     }
+    if musicxml.is_some() {
+        lines.push(
+            "A MusicXML 4.0 score of this melody follows as a resource. It \
+             uses a 4/4 120 BPM staff with fractional semitone alters for \
+             microtonal steps."
+                .to_string(),
+        );
+    }
     let mut structured = json!({
         "expr": source,
         "scale": scale.name(),
@@ -1378,6 +1394,7 @@ pub(super) fn sing_expression_tool(args: &Value) -> Value {
         "audio": audible.descriptor(),
         "audioOmission": audible.omission(),
         "midi": midi.as_ref().map(|(_, described)| described.clone()),
+        "musicxml": musicxml.as_ref().map(|(_, described)| described.clone()),
     });
     if !bound_sliders.is_empty() {
         structured["sliders"] = sliders_json(&bound_sliders);
@@ -1443,7 +1460,11 @@ pub(super) fn sing_expression_tool(args: &Value) -> Value {
     }
     let result = tool_structured(&lines.join("\n"), structured);
     let result = audible.attach(result);
-    match midi {
+    let result = match midi {
+        Some((block, _)) => audible::attach(result, block),
+        None => result,
+    };
+    match musicxml {
         Some((block, _)) => audible::attach(result, block),
         None => result,
     }

@@ -15,7 +15,7 @@ const BACKGROUND: [u8; 3] = crate::palette::STAGE;
 const APPEARANCE_COLUMNS: usize = 8;
 /// Rows of the fixed luminance grid used as a plate signature.
 const APPEARANCE_ROWS: usize = 5;
-const APPEARANCE_BLOCKS: usize = APPEARANCE_COLUMNS * APPEARANCE_ROWS;
+pub(crate) const APPEARANCE_BLOCKS: usize = APPEARANCE_COLUMNS * APPEARANCE_ROWS;
 
 /// The accent used when a room does not specify one.
 const DEFAULT_ACCENT: [u8; 3] = [36, 120, 180];

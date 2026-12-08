@@ -734,7 +734,7 @@ enum Command {
         /// Field reading to sing: phase, height, or zero. A capsule supplies its own.
         #[arg(long)]
         reading: Option<String>,
-        /// Write a WAV (.wav) or Standard MIDI File (.mid) here.
+        /// Write a WAV (.wav), Standard MIDI File (.mid), or MusicXML (.musicxml) here.
         #[arg(long)]
         out: PathBuf,
     },
@@ -3388,7 +3388,7 @@ fn sing_wav(
     )
 }
 
-/// Turn `source` into a melody and write WAV (.wav) or MIDI (.mid/.midi).
+/// Turn `source` into a melody and write WAV (.wav), MIDI (.mid/.midi), or MusicXML (.musicxml/.xml).
 #[expect(
     clippy::too_many_arguments,
     reason = "a melody export is source, window, count, knob, scale, sliders, reading, and path"
@@ -3422,8 +3422,16 @@ fn sing_to_path(
             })?;
             midi_spec
         }
+        "musicxml" | "xml" => {
+            std::fs::write(path, midi_spec.musicxml(Some(source))).map_err(|error| {
+                format!("could not create {}: {error}", terminal_safe_path(path))
+            })?;
+            midi_spec
+        }
         other => {
-            return Err(format!("sing writes .wav or .mid, not .{other}\n"));
+            return Err(format!(
+                "sing writes .wav, .mid, or .musicxml, not .{other}\n"
+            ));
         }
     };
     Ok(format!(
