@@ -5193,7 +5193,7 @@ mod tests {
         std::fs::write(&target, b"original\n").expect("write target");
         let link = root.join("link.log");
         symlink(&target, &link).expect("create symlink");
-        let err = open_private_append(&link).expect_err("O_NOFOLLOW must reject symlink");
+        let err = super::open_private_append(&link).expect_err("O_NOFOLLOW must reject symlink");
         assert_eq!(
             err.kind(),
             io::ErrorKind::InvalidInput,
