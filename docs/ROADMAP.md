@@ -15,7 +15,7 @@ in [history/ROADMAP_LEDGER.md](history/ROADMAP_LEDGER.md).
 
 Reviewed 2026-12-07.
 
-**Current release state: 0.5.0-alpha.14, Sensory Alpha active with its exit
+**Current release state: 0.5.0-alpha.15, Sensory Alpha active with its exit
 open.** The 0.1 Public Foundation, 0.2 Flagship Proof, and 0.3 Tactile Alpha
 agent-and-machine exits are met and stay CI-locked. The package minor names
 the active milestone, not the oldest open gate. Understanding Alpha's external
@@ -428,14 +428,16 @@ above without adding release gates or reordering **Next, in order**.
 One line per release; the release notes in `../CHANGELOG.md` carry the detail,
 and the owner doc carries the standing description.
 
-- **Unreleased:** Cabinet > Modes > Vibe runs radio-led lean-back sessions on
-  the core `VibeDirector` and `VibeSeamClock`, and Cabinet > Modes > Listen
-  draws three original full-frame audio displays (`Bars`, `Scope`,
-  `Density Field`) on `ListenDisplayState` with live preset and source
-  switching inside the flash budget. `numinous tune2` adds a validated
-  `ELEVENLABS_MUSIC_MODEL` override, and the local MCP first-visit skill
-  evaluation is recorded in
-  `docs/evidence/first-visit-skill-eval-2026-12-07.md`.
+- **`v0.5.0-alpha.15` (2026-12-07):** Cabinet > Modes > Vibe runs radio-led
+  lean-back sessions on the core `VibeDirector` and `VibeSeamClock`, and
+  Cabinet > Modes > Listen draws three original full-frame audio displays
+  (`Bars`, `Scope`, `Density Field`) on `ListenDisplayState` with live preset
+  and source switching inside the flash budget. `numinous tune2` adds a
+  validated `ELEVENLABS_MUSIC_MODEL` override, and the local MCP first-visit
+  skill evaluation is recorded in
+  `docs/evidence/first-visit-skill-eval-2026-12-07.md`. Sensory Alpha's exit
+  and Understanding's qualifying study stay open.
+  See [release notes](releases/v0.5.0-alpha.15.md).
 
 - **`v0.5.0-alpha.14` (2026-12-07):** [Elliptical Billiard](MATHEMATICS.md#elliptical-billiards)
   traces its hidden curve and sounds the focal boundary. The automatic room

@@ -16,7 +16,7 @@ mathematics whenever a pattern makes you curious.
 | Watch | Play | Create |
 |---|---|---|
 | ![Mandelbrot, a stop in The Overture](https://raw.githubusercontent.com/blisspixel/numinous/main/assets/screens/mandelbrot.png) | ![Straight chords gathering into a curve in Times Tables](https://raw.githubusercontent.com/blisspixel/numinous/main/assets/screens/times-tables.png) | ![A parametric path drawn in Studio](https://raw.githubusercontent.com/blisspixel/numinous/main/assets/screens/studio.png) |
-| Open Cabinet > Modes > The Overture. Take over when the Times Tables dial reaches your hand. | In Times Tables, drag slowly. Where does the curve go when you turn back? Press **E** when you want to read about it. | Open Studio with **Tab**. Change a frequency, listen, then keep the version you like. |
+| Open Cabinet > Modes > The Overture (or lean back with Vibe and Listen). Take over when the Times Tables dial reaches your hand. | In Times Tables, drag slowly. Where does the curve go when you turn back? Press **E** when you want to read about it. | Open Studio with **Tab**. Change a frequency, listen, then keep the version you like. |
 
 [First session and controls](PLAY.md) · [App gallery](https://github.com/blisspixel/numinous/blob/main/docs/VISUALS.md#app-gallery) · [Studio experiments](https://github.com/blisspixel/numinous/blob/main/docs/STUDIO.md#bundled-experiments)
 
@@ -83,7 +83,7 @@ first. The [player's manual](https://github.com/blisspixel/numinous/blob/main/do
 
 ## Current state
 
-**0.5.0-alpha.14** is a playable alpha with 356 catalog rooms. Sensory Alpha is
+**0.5.0-alpha.15** is a playable alpha with 356 catalog rooms. Sensory Alpha is
 active. Understanding Alpha's qualifying study remains open.
 [Roadmap](https://github.com/blisspixel/numinous/blob/main/docs/ROADMAP.md#now) · [Changelog](https://github.com/blisspixel/numinous/blob/main/CHANGELOG.md) · [Verification](VERIFY.md)
 
