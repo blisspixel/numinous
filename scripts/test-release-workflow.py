@@ -334,7 +334,7 @@ class ReleaseWorkflowTests(unittest.TestCase):
                 "supply-chain": 10,
                 "audit": 10,
                 "codeql": 20,
-                "coverage": 20,
+                "coverage": 30,
                 "build": 30,
                 "main-ci": 5,
             },
