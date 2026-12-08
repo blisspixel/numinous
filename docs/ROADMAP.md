@@ -15,7 +15,7 @@ in [history/ROADMAP_LEDGER.md](history/ROADMAP_LEDGER.md).
 
 Reviewed 2026-12-07.
 
-**Current release state: 0.5.0-alpha.13, Sensory Alpha active with its exit
+**Current release state: 0.5.0-alpha.14, Sensory Alpha active with its exit
 open.** The 0.1 Public Foundation, 0.2 Flagship Proof, and 0.3 Tactile Alpha
 agent-and-machine exits are met and stay CI-locked. The package minor names
 the active milestone, not the oldest open gate. Understanding Alpha's external
@@ -426,19 +426,25 @@ above without adding release gates or reordering **Next, in order**.
 One line per release; the release notes in `../CHANGELOG.md` carry the detail,
 and the owner doc carries the standing description.
 
-- **Unreleased:** [Elliptical Billiard](MATHEMATICS.md#elliptical-billiards)
+- **`v0.5.0-alpha.14` (2026-12-07):** [Elliptical Billiard](MATHEMATICS.md#elliptical-billiards)
   traces its hidden curve and sounds the focal boundary. The automatic room
-  flash sweep pairs opposing changes in brightness and color in every era and reports
-  [regional measurements](MATHEMATICS.md#regional-flashing-in-automatic-tours).
+  flash sweep pairs opposing changes in brightness and color in every era,
+  reports [regional measurements](MATHEMATICS.md#regional-flashing-in-automatic-tours),
+  and adds the GPU post-stack flash sweep to nightly CI and Sensory Lift promotion.
   The offline lookup also reports scripted drags and beat-driven room responses.
   [Rule 30, Interference and Halvorsen](MATHEMATICS.md#reading-a-rule-a-fringe-and-a-trajectory)
-  expose their rule table, fringe profile and reference orbit during play.
-  [Chua Circuit](MATHEMATICS.md#chuas-circuit) keeps its voltage axes fixed as the dial moves.
-  [Tinkerbell Map](MATHEMATICS.md#tinkerbell-map) shows the first certified escape step.
-  [Figure Eight Knot](MATHEMATICS.md#figure-eight-knot) lets the bead pass behind the upper strand.
-  [Sunflower Strings](PLAYFUL.md#sunflower-strings) shares its Party board across the three faces.
-  Room lists mark Front Hall and authored mathematics, and the Cabinet can
-  browse either collection.
+  expose their rule table, fringe profile and reference orbit during play,
+  [Chua Circuit](MATHEMATICS.md#chuas-circuit), [Tinkerbell Map](MATHEMATICS.md#tinkerbell-map),
+  and [Figure Eight Knot](MATHEMATICS.md#figure-eight-knot) tighten visual fidelity,
+  [Sunflower Strings](PLAYFUL.md#sunflower-strings) shares its Party board across the three faces,
+  and Cabinet > Modes > Wings browses Front Hall and authored math collections.
+  Human installation gains a download-first path without GitHub CLI while keeping
+  signed provenance mandatory. Rust moves to 1.100.1 with `serde_json` 1.0.157,
+  release packaging moves to macOS 26 runners, MCP gains unified challenge fields,
+  trailing-entry reporting, complete schemas, and script-generated
+  `docs/MCP_EXAMPLE.md`, and game arithmetic and Munch miss lines are fixed.
+  Sensory Alpha's exit and Understanding's qualifying study stay open.
+  See [release notes](releases/v0.5.0-alpha.14.md).
 
 - **`v0.5.0-alpha.13` (2026-11-08):** the automatic tours of
   `cellular-automata`, `julia`, and `lambda-map` are inside the measured
