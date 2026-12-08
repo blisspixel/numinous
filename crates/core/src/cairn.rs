@@ -139,8 +139,15 @@ impl Bequest {
     /// Build a sanitized, bounded bequest.
     #[must_use]
     pub fn new(author: &str, text: &str) -> Self {
+        let safe_author = sanitize(author, 48, "anonymous");
+        let without_comment = safe_author.trim_start_matches('#').trim();
+        let author = if without_comment.is_empty() {
+            "anonymous".to_string()
+        } else {
+            without_comment.to_string()
+        };
         Self {
-            author: sanitize(author, 48, "anonymous"),
+            author,
             text: sanitize(text, MAX_BEQUEST_CHARS, "a mind was here"),
         }
     }

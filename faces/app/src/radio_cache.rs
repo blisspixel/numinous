@@ -217,9 +217,14 @@ pub(crate) fn audio_is_bounded(path: &Path) -> bool {
 }
 
 fn bounded_audio_len(path: &Path) -> Option<u64> {
-    std::fs::metadata(path)
+    std::fs::symlink_metadata(path)
         .ok()
-        .filter(|meta| meta.is_file() && meta.len() > 0 && meta.len() <= MAX_AUDIO_BYTES)
+        .filter(|meta| {
+            !meta.file_type().is_symlink()
+                && meta.file_type().is_file()
+                && meta.len() > 0
+                && meta.len() <= MAX_AUDIO_BYTES
+        })
         .map(|meta| meta.len())
 }
 
@@ -275,8 +280,8 @@ fn into_stereo(mut raw: Vec<f32>, channels: usize) -> Option<Vec<f32>> {
 fn playable_info(path: &Path, budget: &mut DiscoveryBudget) -> Option<TrackInfo> {
     match path.extension().and_then(|extension| extension.to_str()) {
         Some("wav") => {
-            let reader = open_bounded_wav_reader(path)?;
-            track_info_from_reader(&reader)
+            let (reader, file_len) = open_bounded_wav_reader(path)?;
+            track_info_from_reader(&reader, file_len)
         }
         Some("mp3") => mp3_track_info(path).or_else(|| {
             budget
@@ -298,7 +303,12 @@ struct TrackInfo {
 
 impl TrackInfo {
     fn new(sample_rate: u32, channels: usize, frames: usize) -> Option<Self> {
-        if sample_rate == 0 || !(1..=2).contains(&channels) || frames < 2 {
+        const MAX_TRACK_SAMPLE_RATE: u32 = 384_000;
+        if sample_rate == 0
+            || sample_rate > MAX_TRACK_SAMPLE_RATE
+            || !(1..=2).contains(&channels)
+            || frames < 2
+        {
             return None;
         }
         let samples = frames.checked_mul(channels)?;
@@ -333,19 +343,9 @@ impl TrackInfo {
     }
 }
 
-fn track_info(path: &Path) -> Option<TrackInfo> {
-    match path.extension().and_then(|extension| extension.to_str()) {
-        Some("wav") => {
-            let reader = open_bounded_wav_reader(path)?;
-            track_info_from_reader(&reader)
-        }
-        Some("mp3") => mp3_track_info(path).or_else(|| decode_mp3(path).map(|(info, _)| info)),
-        _ => None,
-    }
-}
-
-fn track_info_from_reader(
-    reader: &hound::WavReader<BufReader<std::fs::File>>,
+fn track_info_from_reader<R: std::io::Read>(
+    reader: &hound::WavReader<R>,
+    file_len: u64,
 ) -> Option<TrackInfo> {
     let spec = reader.spec();
     if spec.sample_rate == 0
@@ -357,7 +357,23 @@ fn track_info_from_reader(
     }
     let channels = usize::from(spec.channels);
     let frames = usize::try_from(reader.duration()).ok()?;
-    TrackInfo::new(spec.sample_rate, channels, frames)
+    let info = TrackInfo::new(spec.sample_rate, channels, frames)?;
+    let pcm_bytes = u64::try_from(info.samples).ok()?.checked_mul(2)?;
+    if pcm_bytes > file_len {
+        return None;
+    }
+    Some(info)
+}
+
+fn track_info(path: &Path) -> Option<TrackInfo> {
+    match path.extension().and_then(|extension| extension.to_str()) {
+        Some("wav") => {
+            let (reader, file_len) = open_bounded_wav_reader(path)?;
+            track_info_from_reader(&reader, file_len)
+        }
+        Some("mp3") => mp3_track_info(path).or_else(|| decode_mp3(path).map(|(info, _)| info)),
+        _ => None,
+    }
 }
 
 fn read_track(path: &Path) -> Option<(TrackInfo, Vec<f32>)> {
@@ -373,13 +389,13 @@ fn read_track(path: &Path) -> Option<(TrackInfo, Vec<f32>)> {
 }
 
 fn read_wav_samples(path: &Path, info: &TrackInfo) -> Option<Vec<f32>> {
-    let mut reader = open_bounded_wav_reader(path)?;
-    if track_info_from_reader(&reader).as_ref() != Some(info) {
+    let (mut reader, file_len) = open_bounded_wav_reader(path)?;
+    if track_info_from_reader(&reader, file_len).as_ref() != Some(info) {
         return None;
     }
     let mut raw = Vec::new();
     raw.try_reserve_exact(info.samples).ok()?;
-    for sample in reader.samples::<i16>() {
+    for sample in reader.samples::<i16>().take(info.samples.saturating_add(1)) {
         raw.push(f32::from(sample.ok()?) / 32_768.0);
     }
     if raw.len() != info.samples || raw.len() % info.channels != 0 {
@@ -388,13 +404,21 @@ fn read_wav_samples(path: &Path, info: &TrackInfo) -> Option<Vec<f32>> {
     Some(raw)
 }
 
-fn open_bounded_wav_reader(path: &Path) -> Option<hound::WavReader<BufReader<std::fs::File>>> {
-    let file = std::fs::File::open(path).ok()?;
+fn open_bounded_wav_reader(
+    path: &Path,
+) -> Option<(
+    hound::WavReader<BufReader<std::io::Take<std::fs::File>>>,
+    u64,
+)> {
+    use std::io::Read as _;
+    let file = numinous_core::open_regular_file_nofollow(path).ok()?;
     let metadata = file.metadata().ok()?;
     if !metadata.is_file() || metadata.len() == 0 || metadata.len() > MAX_AUDIO_BYTES {
         return None;
     }
-    hound::WavReader::new(BufReader::new(file)).ok()
+    let len = metadata.len();
+    let reader = hound::WavReader::new(BufReader::new(file.take(len))).ok()?;
+    Some((reader, len))
 }
 
 fn mp3_track_info(path: &Path) -> Option<TrackInfo> {
@@ -505,7 +529,7 @@ struct BoundedMediaSource {
 
 impl BoundedMediaSource {
     fn open(path: &Path) -> Option<Self> {
-        let file = std::fs::File::open(path).ok()?;
+        let file = numinous_core::open_regular_file_nofollow(path).ok()?;
         let metadata = file.metadata().ok()?;
         (metadata.is_file() && metadata.len() <= MAX_AUDIO_BYTES).then_some(Self {
             file,

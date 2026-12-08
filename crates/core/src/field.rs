@@ -677,6 +677,11 @@ fn eval_enclosure(
             }
         }
         Expr::Call(func, inner) => {
+            if !is_real_valued(inner)
+                && matches!(func, Func::Re | Func::Im | Func::Conj | Func::Abs)
+            {
+                return Enclosure::WHOLE;
+            }
             let value = eval_enclosure(inner, x, y, a, sliders);
             match func {
                 Func::Sin => value.sin(),
@@ -688,7 +693,13 @@ fn eval_enclosure(
                 Func::Sqrt => value.sqrt(),
                 Func::Floor => value.floor(),
                 Func::Re | Func::Conj => value,
-                Func::Im => Enclosure::point(0.0),
+                Func::Im => {
+                    if value.certainty() == Certainty::Sound {
+                        Enclosure::point(0.0)
+                    } else {
+                        Enclosure::point(0.0).doubted()
+                    }
+                }
                 Func::Arg => Enclosure::WHOLE,
             }
         }
@@ -755,6 +766,9 @@ fn euclid_enclosure(x: Enclosure, hits: Enclosure, steps: Enclosure) -> Enclosur
     if last < first {
         return Enclosure::WHOLE;
     }
+    if last - first >= n - 1.0 {
+        return Enclosure::span(0.0, 1.0).doubted();
+    }
     let mut seen_zero = false;
     let mut seen_one = false;
     let mut index = first;
@@ -818,6 +832,9 @@ fn pattern_enclosure(x: Enclosure, hits: &[bool]) -> Enclosure {
     if last < first {
         return Enclosure::WHOLE;
     }
+    if last - first >= (n as f64) - 1.0 {
+        return Enclosure::span(0.0, 1.0).doubted();
+    }
     let mut seen_zero = false;
     let mut seen_one = false;
     let mut index = first;
@@ -847,16 +864,14 @@ fn notes_enclosure(x: Enclosure, notes: &[Option<u8>]) -> Enclosure {
     if n == 0 || n > crate::studio::MAX_EUCLID_STEPS {
         return Enclosure::WHOLE;
     }
-    let finite: Vec<f64> = notes
-        .iter()
-        .filter_map(|note| note.map(f64::from))
-        .collect();
-    if finite.is_empty() {
+    let (finite_count, lo, hi) = notes.iter().filter_map(|note| note.map(f64::from)).fold(
+        (0usize, f64::INFINITY, f64::NEG_INFINITY),
+        |(c, lo, hi), v| (c + 1, lo.min(v), hi.max(v)),
+    );
+    if finite_count == 0 {
         return Enclosure::WHOLE;
     }
-    let lo = finite.iter().copied().fold(f64::INFINITY, f64::min);
-    let hi = finite.iter().copied().fold(f64::NEG_INFINITY, f64::max);
-    let constant = (finite.len() == n && lo == hi).then_some(lo);
+    let constant = (finite_count == n && lo == hi).then_some(lo);
     let certainty = x.certainty();
     let with_certainty = |value: Enclosure| {
         if certainty == Certainty::Sound {
@@ -883,6 +898,9 @@ fn notes_enclosure(x: Enclosure, notes: &[Option<u8>]) -> Enclosure {
     let last = x.hi().floor();
     if last < first {
         return Enclosure::WHOLE;
+    }
+    if last - first >= (n as f64) - 1.0 {
+        return Enclosure::span(lo, hi).doubted();
     }
     let mut seen_lo = f64::INFINITY;
     let mut seen_hi = f64::NEG_INFINITY;
@@ -1292,5 +1310,36 @@ mod tests {
         let hash = super::mark_level('#').unwrap();
         assert!(hash > dot);
         assert_eq!(super::mark_level('@'), Some(1.0));
+    }
+
+    #[test]
+    fn im_of_complex_expr_does_not_falsely_prove_zeros_absent() {
+        let drawn = plate("im(z) - 1", FieldReading::Zero, 2.0);
+        // Zero line y = 1 crosses the [-2, 2] box; the enclosure must never
+        // falsely prove zeros absent everywhere.
+        assert!(
+            drawn.text.contains('#') || drawn.unresolved > 0,
+            "im(z) - 1 must not erase y = 1 as Sound absent"
+        );
+        let constant_zero = plate("im(i) - 1", FieldReading::Zero, 2.0);
+        assert!(
+            constant_zero.text.contains('#') || constant_zero.unresolved > 0,
+            "im(i) - 1 is identically 0 and must not be proved absent"
+        );
+    }
+
+    #[test]
+    fn wide_rhythm_enclosure_short_circuits_without_losing_soundness() {
+        let drawn = super::draw(
+            &crate::studio::parse_field("euclid(3, 8) + note(\"c e g\") - 60").unwrap(),
+            FieldReading::Zero,
+            (-1000.0, 1000.0),
+            (-10.0, 10.0),
+            1.0,
+            (16, 10),
+            2.0,
+        )
+        .expect("wide rhythm field");
+        assert!(drawn.text.lines().count() == 10);
     }
 }

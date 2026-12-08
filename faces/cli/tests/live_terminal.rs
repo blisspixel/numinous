@@ -515,3 +515,113 @@ fn journey_on_a_pty_ignites_a_new_star_then_stops() {
         "the terminal did not record the star it showed: {stored}"
     );
 }
+
+#[test]
+fn mouse_flag_on_a_pipe_emits_no_mouse_or_cursor_escapes() {
+    let dir = scratch("mouse-pipe");
+    let mut cmd = numinous(&dir);
+    cmd.args([
+        "play",
+        "times-tables",
+        "--mouse",
+        "--width",
+        "24",
+        "--height",
+        "12",
+    ]);
+    let (status, out, _) = run_piped(cmd);
+    assert!(status.success(), "pipe play --mouse exited {status:?}");
+    assert!(!out.contains("\x1b[?1006h"), "pipe emitted mouse enable");
+    assert!(!out.contains("\x1b[?1049h"), "pipe emitted alt-screen");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[cfg(unix)]
+#[test]
+fn unix_pty_mouse_flag_enables_sgr_poking_and_restores_on_ctrl_c() {
+    use std::io::Write;
+
+    let dir = scratch("mouse-pty");
+    let system = portable_pty::native_pty_system();
+    let pair = system
+        .openpty(portable_pty::PtySize {
+            rows: 24,
+            cols: 80,
+            pixel_width: 0,
+            pixel_height: 0,
+        })
+        .expect("pty");
+    let mut cmd = portable_pty::CommandBuilder::new(env!("CARGO_BIN_EXE_numinous"));
+    cmd.args([
+        "play",
+        "times-tables",
+        "--mouse",
+        "--width",
+        "24",
+        "--height",
+        "12",
+        "--fps",
+        "20",
+    ]);
+    cmd.env("HOME", dir.as_os_str());
+    cmd.env("USERPROFILE", dir.as_os_str());
+    cmd.env("NUMINOUS_JOURNEY", dir.join("journey").as_os_str());
+    cmd.env("NUMINOUS_SCORES", dir.join("scores").as_os_str());
+    cmd.env("NUMINOUS_CAIRN", dir.join("cairn").as_os_str());
+    cmd.env("NUMINOUS_JOURNAL", dir.join("journal").as_os_str());
+    cmd.env("NUMINOUS_PROJECT", dir.join("project").as_os_str());
+    cmd.env("NUMINOUS_PREFERENCES", dir.join("preferences").as_os_str());
+    cmd.env("TERM", "xterm-256color");
+    cmd.env("NO_COLOR", "1");
+    let mut child = pair.slave.spawn_command(cmd).expect("spawn");
+    drop(pair.slave);
+    let mut reader = pair.master.try_clone_reader().expect("reader");
+    let mut writer = pair.master.take_writer().expect("writer");
+    let collected = Arc::new(Mutex::new(Vec::new()));
+    let bucket = Arc::clone(&collected);
+    std::thread::spawn(move || {
+        let mut buf = [0u8; 4096];
+        while let Ok(n) = reader.read(&mut buf) {
+            if n == 0 {
+                break;
+            }
+            bucket.lock().expect("pty").extend_from_slice(&buf[..n]);
+        }
+    });
+    let deadline = Instant::now() + Duration::from_secs(4);
+    while Instant::now() < deadline {
+        if String::from_utf8_lossy(&collected.lock().expect("pty")).contains("\x1b[?1006h") {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(25));
+    }
+    let _ = writer.write_all(b"\x1b[<0;12;6M\x1b[<0;12;6m");
+    let _ = writer.flush();
+    std::thread::sleep(Duration::from_millis(120));
+    let _ = writer.write_all(&[0x03]);
+    let _ = writer.flush();
+    let stop_deadline = Instant::now() + Duration::from_secs(4);
+    while Instant::now() < stop_deadline {
+        if child.try_wait().expect("wait").is_some() {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(25));
+    }
+    let _ = child.kill();
+    let _ = child.wait();
+    std::thread::sleep(Duration::from_millis(100));
+    let text = String::from_utf8_lossy(&collected.lock().expect("pty").clone()).into_owned();
+    assert!(
+        text.contains("\x1b[?1006h"),
+        "missing mouse enable: {text:?}"
+    );
+    assert!(
+        text.contains("\x1b[?1006l\x1b[?1002l\x1b[?1000l"),
+        "missing mouse disable on Ctrl+C: {text:?}"
+    );
+    assert!(
+        text.contains("\x1b[?25h\x1b[?1049l"),
+        "missing terminal restore on Ctrl+C: {text:?}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}

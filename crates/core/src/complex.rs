@@ -78,6 +78,9 @@ impl std::ops::Div for Complex {
     type Output = Self;
 
     fn div(self, other: Self) -> Self {
+        if self.is_nan() || other.is_nan() {
+            return Self::UNDEFINED;
+        }
         if other.re == 0.0 && other.im == 0.0 {
             if self.re == 0.0 && self.im == 0.0 {
                 return Self::UNDEFINED;
@@ -498,6 +501,7 @@ mod tests {
         assert!(!Complex::new(f64::INFINITY, 0.0).is_finite());
         assert!(!Complex::UNDEFINED.is_finite());
         assert!(Complex::UNDEFINED.is_nan());
+        assert!((Complex::UNDEFINED / Complex::ZERO).is_nan());
         assert!(Complex::real(2.0).is_real());
         assert!(!Complex::new(2.0, 1e-300).is_real());
     }

@@ -81,12 +81,17 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     var color = palette[0].xyz / 255.0;
     if (params.mode == 0u) {
         if (i < params.max_iter) {
+            var extra_done = 0u;
             for (var extra = 0u; extra < 2u; extra = extra + 1u) {
-                let nx = zx * zx - zy * zy + cx;
-                zy = 2.0 * zx * zy + cy;
-                zx = nx;
+                if (zx * zx + zy * zy < 1.0e18) {
+                    let nx = zx * zx - zy * zy + cx;
+                    zy = 2.0 * zx * zy + cy;
+                    zx = nx;
+                    extra_done = extra_done + 1u;
+                }
             }
-            let smooth_i = f32(i) + 3.0 - log2(0.5 * log(zx * zx + zy * zy));
+            let r2 = max(zx * zx + zy * zy, 4.0);
+            let smooth_i = f32(i + extra_done) + 1.0 - log2(0.5 * log(r2));
             color = escape_color(smooth_i);
         }
     } else {

@@ -1872,8 +1872,23 @@ impl App {
                 self.toggle_show();
                 vec!["the show".into()]
             }
+            Command::Vibe => {
+                self.console.close();
+                self.start_vibe();
+                vec!["vibe".into()]
+            }
+            Command::Listen => {
+                self.console.close();
+                self.start_listen();
+                vec!["listen".into()]
+            }
             Command::Unknown(msg) => vec![msg],
         }
+    }
+
+    fn console_tab_complete(&mut self) {
+        let ids: Vec<&str> = self.rooms.iter().map(|room| room.meta().id).collect();
+        self.console.complete_room_prefix(&ids);
     }
 
     /// Keyboard path while the console is open. Returns true when handled.
@@ -1899,6 +1914,10 @@ impl App {
             }
             Key::Named(NamedKey::Backspace) => {
                 self.console.backspace();
+                true
+            }
+            Key::Named(NamedKey::Tab) => {
+                self.console_tab_complete();
                 true
             }
             Key::Named(NamedKey::ArrowUp) => {
@@ -1959,7 +1978,16 @@ impl App {
                 ),
                 "TAB: SWITCH  ENTER: SHARE  ESC: CANCEL".to_string(),
             ];
-            let top = (height as i32 / 2 - 24 * scale).max(0);
+            let top = (height as i32 / 2 - 24 * scale).max(8);
+            let band_top = (top - 8).max(0);
+            let band_bottom = (top + 12 * scale * lines.len() as i32 + 8).min(height as i32);
+            raster.clear_rows(band_top, band_bottom);
+            for x in 0..width as i32 {
+                raster.plot(x, band_top, '-');
+                if band_bottom > band_top + 1 {
+                    raster.plot(x, band_bottom - 1, '-');
+                }
+            }
             for (row, line) in lines.iter().enumerate() {
                 numinous_core::draw_text(
                     raster,
@@ -2441,18 +2469,29 @@ impl App {
             );
         }
         self.draw_banner_on_raster(&mut raster, width, height);
-        hud::draw_audio_state(
-            &mut raster,
-            &self.audio_state(),
-            width,
-            self.interface_text_size,
-        );
+        let screensaver_active = self.vibe_active() || self.listen_active();
+        if !screensaver_active {
+            hud::draw_audio_state(
+                &mut raster,
+                &self.audio_state(),
+                width,
+                self.interface_text_size,
+            );
+        }
         // Visualizer path: room bed, mixed output tap, or OS loopback capture.
         // Output mix and loopback drive a scale multiplier and soft beat pokes.
         self.visualizer_scale = 1.0;
         let pending_nudge = std::mem::take(&mut self.pending_visualizer_nudge);
         if let Some((bands, source)) = bands {
-            hud::draw_spectrum_meter(&mut raster, &bands, width, height, self.interface_text_size);
+            if !screensaver_active {
+                hud::draw_spectrum_meter(
+                    &mut raster,
+                    &bands,
+                    width,
+                    height,
+                    self.interface_text_size,
+                );
+            }
             let levers = numinous_core::levers_from_bands(&self.spectrum_prev, &bands);
             let drive = matches!(
                 source,
@@ -2474,6 +2513,8 @@ impl App {
                 self.pending_visualizer_nudge =
                     pending_nudge.max(numinous_core::spectrum_phase_nudge(&levers));
                 if !self.the_show
+                    && self.vibe.is_none()
+                    && self.listen.is_none()
                     && !self.poking
                     && numinous_core::spectrum::plant_spectrum_poke(
                         &mut self.pokes,
@@ -2797,6 +2838,14 @@ impl ApplicationHandler for App {
                     if logical_key == Key::Named(NamedKey::Space) {
                         self.input_mode = input_legend::InputMode::KeyboardMouse;
                         self.toggle_pause();
+                    } else if logical_key == Key::Named(NamedKey::Escape) {
+                        self.input_mode = input_legend::InputMode::KeyboardMouse;
+                        self.toggle_pause();
+                        if let Some(kind) = self.activity_kind() {
+                            self.open_activity_menu(kind);
+                        } else {
+                            self.open_home_menu();
+                        }
                     }
                     return;
                 }

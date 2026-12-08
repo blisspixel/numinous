@@ -45,8 +45,18 @@ impl CaptureRing {
         if self.samples.len() < 2 {
             return;
         }
-        self.samples[self.head] = left.clamp(-1.0, 1.0);
-        self.samples[self.head + 1] = right.clamp(-1.0, 1.0);
+        let left = if left.is_finite() {
+            left.clamp(-1.0, 1.0)
+        } else {
+            0.0
+        };
+        let right = if right.is_finite() {
+            right.clamp(-1.0, 1.0)
+        } else {
+            0.0
+        };
+        self.samples[self.head] = left;
+        self.samples[self.head + 1] = right;
         self.head += 2;
         if self.head >= self.samples.len() {
             self.head = 0;

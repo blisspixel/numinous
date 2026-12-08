@@ -26,6 +26,7 @@ impl App {
 
     fn study_entry_available(&self) -> bool {
         self.activity_kind().is_none()
+            && self.listen.is_none()
             && !self.console.is_open()
             && (!self.show_journey || self.show_help)
     }

@@ -211,11 +211,15 @@ impl CoffeeCup {
     /// Idle: ambient walk with variation seed.
     fn sun_from_inputs(&self, t: f64, inputs: &[RoomInput]) -> f64 {
         match latest_gesture(inputs) {
-            Some(Gesture::Held { at, .. }) => sun_from_hand(at.0, at.1),
-            Some(Gesture::Released { at, .. }) | Some(Gesture::Cancelled { at }) => {
+            Some(Gesture::Held { at, .. }) if at.0.is_finite() && at.1.is_finite() => {
+                sun_from_hand(at.0, at.1)
+            }
+            Some(Gesture::Released { at, .. }) | Some(Gesture::Cancelled { at })
+                if at.0.is_finite() && at.1.is_finite() =>
+            {
                 walking_sun(sun_from_hand(at.0, at.1), t)
             }
-            None => ambient_sun(t, self.seed),
+            _ => ambient_sun(t, self.seed),
         }
     }
 }

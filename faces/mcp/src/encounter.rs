@@ -521,12 +521,18 @@ pub(super) fn parse_submitted_receipt(value: &Value) -> Result<SubmittedReceipt,
         .get("provenance")
         .and_then(Value::as_object)
         .ok_or_else(|| "A receipt must carry provenance.".to_string())?;
-    if provenance
+    reject_unknown_keys(
+        provenance,
+        &["packageVersion", "buildSemanticId"],
+        "receipt.provenance",
+    )?;
+    let package_version = provenance
         .get("packageVersion")
         .and_then(Value::as_str)
-        .is_none_or(str::is_empty)
-    {
-        return Err("A receipt must carry a nonempty packageVersion.".to_string());
+        .filter(|value| !value.is_empty())
+        .ok_or_else(|| "A receipt must carry a nonempty packageVersion.".to_string())?;
+    if package_version != env!("CARGO_PKG_VERSION") {
+        return Err("This receipt was issued by a different catalog or build.".to_string());
     }
     let build_id = provenance
         .get("buildSemanticId")
@@ -603,10 +609,90 @@ fn parse_digest(value: Option<&Value>, field: &str) -> Result<String, String> {
     Ok(text.to_string())
 }
 
+fn reject_unknown_keys(
+    object: &serde_json::Map<String, Value>,
+    known: &[&str],
+    context: &str,
+) -> Result<(), String> {
+    if let Some(unknown) = object.keys().find(|key| !known.contains(&key.as_str())) {
+        return Err(format!(
+            "Argument '{context}' has an unknown field '{unknown}'. A receipt is a closed object."
+        ));
+    }
+    Ok(())
+}
+
+fn optional_f64(object: &serde_json::Map<String, Value>, key: &str) -> Result<Option<f64>, String> {
+    match object.get(key) {
+        None | Some(Value::Null) => Ok(None),
+        Some(value) => value
+            .as_f64()
+            .filter(|v| v.is_finite())
+            .map(Some)
+            .ok_or_else(|| format!("Receipt action field '{key}' must be a finite number.")),
+    }
+}
+
+fn optional_u64(object: &serde_json::Map<String, Value>, key: &str) -> Result<Option<u64>, String> {
+    match object.get(key) {
+        None | Some(Value::Null) => Ok(None),
+        Some(value) => value
+            .as_u64()
+            .map(Some)
+            .ok_or_else(|| format!("Receipt action field '{key}' must be a nonnegative integer.")),
+    }
+}
+
+fn optional_string(
+    object: &serde_json::Map<String, Value>,
+    key: &str,
+) -> Result<Option<String>, String> {
+    match object.get(key) {
+        None | Some(Value::Null) => Ok(None),
+        Some(value) => value
+            .as_str()
+            .map(|s| Some(s.to_owned()))
+            .ok_or_else(|| format!("Receipt action field '{key}' must be a string.")),
+    }
+}
+
+fn optional_bool(object: &serde_json::Map<String, Value>, key: &str) -> Result<bool, String> {
+    match object.get(key) {
+        None | Some(Value::Null) => Ok(false),
+        Some(value) => value
+            .as_bool()
+            .ok_or_else(|| format!("Receipt action field '{key}' must be a boolean.")),
+    }
+}
+
 fn parse_play_action(value: Option<&Value>) -> Result<PlayRoomAction, String> {
     let object = value
         .and_then(Value::as_object)
         .ok_or_else(|| "A receipt must carry a replayable action.".to_string())?;
+    reject_unknown_keys(
+        object,
+        &[
+            "room",
+            "t",
+            "width",
+            "height",
+            "variation",
+            "fromT",
+            "dwell",
+            "pokes",
+            "gesture",
+            "placeWager",
+            "numberWager",
+            "binWager",
+            "endingWager",
+            "speedWager",
+            "policyWager",
+            "dieChoice",
+            "counterWager",
+            "ahaSummon",
+        ],
+        "receipt.action",
+    )?;
     let room = object
         .get("room")
         .and_then(Value::as_str)
@@ -673,60 +759,38 @@ fn parse_play_action(value: Option<&Value>) -> Result<PlayRoomAction, String> {
         .with_t(t)
         .with_size(width, height)
         .with_variation(variation)
-        .with_from_t(object.get("fromT").and_then(Value::as_f64))
+        .with_from_t(optional_f64(object, "fromT")?)
         .with_dwell(dwell)
         .with_pokes(pokes)
         .with_gesture(gesture)
-        .with_place_wager(
-            object
-                .get("placeWager")
-                .and_then(Value::as_str)
-                .map(str::to_owned),
-        )
-        .with_number_wager(object.get("numberWager").and_then(Value::as_f64))
-        .with_bin_wager(object.get("binWager").and_then(Value::as_u64))
-        .with_ending_wager(
-            object
-                .get("endingWager")
-                .and_then(Value::as_str)
-                .map(str::to_owned),
-        )
-        .with_speed_wager(
-            object
-                .get("speedWager")
-                .and_then(Value::as_str)
-                .map(str::to_owned),
-        )
-        .with_policy_wager(
-            object
-                .get("policyWager")
-                .and_then(Value::as_str)
-                .map(str::to_owned),
-        )
-        .with_die_choice(
-            object
-                .get("dieChoice")
-                .and_then(Value::as_str)
-                .map(str::to_owned),
-        )
-        .with_counter_wager(
-            object
-                .get("counterWager")
-                .and_then(Value::as_str)
-                .map(str::to_owned),
-        )
-        .with_aha_summon(
-            object
-                .get("ahaSummon")
-                .and_then(Value::as_bool)
-                .unwrap_or(false),
-        ))
+        .with_place_wager(optional_string(object, "placeWager")?)
+        .with_number_wager(optional_f64(object, "numberWager")?)
+        .with_bin_wager(optional_u64(object, "binWager")?)
+        .with_ending_wager(optional_string(object, "endingWager")?)
+        .with_speed_wager(optional_string(object, "speedWager")?)
+        .with_policy_wager(optional_string(object, "policyWager")?)
+        .with_die_choice(optional_string(object, "dieChoice")?)
+        .with_counter_wager(optional_string(object, "counterWager")?)
+        .with_aha_summon(optional_bool(object, "ahaSummon")?))
 }
 
 fn parse_listen_action(value: Option<&Value>) -> Result<ListenRoomAction, String> {
     let object = value
         .and_then(Value::as_object)
         .ok_or_else(|| "A listen receipt must carry a replayable action.".to_string())?;
+    reject_unknown_keys(
+        object,
+        &[
+            "room",
+            "t",
+            "variation",
+            "ambientEvents",
+            "audio",
+            "pokes",
+            "gesture",
+        ],
+        "receipt.action",
+    )?;
     let room = object
         .get("room")
         .and_then(Value::as_str)
@@ -769,18 +833,8 @@ fn parse_listen_action(value: Option<&Value>) -> Result<ListenRoomAction, String
     Ok(ListenRoomAction::new(room)
         .with_t(t)
         .with_variation(variation)
-        .with_ambient_events(
-            object
-                .get("ambientEvents")
-                .and_then(Value::as_bool)
-                .unwrap_or(false),
-        )
-        .with_audio(
-            object
-                .get("audio")
-                .and_then(Value::as_bool)
-                .unwrap_or(false),
-        )
+        .with_ambient_events(optional_bool(object, "ambientEvents")?)
+        .with_audio(optional_bool(object, "audio")?)
         .with_pokes(pokes)
         .with_gesture(gesture))
 }
@@ -789,6 +843,11 @@ fn parse_sing_action(value: Option<&Value>) -> Result<SingExpressionAction, Stri
     let object = value
         .and_then(Value::as_object)
         .ok_or_else(|| "A sing receipt must carry a replayable action.".to_string())?;
+    reject_unknown_keys(
+        object,
+        &["expr", "xmin", "xmax", "a", "notes", "scale", "audio"],
+        "receipt.action",
+    )?;
     let expr = object
         .get("expr")
         .and_then(Value::as_str)
@@ -818,12 +877,7 @@ fn parse_sing_action(value: Option<&Value>) -> Result<SingExpressionAction, Stri
         .with_window(xmin, xmax, a)
         .with_notes(notes)
         .with_scale(scale)
-        .with_audio(
-            object
-                .get("audio")
-                .and_then(Value::as_bool)
-                .unwrap_or(false),
-        ))
+        .with_audio(optional_bool(object, "audio")?))
 }
 
 fn parse_gesture(value: &Value) -> Result<CanonicalGesture, String> {
@@ -831,8 +885,12 @@ fn parse_gesture(value: &Value) -> Result<CanonicalGesture, String> {
         .as_object()
         .ok_or_else(|| "A receipt gesture event must be an object.".to_string())?;
     match object.get("kind").and_then(Value::as_str) {
-        Some("cancel") => Ok(CanonicalGesture::Cancel),
+        Some("cancel") => {
+            reject_unknown_keys(object, &["kind"], "receipt.action.gesture")?;
+            Ok(CanonicalGesture::Cancel)
+        }
         Some(kind @ ("down" | "move" | "up")) => {
+            reject_unknown_keys(object, &["kind", "x", "y", "t"], "receipt.action.gesture")?;
             let x = object
                 .get("x")
                 .and_then(Value::as_f64)

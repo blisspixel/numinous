@@ -3,8 +3,8 @@
 //! Each note maps to its nearest 12-TET pitch step, octave, and MusicXML
 //! `<alter>` value in semitones (exact integer sharps for 12-TET notes, or
 //! two-decimal fractional semitones when a continuous curve lands between
-//! equal-tempered keys). Pitches outside the MIDI key range (0 to 127) are
-//! clamped, matching [`crate::midi::midi_file`].
+//! equal-tempered keys). Pitches are clamped to MIDI keys 12 to 127 (C0 to G9)
+//! so every emitted `<octave>` stays within the W3C MusicXML 4.0 `0..=9` range.
 //!
 //! This projection is monophonic on a 4/4 staff at 120 BPM with 480 divisions
 //! per quarter note (960 divisions per second, matching the MIDI tick grid).
@@ -32,6 +32,17 @@ const MAX_MEASURES: u32 = 4_096;
 const MAX_TICK: u32 = MAX_MEASURES * MEASURE_DIVISIONS;
 const MAX_ENCODED_NOTES: usize = 16_384;
 
+/// Encode `spec` as a standalone MusicXML 4.0 `<score-partwise>` document,
+/// stopping early and returning `None` if output would exceed `max_bytes`.
+#[must_use]
+pub fn musicxml_score_bounded(
+    spec: &SoundSpec,
+    title: Option<&str>,
+    max_bytes: usize,
+) -> Option<String> {
+    encode_musicxml(spec, title, Some(max_bytes))
+}
+
 /// Encode `spec` as a standalone MusicXML 4.0 `<score-partwise>` document.
 ///
 /// The projection is monophonic, quantizes time to 960 divisions per second on
@@ -39,13 +50,23 @@ const MAX_ENCODED_NOTES: usize = 16_384;
 /// `<alter>` values, and caps length to bounded measure and note counts.
 #[must_use]
 pub fn musicxml_score(spec: &SoundSpec, title: Option<&str>) -> String {
+    encode_musicxml(spec, title, None).expect("unbounded MusicXML encode always succeeds")
+}
+
+fn encode_musicxml(
+    spec: &SoundSpec,
+    title: Option<&str>,
+    max_bytes: Option<usize>,
+) -> Option<String> {
     let end_tick = seconds_to_divisions(f64::from(spec.duration));
     let notes = sounding_notes(&spec.notes, end_tick);
     let total_measures = end_tick.div_ceil(MEASURE_DIVISIONS).clamp(1, MAX_MEASURES);
     let total_ticks = total_measures * MEASURE_DIVISIONS;
     let spans = build_spans(&notes, total_ticks);
 
-    let mut out = String::with_capacity(1024 + spans.len() * 140);
+    let initial_cap = (1024 + spans.len().saturating_mul(140))
+        .min(max_bytes.unwrap_or(usize::MAX).min(1_048_576));
+    let mut out = String::with_capacity(initial_cap);
     out.push_str("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
     out.push_str(
         "<!DOCTYPE score-partwise PUBLIC \"-//Recordare//DTD MusicXML 4.0 Partwise//EN\" \
@@ -77,6 +98,9 @@ pub fn musicxml_score(spec: &SoundSpec, title: Option<&str>) -> String {
     let mut span_offset = 0u32;
 
     for measure_num in 1..=total_measures {
+        if max_bytes.is_some_and(|limit| out.len() > limit) {
+            return None;
+        }
         let _ = writeln!(out, "    <measure number=\"{measure_num}\">");
         if measure_num == 1 {
             write_opening_attributes(&mut out);
@@ -89,6 +113,9 @@ pub fn musicxml_score(spec: &SoundSpec, title: Option<&str>) -> String {
             let tie_stop = span_offset > 0;
             let tie_start = chunk < span_left;
             write_span_chunk(&mut out, span.kind, chunk, tie_stop, tie_start);
+            if max_bytes.is_some_and(|limit| out.len() > limit) {
+                return None;
+            }
             remaining_in_measure -= chunk;
             span_offset += chunk;
             if span_offset == span.duration {
@@ -101,7 +128,10 @@ pub fn musicxml_score(spec: &SoundSpec, title: Option<&str>) -> String {
 
     out.push_str("  </part>\n");
     out.push_str("</score-partwise>\n");
-    out
+    if max_bytes.is_some_and(|limit| out.len() > limit) {
+        return None;
+    }
+    Some(out)
 }
 
 impl SoundSpec {
@@ -112,6 +142,13 @@ impl SoundSpec {
     #[must_use]
     pub fn musicxml(&self, title: Option<&str>) -> String {
         musicxml_score(self, title)
+    }
+
+    /// Encode this sound as a MusicXML 4.0 document, returning `None` early
+    /// when output would exceed `max_bytes`.
+    #[must_use]
+    pub fn musicxml_bounded(&self, title: Option<&str>, max_bytes: usize) -> Option<String> {
+        musicxml_score_bounded(self, title, max_bytes)
     }
 }
 
@@ -144,6 +181,7 @@ enum SpanKind {
 fn sounding_notes(notes: &[Note], end_tick: u32) -> Vec<ScoreNote> {
     let mut sounding = notes
         .iter()
+        .take(MAX_ENCODED_NOTES.saturating_mul(2))
         .filter_map(|note| {
             if !note.start.is_finite()
                 || !note.dur.is_finite()
@@ -215,8 +253,9 @@ fn pitch_from_hz(freq: f32) -> Option<ScorePitch> {
     if !freq.is_finite() || freq <= 0.0 {
         return None;
     }
-    let semitones = (69.0 + 12.0 * (f64::from(freq) / 440.0).log2()).clamp(0.0, 127.0);
-    let nearest = semitones.round().clamp(0.0, 127.0);
+    // Clamp to MIDI keys 12..=127 (C0..=G9) so MusicXML <octave> stays in 0..=9.
+    let semitones = (69.0 + 12.0 * (f64::from(freq) / 440.0).log2()).clamp(12.0, 127.0);
+    let nearest = semitones.round().clamp(12.0, 127.0);
     let key = nearest as u8;
     let residual = semitones - nearest;
     let (step, base_alter) = match key % 12 {
@@ -361,16 +400,15 @@ fn format_alter(hundredths: i32) -> String {
 fn clean_title(raw: &str) -> Option<String> {
     let cleaned: String = raw
         .chars()
-        .filter(|ch| !ch.is_control())
-        .collect::<String>()
-        .trim()
-        .chars()
+        .filter(|ch| !ch.is_control() && !matches!(ch, '\u{FFFE}' | '\u{FFFF}'))
+        .skip_while(|ch| ch.is_whitespace())
         .take(120)
         .collect();
-    if cleaned.is_empty() {
+    let trimmed = cleaned.trim_end();
+    if trimmed.is_empty() {
         None
     } else {
-        Some(cleaned)
+        Some(trimmed.to_string())
     }
 }
 
@@ -506,5 +544,22 @@ mod tests {
         assert!(xml.contains("<alter>0.23</alter>"));
         assert!(xml.contains("<octave>4</octave>"));
         assert_eq!(xml.matches("<pitch>").count(), 1);
+    }
+
+    #[test]
+    fn subnormal_frequencies_xml_nonchars_and_bounded_budget_stay_valid() {
+        let low = pitch_from_hz(1.0).expect("clamped C0");
+        assert_eq!((low.step, low.octave), ('C', 0));
+        let sub = pitch_from_hz(f32::MIN_POSITIVE).expect("subnormal clamped C0");
+        assert_eq!(sub.octave, 0);
+
+        let spec = SoundSpec::tone(440.0, 0.5, 0.5);
+        let xml = musicxml_score(&spec, Some("  Safe\u{FFFE}Title\u{FFFF}  "));
+        assert!(xml.contains("<work-title>SafeTitle</work-title>"));
+        assert!(!xml.contains('\u{FFFE}'));
+        assert!(!xml.contains('\u{FFFF}'));
+
+        assert!(spec.musicxml_bounded(Some("TooSmall"), 128).is_none());
+        assert!(spec.musicxml_bounded(Some("Fits"), 64_000).is_some());
     }
 }

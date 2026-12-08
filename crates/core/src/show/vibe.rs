@@ -100,7 +100,7 @@ pub fn vibe_track_profile(station_id: &str, track_index: usize) -> Option<VibeTr
     };
     let raw_phrase = PHRASE_BARS * BEATS_PER_BAR * 60.0 / f64::from(tempo_bpm.max(40));
     let phrase_seconds = raw_phrase.clamp(MIN_PHRASE_SECONDS, MAX_PHRASE_SECONDS);
-    let title = format!("{} - TRACK {}", station.name, track_index + 1);
+    let title = format!("{} - TRACK {}", station.name, track_index.saturating_add(1));
     Some(VibeTrackProfile {
         station_id: station.id,
         station_name: station.name,
@@ -175,13 +175,21 @@ pub struct VibeSeamClock {
     phrase_changes: u64,
 }
 
+fn sanitize_phrase_seconds(seconds: f64) -> f64 {
+    if seconds.is_finite() {
+        seconds.clamp(1.0, MAX_PHRASE_SECONDS)
+    } else {
+        MIN_PHRASE_SECONDS
+    }
+}
+
 impl VibeSeamClock {
     /// Start a fresh clock aligned to `track`, showing the track title briefly.
     #[must_use]
     pub fn new(track: &VibeTrackProfile) -> Self {
         Self {
             phrase_elapsed: 0.0,
-            phrase_seconds: track.phrase_seconds.max(1.0),
+            phrase_seconds: sanitize_phrase_seconds(track.phrase_seconds),
             title_remaining: VIBE_TITLE_FADE_SECONDS,
             track_changes: 0,
             phrase_changes: 0,
@@ -195,7 +203,7 @@ impl VibeSeamClock {
     /// motion.
     pub fn on_track_change(&mut self, track: &VibeTrackProfile) -> VibeSeamAction {
         self.phrase_elapsed = 0.0;
-        self.phrase_seconds = track.phrase_seconds.max(1.0);
+        self.phrase_seconds = sanitize_phrase_seconds(track.phrase_seconds);
         self.title_remaining = VIBE_TITLE_FADE_SECONDS;
         self.track_changes = self.track_changes.saturating_add(1);
         VibeSeamAction::ChangeOnTrack
@@ -213,7 +221,13 @@ impl VibeSeamClock {
         if !motion.animates() {
             return VibeSeamAction::Hold;
         }
-        self.phrase_elapsed += dt;
+        let next = self.phrase_elapsed + dt;
+        if !next.is_finite() {
+            self.phrase_elapsed = 0.0;
+            self.phrase_changes = self.phrase_changes.saturating_add(1);
+            return VibeSeamAction::ChangeOnPhrase;
+        }
+        self.phrase_elapsed = next;
         if self.phrase_elapsed >= self.phrase_seconds {
             self.phrase_elapsed %= self.phrase_seconds;
             self.phrase_changes = self.phrase_changes.saturating_add(1);

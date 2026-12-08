@@ -328,7 +328,7 @@ impl App {
         run.scores.push(points);
         run.cleared.push(clean);
         run.stage += 1;
-        let combo = run.cleared.iter().take_while(|&&c| c).count() + 1;
+        let combo = numinous_core::gauntlet_next_combo(&run.cleared);
         run.message = if run.stage < 4 {
             format!(
                 "{what}  STAGE {} OF 4{}",

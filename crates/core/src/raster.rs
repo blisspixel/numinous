@@ -26,6 +26,80 @@ fn scale(color: [u8; 3], factor: f32) -> [u8; 3] {
     [ch(color[0]), ch(color[1]), ch(color[2])]
 }
 
+/// Convert linear sRGB (`[0, 1]`) to OKLab `(L, a, b)` (Ottosson 2020).
+fn linear_srgb_to_oklab(r: f64, g: f64, b: f64) -> (f64, f64, f64) {
+    let l = (0.412_221_470_8 * r + 0.536_332_536_3 * g + 0.051_445_992_9 * b).cbrt();
+    let m = (0.211_903_498_2 * r + 0.680_699_545_1 * g + 0.107_396_956_6 * b).cbrt();
+    let s = (0.088_302_461_9 * r + 0.281_718_837_6 * g + 0.629_978_700_5 * b).cbrt();
+    (
+        0.210_454_255_3 * l + 0.793_617_785_0 * m - 0.004_072_046_8 * s,
+        1.977_998_495_1 * l - 2.428_592_205_0 * m + 0.450_593_709_9 * s,
+        0.025_904_037_1 * l + 0.782_771_766_2 * m - 0.808_675_766_0 * s,
+    )
+}
+
+/// Convert OKLab `(L, a, b)` to linear sRGB.
+fn oklab_to_linear_srgb(l_lab: f64, a_lab: f64, b_lab: f64) -> (f64, f64, f64) {
+    let l = (l_lab + 0.396_337_777_4 * a_lab + 0.215_803_757_3 * b_lab).powi(3);
+    let m = (l_lab - 0.105_561_345_8 * a_lab - 0.063_854_172_8 * b_lab).powi(3);
+    let s = (l_lab - 0.089_484_177_5 * a_lab - 1.291_485_548_0 * b_lab).powi(3);
+    (
+        4.076_741_662_1 * l - 3.307_711_591_3 * m + 0.230_969_929_2 * s,
+        -1.268_438_004_6 * l + 2.609_757_401_1 * m - 0.341_319_396_5 * s,
+        -0.004_196_086_3 * l - 0.703_418_614_7 * m + 1.707_614_701_0 * s,
+    )
+}
+
+fn linear_to_srgb_u8(linear: f64) -> u8 {
+    let clamped = linear.clamp(0.0, 1.0);
+    let encoded = if clamped <= 0.003_130_8 {
+        12.92 * clamped
+    } else {
+        1.055 * clamped.powf(1.0 / 2.4) - 0.055
+    };
+    (encoded * 255.0).round().clamp(0.0, 255.0) as u8
+}
+
+/// Lift an sRGB accent in OKLab lightness by `delta_l` (capped at `max_l`),
+/// bisecting chroma back into the sRGB gamut while holding hue and lightness.
+///
+/// Used when naive channel scaling clips one channel early and shifts warm
+/// oranges into yellow along CIELAB `b*`, folding `Idea` and `Hot` under
+/// tritanopia.
+fn oklab_lift(color: [u8; 3], delta_l: f64, max_l: f64) -> [u8; 3] {
+    let lut = crate::photosensitivity::linear_channel_table();
+    let (l0, a0, b0) = linear_srgb_to_oklab(
+        lut[usize::from(color[0])],
+        lut[usize::from(color[1])],
+        lut[usize::from(color[2])],
+    );
+    let target_l = (l0 + delta_l).min(max_l);
+    let in_gamut = |t: f64| {
+        let (r, g, b) = oklab_to_linear_srgb(target_l, a0 * t, b0 * t);
+        (0.0..=1.0).contains(&r) && (0.0..=1.0).contains(&g) && (0.0..=1.0).contains(&b)
+    };
+    let mut lo = 0.0_f64;
+    let mut hi = 1.0_f64;
+    if in_gamut(1.0) {
+        lo = 1.0;
+    } else {
+        for _ in 0..32 {
+            let mid = 0.5 * (lo + hi);
+            if in_gamut(mid) {
+                lo = mid;
+            } else {
+                hi = mid;
+            }
+        }
+    }
+    let (r, g, b) = oklab_to_linear_srgb(target_l, a0 * lo, b0 * lo);
+    [
+        linear_to_srgb_u8(r),
+        linear_to_srgb_u8(g),
+        linear_to_srgb_u8(b),
+    ]
+}
+
 /// What a mark means on a pixel surface, which decides how it is lit.
 ///
 /// Rooms speak only in marks. The terminal shows each mark as itself, and a
@@ -142,7 +216,14 @@ impl MarkRole {
             MarkRole::Structure => [16, 20, 34],
             MarkRole::Secondary => scale(accent, 0.6),
             MarkRole::Idea => accent,
-            MarkRole::Hot => scale(accent, 1.7),
+            MarkRole::Hot => {
+                let scaled = scale(accent, 1.7);
+                if crate::dichromacy::color_alone(accent, scaled) {
+                    oklab_lift(accent, 0.28, 0.98)
+                } else {
+                    scaled
+                }
+            }
             MarkRole::Warning => [230, 72, 72],
             MarkRole::Teal => [7, 118, 140],
             MarkRole::Green => [56, 224, 132],
@@ -1126,13 +1207,9 @@ mod tests {
     ///
     /// Tracked under the same owner decision, because the remaining answer is
     /// a palette choice for each of them.
-    const LEVELS_FOLD_FOR_A_DICHROMAT: [&str; 5] = [
-        "julia",
-        "kaprekar",
-        "landauer",
-        "logistic-cobweb",
-        "van-der-pol",
-    ];
+    /// Rooms whose accent levels fold for a dichromat. Retired to empty once
+    /// `MarkRole::Hot` lifts clipped warm-orange accents in OKLab lightness.
+    const LEVELS_FOLD_FOR_A_DICHROMAT: [&str; 0] = [];
 
     #[test]
     fn every_room_the_audit_flags_is_tracked_somewhere() {
@@ -1181,17 +1258,16 @@ mod tests {
     }
 
     #[test]
-    fn the_rooms_whose_levels_fold_are_named_where_the_owner_reads() {
-        let section = crate::roadmap_decisions();
+    fn no_catalog_room_folds_accent_levels_for_a_dichromat() {
         assert!(
-            !LEVELS_FOLD_FOR_A_DICHROMAT.is_empty(),
-            "an empty list checks nothing"
+            LEVELS_FOLD_FOR_A_DICHROMAT.is_empty(),
+            "accent-level folds must stay retired at zero"
         );
-        for room in LEVELS_FOLD_FOR_A_DICHROMAT {
+        for (id, accent, _) in room_palettes() {
+            let hot = MarkRole::Hot.ink(accent);
             assert!(
-                section.contains(&format!("`{room}`")),
-                "{room} folds its two levels for a color-blind player and is not \
-                 named in the roadmap's decisions section"
+                !crate::dichromacy::color_alone(accent, hot),
+                "room {id} folded Idea/Hot accent levels under dichromacy"
             );
         }
     }

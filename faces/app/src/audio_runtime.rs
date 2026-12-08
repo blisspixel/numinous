@@ -417,10 +417,19 @@ impl App {
             return;
         }
         if self.radio.is_some() && !self.radio_track.is_empty() {
+            let switching_to_radio = self.audio_program != AudioProgram::Radio;
             self.audio_program = AudioProgram::Radio;
             if let Some(player) = &self.player {
                 player.clear_parameter_voice();
                 player.clear_oneshot(Bus::Room);
+                if switching_to_radio {
+                    let _ = player.set_shared_stereo_at_rate(
+                        Bus::Music,
+                        self.radio_track.clone(),
+                        self.radio_track_rate,
+                        transition,
+                    );
+                }
             }
             self.apply_levels();
             return;

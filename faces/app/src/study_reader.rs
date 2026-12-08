@@ -432,9 +432,9 @@ impl StudyReader {
         }
         if !self.document.has_depth(self.depth) {
             spans.push((if ja {
-                "この深さの解説はまだありません。補足や説明は自由に読むことができます。プレイや得点で解放するものではありません。".to_string()
+                "この深さの解説はまだありません。補足や説明は自由に読むことができます。プレイや得点で解放するものではありません。\n\n".to_string()
             } else {
-                "This depth has not been written for this room yet. Explanation and notes are freely available when present. Reading has no play or score requirement.".to_string()
+                "This depth has not been written for this room yet. Explanation and notes are freely available when present. Reading has no play or score requirement.\n\n".to_string()
             }, TextRole::Prose));
             // Naming where it is written keeps an unwritten depth from reading
             // as a broken one, and saves hunting the catalog room by room.

@@ -41,7 +41,7 @@ else
   # space is read literally, not as a git-quoted, octal-escaped string that then
   # fails to open and would either be skipped or misreported.
   mapfile -d '' -t files < <(git -c core.quotePath=false ls-files -z \
-    '*.rs' '*.md' '*.toml' '*.wgsl' '*.sh' '*.ps1' '*.yml' '*.yaml' '*.py' '*.txt' '*.json' '*.mjs' '*.svg')
+    '*.rs' '*.md' '*.toml' '*.wgsl' '*.sh' '*.ps1' '*.yml' '*.yaml' '*.py' '*.txt' '*.json' '*.mjs' '*.svg' '*.cff')
   existing_files=()
   for file in "${files[@]}"; do
     if [ -f "$file" ]; then

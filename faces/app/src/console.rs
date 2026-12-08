@@ -37,6 +37,8 @@ pub(crate) enum Command {
     Vary(u64),
     Studio,
     Show,
+    Vibe,
+    Listen,
     Close,
     Empty,
     Unknown(String),
@@ -127,6 +129,57 @@ impl Console {
         self.history_cursor = None;
     }
 
+    /// Complete a `room <prefix>` (or `goto`/`go`/`open`/`load` `<prefix>`) buffer
+    /// against `room_ids` using longest common prefix; logs matches when ambiguous.
+    pub(crate) fn complete_room_prefix(&mut self, room_ids: &[&str]) -> bool {
+        let trimmed = self.buffer.trim_start();
+        let Some((verb, rest)) = trimmed.split_once(char::is_whitespace) else {
+            return false;
+        };
+        if !matches!(
+            verb.to_ascii_lowercase().as_str(),
+            "room" | "goto" | "go" | "r" | "load" | "open"
+        ) {
+            return false;
+        }
+        let prefix = rest.trim().to_ascii_lowercase();
+        let matches: Vec<&str> = room_ids
+            .iter()
+            .copied()
+            .filter(|id| id.starts_with(&prefix))
+            .collect();
+        if matches.is_empty() {
+            return false;
+        }
+        let completion = if matches.len() == 1 {
+            matches[0].to_string()
+        } else {
+            let mut common = matches[0].to_string();
+            for candidate in &matches[1..] {
+                let shared = common
+                    .chars()
+                    .zip(candidate.chars())
+                    .take_while(|(a, b)| a == b)
+                    .count();
+                common = common.chars().take(shared).collect();
+            }
+            if common.len() <= prefix.len() {
+                let sample: Vec<&str> = matches.iter().copied().take(6).collect();
+                let more = if matches.len() > 6 { " ..." } else { "" };
+                self.push_log(format!("matches: {}{more}", sample.join("  ")));
+                return true;
+            }
+            common
+        };
+        let next = format!("{verb} {completion}");
+        if next.chars().count() <= MAX_BUFFER {
+            self.buffer = next;
+            self.history_cursor = None;
+            return true;
+        }
+        false
+    }
+
     /// Take the buffer as a command line, push history, clear buffer.
     pub(crate) fn take_line(&mut self) -> String {
         let line = self.buffer.trim().to_string();
@@ -194,6 +247,8 @@ pub(crate) fn parse_line(line: &str) -> Command {
         "unmute" => Command::Unmute,
         "studio" | "jam" | "formula" => Command::Studio,
         "show" => Command::Show,
+        "vibe" => Command::Vibe,
+        "listen" => Command::Listen,
         "room" | "goto" | "go" | "r" | "load" | "open" => {
             if rest.is_empty() {
                 Command::Unknown("usage: room <id|index|title>".into())
@@ -283,6 +338,7 @@ pub(crate) fn help_lines() -> Vec<String> {
         "t <0..1>  vary <n>  phase / seed".into(),
         "speed <x>  era <e>  mute/unmute".into(),
         "vol <0..1>  reset   studio  show".into(),
+        "vibe  listen   Tab completes room".into(),
         "clear  close   ` or Esc closes".into(),
     ]
 }

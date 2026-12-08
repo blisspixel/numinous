@@ -133,6 +133,9 @@ enum Command {
         /// Only rooms in this wing. The match ignores case.
         #[arg(long)]
         wing: Option<String>,
+        /// Filter rooms whose id, title, or blurb contains this text (case-insensitive).
+        #[arg(long)]
+        query: Option<String>,
     },
     /// Describe a single room by id.
     Describe {
@@ -311,6 +314,9 @@ enum Command {
         /// Ctrl+C. Omit it in a pipe for one still postcard.
         #[arg(long)]
         frames: Option<u64>,
+        /// Opt-in SGR 1006 terminal mouse poking on interactive terminals.
+        #[arg(long)]
+        mouse: bool,
     },
     /// Render a mathematical sonification or the stable App room bed to WAV.
     Sonify {
@@ -383,6 +389,9 @@ enum Command {
         /// terminal to run until Ctrl+C. Omit it in a pipe for one still postcard.
         #[arg(long)]
         frames: Option<u64>,
+        /// Room playback only: opt-in SGR 1006 terminal mouse poking on interactive terminals.
+        #[arg(long)]
+        mouse: bool,
     },
     /// Play "guess the shape": name the room behind a mystery render.
     Quiz {
@@ -707,7 +716,7 @@ enum Command {
         #[arg(long)]
         seed: Option<u64>,
     },
-    /// Sing a function: turn y = f(x) into a melody and write WAV or MIDI.
+    /// Sing a function: turn y = f(x) into a melody and write WAV, MIDI, or MusicXML.
     /// Height and phase fields sing along the real axis; zero stays silent.
     Sing {
         /// The same Studio expression grammar, a .num file path, or a numinous:// link.
@@ -740,7 +749,7 @@ enum Command {
     },
     /// Print a shell completion script.
     Completion {
-        /// Which shell will source the script: bash, zsh, or fish.
+        /// Which shell will source the script: bash, zsh, fish, or powershell.
         #[arg(value_enum)]
         shell: CompletionShell,
     },
@@ -853,6 +862,7 @@ enum CompletionShell {
     Bash,
     Zsh,
     Fish,
+    Powershell,
 }
 
 impl From<CompletionShell> for clap_complete::Shell {
@@ -861,6 +871,7 @@ impl From<CompletionShell> for clap_complete::Shell {
             CompletionShell::Bash => Self::Bash,
             CompletionShell::Zsh => Self::Zsh,
             CompletionShell::Fish => Self::Fish,
+            CompletionShell::Powershell => Self::PowerShell,
         }
     }
 }
@@ -1051,14 +1062,16 @@ fn managed_install_root(executable: &Path) -> Result<PathBuf, String> {
         return Err("The running command has no managed installation root.".to_string());
     };
     let marker = root.join(".numinous-install-root");
-    let metadata = marker
-        .symlink_metadata()
-        .map_err(|_| "The installation marker is missing.".to_string())?;
-    if !metadata.file_type().is_file() || metadata.file_type().is_symlink() || metadata.len() > 4096
-    {
+    let file = numinous_core::open_regular_file_nofollow(&marker)
+        .map_err(|_| "The installation marker is missing or not a regular file.".to_string())?;
+    let mut marker_bytes = Vec::new();
+    file.take(4097)
+        .read_to_end(&mut marker_bytes)
+        .map_err(|_| "The installation marker could not be read.".to_string())?;
+    if marker_bytes.len() > 4096 {
         return Err("The installation marker is not a bounded ordinary file.".to_string());
     }
-    let marker_text = std::fs::read_to_string(&marker)
+    let marker_text = String::from_utf8(marker_bytes)
         .map_err(|_| "The installation marker could not be read.".to_string())?;
     if marker_text.lines().next() != Some("Numinous install root v2") {
         return Err("The installation marker is not current.".to_string());
@@ -1076,9 +1089,14 @@ fn write_update_installer() -> Result<PathBuf, String> {
         .collect::<String>();
     let extension = if cfg!(windows) { "ps1" } else { "sh" };
     let path = std::env::temp_dir().join(format!("numinous-update-{id}.{extension}"));
-    let mut file = OpenOptions::new()
-        .write(true)
-        .create_new(true)
+    let mut options = OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o700);
+    }
+    let mut file = options
         .open(&path)
         .map_err(|error| format!("Could not stage the update helper: {error}"))?;
     if let Err(error) = file
@@ -1092,7 +1110,7 @@ fn write_update_installer() -> Result<PathBuf, String> {
     {
         use std::os::unix::fs::PermissionsExt;
         let permissions = std::fs::Permissions::from_mode(0o700);
-        if let Err(error) = std::fs::set_permissions(&path, permissions) {
+        if let Err(error) = file.set_permissions(permissions) {
             let _ = std::fs::remove_file(&path);
             return Err(format!("Could not protect the update helper: {error}"));
         }
@@ -1249,12 +1267,12 @@ fn gh_attestation_help() -> Option<String> {
 
 fn installed_release_tag(root: &Path) -> Option<String> {
     let path = root.join("src").join("RELEASE.json");
-    let metadata = std::fs::symlink_metadata(&path).ok()?;
-    if !metadata.file_type().is_file() || metadata.file_type().is_symlink() || metadata.len() > 8192
-    {
+    let file = numinous_core::open_regular_file_nofollow(&path).ok()?;
+    let mut bytes = Vec::new();
+    file.take(8193).read_to_end(&mut bytes).ok()?;
+    if bytes.len() > 8192 {
         return None;
     }
-    let bytes = std::fs::read(&path).ok()?;
     let value: serde_json::Value = serde_json::from_slice(&bytes).ok()?;
     if value.get("schema").and_then(serde_json::Value::as_str) != Some("numinous.release") {
         return None;
@@ -1679,7 +1697,7 @@ fn post_score(key: &str, score: i64) {
         // Zero is never a best worth announcing: an aborted run's nothing
         // must not wear a celebration.
         Ok(true) if score > 0 => {
-            println!("NEW BEST: {} = {score}", score_label(key));
+            println!("NEW BEST: {} = {score}", terminal_safe(&score_label(key)));
         }
         Ok(true) => {}
         Ok(false) => {}
@@ -1773,7 +1791,7 @@ fn scores_report(board: &numinous_core::Scoreboard) -> String {
             "  {:>2}.  {score:>6}  {}
 ",
             rank + 1,
-            score_label(key)
+            terminal_safe(&score_label(key))
         ));
     }
     if munch {
@@ -1904,7 +1922,11 @@ fn run(command: Command, journey: &mut Journey) -> ExitCode {
         }
         Command::Update => maintain_installation(MaintenanceAction::Update),
         Command::Uninstall => maintain_installation(MaintenanceAction::Uninstall),
-        Command::Rooms { json, wing } => emit(rooms_report(json, wing.as_deref())),
+        Command::Rooms { json, wing, query } => emit(rooms_report_filtered(
+            json,
+            wing.as_deref(),
+            query.as_deref(),
+        )),
         Command::Describe { id, json } => {
             let report = describe_report(&id, json, allow_hidden, journey);
             if report.is_ok() && find_room(&id, allow_hidden).is_none() {
@@ -2100,6 +2122,7 @@ fn run(command: Command, journey: &mut Journey) -> ExitCode {
             era,
             vary,
             frames,
+            mouse,
         } => {
             if let Err(message) = live::frame_count(frames) {
                 report_diagnostic(message);
@@ -2123,6 +2146,7 @@ fn run(command: Command, journey: &mut Journey) -> ExitCode {
                 era,
                 variation,
                 frames,
+                mouse && frames.is_none(),
                 live::stdout_hosts_live_view(),
                 journey,
             )
@@ -2175,16 +2199,19 @@ fn run(command: Command, journey: &mut Journey) -> ExitCode {
             height,
             vary,
             frames,
+            mouse,
         } => {
             if let Err(message) = live::frame_count(frames) {
                 report_diagnostic(message);
                 return ExitCode::FAILURE;
             }
-            // `--frames` records a room. The game menu and the games themselves
-            // are not rooms, so the flag is a refusal there rather than a
-            // silent no-op.
+            // `--frames` and `--mouse` apply to room playback, not games.
             if frames.is_some() && id.as_deref().is_none_or(|name| PLAY_GAMES.contains(&name)) {
                 report_diagnostic("--frames applies to playing a room.\n");
+                return ExitCode::FAILURE;
+            }
+            if mouse && id.as_deref().is_none_or(|name| PLAY_GAMES.contains(&name)) {
+                report_diagnostic("--mouse applies to playing a room.\n");
                 return ExitCode::FAILURE;
             }
             let Some(id) = id else {
@@ -2244,6 +2271,7 @@ Or name a room to watch it as ASCII: numinous play lorenz"
                     allow_hidden,
                     variation,
                     frames,
+                    mouse && frames.is_none(),
                     live::stdout_hosts_live_view(),
                     journey,
                 )
@@ -3022,7 +3050,8 @@ fn env_file_key() -> Result<String, std::env::VarError> {
 }
 
 fn env_file_key_from(path: &Path) -> Result<String, std::env::VarError> {
-    let file = File::open(path).map_err(|_| std::env::VarError::NotPresent)?;
+    let file = numinous_core::open_regular_file_nofollow(path)
+        .map_err(|_| std::env::VarError::NotPresent)?;
     if file
         .metadata()
         .map(|metadata| metadata.len() > MAX_ENV_FILE_BYTES)
@@ -3082,8 +3111,15 @@ fn radio_tune(station_id: &str, seconds: Option<u64>, count: usize, yes: bool) -
             }
         },
     };
+    let model_id = match read_elevenlabs_music_model_env() {
+        Ok(model) => model,
+        Err(reason) => {
+            eprintln!("{reason}");
+            return ExitCode::FAILURE;
+        }
+    };
     println!(
-        "Tuning {count} track(s) for {} via ElevenLabs, a paid API call per track.",
+        "Tuning {count} track(s) for {} via ElevenLabs ({model_id}), a paid API call per track.",
         station.name
     );
     println!("Key source: {key_source}.");
@@ -3106,7 +3142,7 @@ fn radio_tune(station_id: &str, seconds: Option<u64>, count: usize, yes: bool) -
         let secs = seconds
             .unwrap_or_else(|| numinous_core::length_for(station, track))
             .clamp(10, 600);
-        if !fetch_track(station, track, secs, &key, &dir) {
+        if !fetch_track(station, track, secs, &key, &model_id, &dir) {
             return ExitCode::FAILURE;
         }
     }
@@ -3118,8 +3154,19 @@ fn radio_tune(station_id: &str, seconds: Option<u64>, count: usize, yes: bool) -
     ExitCode::SUCCESS
 }
 
-/// Fetch one track of a station's playlist. True on success.
+/// Verified default ElevenLabs music model for `numinous tune2`.
 const DEFAULT_ELEVENLABS_MUSIC_MODEL: &str = "music_v2";
+
+/// Read and validate `ELEVENLABS_MUSIC_MODEL` from the environment.
+fn read_elevenlabs_music_model_env() -> Result<String, String> {
+    match std::env::var("ELEVENLABS_MUSIC_MODEL") {
+        Ok(value) => resolve_elevenlabs_music_model(Some(&value)),
+        Err(std::env::VarError::NotPresent) => resolve_elevenlabs_music_model(None),
+        Err(std::env::VarError::NotUnicode(_)) => {
+            Err("ELEVENLABS_MUSIC_MODEL must be valid UTF-8".to_string())
+        }
+    }
+}
 
 /// Resolve the ElevenLabs music `model_id` for `numinous tune2`.
 ///
@@ -3152,22 +3199,15 @@ fn resolve_elevenlabs_music_model(override_value: Option<&str>) -> Result<String
     }
 }
 
+/// Fetch one track of a station's playlist. True on success.
 fn fetch_track(
     station: &numinous_core::Station,
     track: usize,
     seconds: u64,
     key: &str,
+    model_id: &str,
     dir: &Path,
 ) -> bool {
-    let model_id = match resolve_elevenlabs_music_model(
-        std::env::var("ELEVENLABS_MUSIC_MODEL").ok().as_deref(),
-    ) {
-        Ok(model) => model,
-        Err(reason) => {
-            eprintln!("{reason}");
-            return false;
-        }
-    };
     println!(
         "Tuning {} ({}): brief {:03}, {seconds} seconds, model {model_id}...",
         station.id,
@@ -3406,11 +3446,18 @@ fn sing_to_path(
 ) -> Result<String, String> {
     let (wav_spec, midi_spec) =
         overlay_or_graph_melody(source, xmin, xmax, notes, a, scale, sliders, reading)?;
-    let ext = path
-        .extension()
-        .and_then(|ext| ext.to_str())
-        .unwrap_or("wav")
-        .to_ascii_lowercase();
+    let ext = match path.extension() {
+        None => "wav".to_string(),
+        Some(raw) => match raw.to_str() {
+            Some(valid) => valid.to_ascii_lowercase(),
+            None => {
+                return Err(format!(
+                    "sing writes .wav, .mid, or .musicxml; non-UTF-8 extension on {}\n",
+                    terminal_safe_path(path)
+                ));
+            }
+        },
+    };
     let spec = match ext.as_str() {
         "wav" => {
             write_wav(path, &wav_spec.render(44_100), 44_100, 1)?;
@@ -3430,7 +3477,8 @@ fn sing_to_path(
         }
         other => {
             return Err(format!(
-                "sing writes .wav, .mid, or .musicxml, not .{other}\n"
+                "sing writes .wav, .mid, or .musicxml, not .{}\n",
+                terminal_safe(other)
             ));
         }
     };
@@ -3546,11 +3594,31 @@ fn resolve_wing(requested: &str) -> Result<&'static str, String> {
 /// Text starts with the count and ends with the next command. JSON is a
 /// bare array, so a pipe can count it. `--wing` narrows both. Columns stay
 /// sized from the whole catalog, so a filtered list lines up with the full one.
+#[cfg(test)]
 fn rooms_report(json: bool, wing: Option<&str>) -> Result<String, String> {
+    rooms_report_filtered(json, wing, None)
+}
+
+fn rooms_report_filtered(
+    json: bool,
+    wing: Option<&str>,
+    query: Option<&str>,
+) -> Result<String, String> {
     let wing_name = wing.map(resolve_wing).transpose()?;
+    let needle = query
+        .map(str::trim)
+        .filter(|q| !q.is_empty())
+        .map(str::to_ascii_lowercase);
     let rows: Vec<_> = numinous_core::ROOM_CATALOG
         .iter()
         .filter(|metadata| wing_name.is_none_or(|name| metadata.wing == name))
+        .filter(|metadata| {
+            needle.as_ref().is_none_or(|q| {
+                metadata.id.to_ascii_lowercase().contains(q)
+                    || metadata.title.to_ascii_lowercase().contains(q)
+                    || metadata.blurb.to_ascii_lowercase().contains(q)
+            })
+        })
         .collect();
     if json {
         let arr: Vec<_> = rows
@@ -3670,11 +3738,16 @@ fn reveal_report(
     let m = room.meta();
     if !journey.explanation_open(m.id) {
         return Err(if numinous_core::is_engineered_aha_room(m.id) {
-            "This explanation is still closed. Complete the room's wager and summon in the App or through play_room first."
+            format!(
+                "This explanation is still closed. Complete the room's wager and summon in the App (or MCP play_room) first, or read anytime with: numinous study {}",
+                m.id
+            )
         } else {
-            "This explanation is still closed. Render or play the room once, then ask again."
-        }
-        .to_string());
+            format!(
+                "This explanation is still closed. Render or play the room once, then ask again, or read anytime with: numinous study {}",
+                m.id
+            )
+        });
     }
 
     let level = journey.level();
@@ -3895,7 +3968,74 @@ fn viewing_epilogue(room: &dyn Room, journey: &Journey) -> String {
     }
 }
 
-/// One truecolor frame of a room with a status line, for the watch loop.
+/// Drain opt-in SGR 1006 mouse events into bounded core room inputs.
+fn drain_mouse_inputs(
+    receiver: Option<&std::sync::mpsc::Receiver<live::MouseEvent>>,
+    inputs: &mut Vec<numinous_core::RoomInput>,
+    cols: usize,
+    rows: usize,
+    t: f64,
+) {
+    let Some(rx) = receiver else {
+        return;
+    };
+    while let Ok(event) = rx.try_recv() {
+        let (col, row) = match event {
+            live::MouseEvent::Down { col, row }
+            | live::MouseEvent::Move { col, row }
+            | live::MouseEvent::Up { col, row } => (col, row),
+        };
+        let Some((x, y)) = live::terminal_cell_to_normalized(col, row, cols, rows) else {
+            continue;
+        };
+        let room_input = match event {
+            live::MouseEvent::Down { .. } => numinous_core::RoomInput::PointerDown { x, y, t },
+            live::MouseEvent::Move { .. } => numinous_core::RoomInput::PointerMove { x, y, t },
+            live::MouseEvent::Up { .. } => numinous_core::RoomInput::PointerUp { x, y, t },
+        };
+        if inputs.len() >= numinous_core::MAX_ROOM_INPUTS {
+            inputs.remove(0);
+        }
+        inputs.push(room_input);
+    }
+}
+
+fn watch_frame_with_inputs(
+    room: &dyn Room,
+    t: f64,
+    width: usize,
+    height: usize,
+    style: TerminalStyle,
+    inputs: &[numinous_core::RoomInput],
+    mouse_active: bool,
+) -> String {
+    let readout = if inputs.is_empty() {
+        room.status(t)
+    } else {
+        room.status_input(t, inputs)
+    }
+    .map(|line| format!("   {}", scrub_touch_fragments(&line)))
+    .unwrap_or_default();
+    let mut raster = Raster::with_accent(width, height, room.meta().accent);
+    if inputs.is_empty() {
+        room.render(&mut raster, t);
+    } else {
+        room.render_input(&mut raster, t, inputs);
+    }
+    let picture = ansi_in_era(&raster, style.era, style.color);
+    let stop_hint = if mouse_active {
+        "(click/drag to poke, Ctrl+C to stop)"
+    } else {
+        "(Ctrl+C to stop)"
+    };
+    format!(
+        // Cursor home and erase-line are cursor control, not color, so they
+        // stay in both modes. The reset does not: the frame already ended one.
+        "\x1b[H{picture}{}  t = {t:.2}{readout}   {stop_hint}\x1b[K\n",
+        room.meta().title
+    )
+}
+
 fn watch_frame(
     room: &dyn Room,
     t: f64,
@@ -3903,17 +4043,7 @@ fn watch_frame(
     height: usize,
     style: TerminalStyle,
 ) -> String {
-    let readout = room
-        .status(t)
-        .map(|line| format!("   {}", scrub_touch_fragments(&line)))
-        .unwrap_or_default();
-    format!(
-        // Cursor home and erase-line are cursor control, not color, so they
-        // stay in both modes. The reset does not: the frame already ended one.
-        "\x1b[H{}{}  t = {t:.2}{readout}   (Ctrl+C to stop)\x1b[K\n",
-        watch_picture(room, t, width, height, style),
-        room.meta().title
-    )
+    watch_frame_with_inputs(room, t, width, height, style, &[], false)
 }
 
 /// The room's picture at `t`, with no cursor control of its own.
@@ -3982,6 +4112,7 @@ fn watch(
     era: numinous_core::Era,
     variation: u64,
     frames: Option<u64>,
+    mouse: bool,
     terminal: bool,
     journey: &mut Journey,
 ) -> ExitCode {
@@ -4007,7 +4138,9 @@ fn watch(
     let player = if mute { None } else { open_room_audio() };
     let frame_time = Duration::from_secs_f64(1.0 / fps.max(1.0));
     let motion = numinous_core::Motion::from_env();
-    let session = live::LiveSession::enter();
+    let (session, mouse_rx) = live::LiveSession::enter_with_mouse(mouse);
+    let mouse_active = mouse_rx.is_some();
+    let mut inputs: Vec<numinous_core::RoomInput> = Vec::new();
     let mut stdout = std::io::stdout();
     let mut t = 0.0f64;
     let mut frame = 0u64;
@@ -4015,10 +4148,19 @@ fn watch(
         if live::interrupted() {
             return live::end_live_view(session, &viewing_epilogue(room.as_ref(), journey));
         }
+        drain_mouse_inputs(mouse_rx.as_ref(), &mut inputs, width, height.div_ceil(2), t);
         let _ = write!(
             stdout,
             "{}",
-            live::live_frame(&watch_frame(room.as_ref(), t, width, height, style))
+            live::live_frame(&watch_frame_with_inputs(
+                room.as_ref(),
+                t,
+                width,
+                height,
+                style,
+                &inputs,
+                mouse_active
+            ))
         );
         let _ = stdout.flush();
         if let Some(player) = &player {
@@ -5254,17 +5396,43 @@ const PLAY_GAMES: &[&str] = &[
 
 /// One ASCII frame of a room and its status line, without clearing the screen.
 /// The live loop wraps this; a pipe uses [`play_samples`] instead.
-fn play_frame(room: &dyn Room, t: f64, width: usize, height: usize) -> String {
-    let status = room
-        .status(t)
-        .map(|readout| format!("   {}", scrub_touch_fragments(&readout)))
-        .unwrap_or_default();
+fn play_frame_with_inputs(
+    room: &dyn Room,
+    t: f64,
+    width: usize,
+    height: usize,
+    inputs: &[numinous_core::RoomInput],
+    mouse_active: bool,
+) -> String {
+    let status = if inputs.is_empty() {
+        room.status(t)
+    } else {
+        room.status_input(t, inputs)
+    }
+    .map(|readout| format!("   {}", scrub_touch_fragments(&readout)))
+    .unwrap_or_default();
+    let mut canvas = Canvas::new(width, height);
+    if inputs.is_empty() {
+        room.render(&mut canvas, t);
+    } else {
+        room.render_input(&mut canvas, t, inputs);
+    }
     let (lever, hint) = terminal_action_parts(room);
+    let stop_hint = if mouse_active {
+        "(click/drag to poke, Ctrl+C to stop)"
+    } else {
+        "(Ctrl+C to stop)"
+    };
     format!(
-        "{}\n[{}]  {lever}   t = {t:.2}{status}{hint}   (Ctrl+C to stop)\n",
-        play_picture(room, t, width, height),
+        "{}\n[{}]  {lever}   t = {t:.2}{status}{hint}   {stop_hint}\n",
+        canvas.to_text(),
         room.meta().title
     )
+}
+
+#[cfg(test)]
+fn play_frame(room: &dyn Room, t: f64, width: usize, height: usize) -> String {
+    play_frame_with_inputs(room, t, width, height, &[], false)
 }
 
 fn play_picture(room: &dyn Room, t: f64, width: usize, height: usize) -> String {
@@ -5308,6 +5476,7 @@ fn play(
     allow_hidden: bool,
     variation: u64,
     frames: Option<u64>,
+    mouse: bool,
     terminal: bool,
     journey: &mut Journey,
 ) -> ExitCode {
@@ -5329,7 +5498,9 @@ fn play(
     persist_progress_or_warn(&before, journey);
     let frame_time = Duration::from_secs_f64(1.0 / fps.max(1.0));
     let motion = numinous_core::Motion::from_env();
-    let session = live::LiveSession::enter();
+    let (session, mouse_rx) = live::LiveSession::enter_with_mouse(mouse);
+    let mouse_active = mouse_rx.is_some();
+    let mut inputs: Vec<numinous_core::RoomInput> = Vec::new();
     let mut stdout = std::io::stdout();
     let mut t = 0.0f64;
     let mut shown = 0u64;
@@ -5337,10 +5508,18 @@ fn play(
         if live::interrupted() {
             return live::end_live_view(session, &viewing_epilogue(room.as_ref(), journey));
         }
+        drain_mouse_inputs(mouse_rx.as_ref(), &mut inputs, width, height, t);
         let _ = write!(
             stdout,
             "{}",
-            live::live_frame(&play_frame(room.as_ref(), t, width, height))
+            live::live_frame(&play_frame_with_inputs(
+                room.as_ref(),
+                t,
+                width,
+                height,
+                &inputs,
+                mouse_active
+            ))
         );
         let _ = stdout.flush();
         shown += 1;

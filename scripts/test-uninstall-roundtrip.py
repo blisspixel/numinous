@@ -168,13 +168,15 @@ class ReleaseLookupTests(unittest.TestCase):
             (tools / "gh").chmod(0o700)
             if downloader == "curl":
                 fetch = (
-                    '[ "$1" = -fsSL ] && [ "$2" = -D ] && [ "$5" = -o ] || exit 90\n'
-                    'url="$4"; cat "$HEADERS" >"$3"\n'
+                    '[ "$1" = --proto ] && [ "$2" = "=https" ] && [ "$3" = --tlsv1.2 ]'
+                    ' && [ "$4" = -fsSL ] && [ "$5" = -D ] && [ "$8" = -o ] || exit 90\n'
+                    'url="$7"; cat "$HEADERS" >"$6"\n'
                 )
             else:
                 fetch = (
-                    '[ "$1" = -S ] && [ "$2" = -O ] || exit 90\n'
-                    'url="$4"; cat "$HEADERS" >&2\n'
+                    '[ "$1" = --https-only ] && [ "$2" = --secure-protocol=TLSv1_2 ]'
+                    ' && [ "$3" = -S ] && [ "$4" = -O ] || exit 90\n'
+                    'url="$6"; cat "$HEADERS" >&2\n'
                 )
                 headers = "".join("  " + line for line in headers.splitlines(keepends=True))
             script = tools / downloader

@@ -1,6 +1,6 @@
 //! Direct room study without player-state admission or mutation.
 
-use numinous_core::{echoable_id, room_by_id, study::StudyRequest};
+use numinous_core::{room_by_id, study::StudyRequest};
 
 pub(super) fn report(
     room_id: &str,
@@ -10,12 +10,7 @@ pub(super) fn report(
     json: bool,
 ) -> Result<String, String> {
     let request = StudyRequest::parse(locale, depth, block).map_err(|error| error.to_string())?;
-    let room = room_by_id(room_id).ok_or_else(|| {
-        format!(
-            "Unknown study room '{}'. Use numinous rooms for catalog ids.",
-            echoable_id(room_id)
-        )
-    })?;
+    let room = room_by_id(room_id).ok_or_else(|| crate::not_found_message(room_id))?;
     let response = request
         .read(room.as_ref())
         .map_err(|error| error.to_string())?;

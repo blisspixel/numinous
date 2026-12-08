@@ -179,13 +179,11 @@ pub(super) fn musicxml_block(
     spec: &SoundSpec,
     title: Option<&str>,
 ) -> Result<(Value, Value), String> {
-    let xml = spec.musicxml(title);
-    if xml.len() > MAX_WIRE_AUDIO_BYTES {
+    let Some(xml) = spec.musicxml_bounded(title, MAX_WIRE_AUDIO_BYTES) else {
         return Err(format!(
-            "One reply carries at most {MAX_WIRE_AUDIO_BYTES} bytes of MusicXML. This score would be {} bytes. Leave 'musicxml' off and read the notes.",
-            xml.len()
+            "One reply carries at most {MAX_WIRE_AUDIO_BYTES} bytes of MusicXML. Leave 'musicxml' off and read the notes."
         ));
-    }
+    };
     let described = json!({
         "mimeType": "application/vnd.recordare.musicxml+xml",
         "format": "musicxml-4.0-partwise",

@@ -199,12 +199,17 @@ impl Factor {
         if self.is_zero() || other.is_zero() {
             return Some(Self::zero());
         }
+        let pi_power = self.pi_power.checked_add(other.pi_power)?;
+        let e_power = self.e_power.checked_add(other.e_power)?;
+        if pi_power == i32::MIN || e_power == i32::MIN {
+            return None;
+        }
         Self {
             num: self.num.checked_mul(other.num)?,
             den: self.den.checked_mul(other.den)?,
             a_power: self.a_power.checked_add(other.a_power)?,
-            pi_power: self.pi_power.checked_add(other.pi_power)?,
-            e_power: self.e_power.checked_add(other.e_power)?,
+            pi_power,
+            e_power,
         }
         .reduced()
     }
@@ -927,5 +932,12 @@ mod tests {
             StudioScale::Continuous,
         );
         assert!(silent.notes.is_empty());
+    }
+
+    #[test]
+    fn extreme_constant_exponents_do_not_overflow_negation() {
+        let expr = parse("x / pi^1073741824 / pi^1073741824").expect("valid expr");
+        // Must cleanly refuse instead of panicking on i32::MIN negation.
+        let _ = GraphSlope::of_expression(&expr);
     }
 }

@@ -176,8 +176,8 @@ pub use font::{draw_text, text_width, wrap_text};
 pub use gauntlet::{
     GAUNTLET_BOMB_DIGITS, GAUNTLET_CHOICE_POINTS, GAUNTLET_MAX_WIRES, GAUNTLET_STAGES,
     GauntletAnswers, GauntletBombGrade, GauntletGrade, GauntletMunchGrade, GauntletPuzzle,
-    GauntletStageGrade, GauntletWireGrade, gauntlet_choice_grade, gauntlet_score_key,
-    gauntlet_total, gauntlet_wire_grade,
+    GauntletStageGrade, GauntletWireGrade, gauntlet_choice_grade, gauntlet_next_combo,
+    gauntlet_score_key, gauntlet_total, gauntlet_wire_grade,
 };
 pub use graph_slope::{GraphDerivative, GraphSlope, central_slope};
 pub use humor::{Joke, explain_joke, jokes};
@@ -228,10 +228,11 @@ pub use persistence::{
     correct_journal_file, correct_project_file, erase_journal_file, erase_local_state,
     erase_project_file, export_project_document_file, import_project_file, inspect_journal_file,
     inspect_local_state, keep_project_file, load_journal_file, load_journey_file,
-    load_scoreboard_file, lock_local_state, persist_app_preferences_file, persist_journey_delta,
-    read_app_preferences_file, read_app_preferences_snapshot, read_journey_file,
-    read_project_document_file, record_journal_file, record_score_file, remove_persisted_file,
-    resolve_local_state_paths, try_load_journal_file, try_load_project_file,
+    load_scoreboard_file, lock_local_state, open_regular_file_nofollow,
+    persist_app_preferences_file, persist_journey_delta, read_app_preferences_file,
+    read_app_preferences_snapshot, read_journey_file, read_project_document_file,
+    record_journal_file, record_score_file, remove_persisted_file, resolve_local_state_paths,
+    try_load_journal_file, try_load_project_file,
 };
 pub use photosensitivity::{
     DARK_CEILING, GENERAL_FLASH_DELTA, MAX_FLASHES_PER_SECOND, count_flashes, flashes_per_second,
@@ -330,8 +331,8 @@ pub use studio::{
     STUDIO_RECIPES, StudioCreation, StudioExperiment, StudioKind, StudioPlot, StudioProgram,
     StudioScale, adjacent_construction_creation, adjacent_studio_experiment, eval, eval_field,
     eval_field_named, eval_named, first_studio_construction, graph_and_slope_melody,
-    is_returning_home_transfer, parse, parse_field, pattern_grid_text, pattern_row,
-    piano_roll_text, plot_text, returning_home_transfer, studio_auto_recipe,
+    is_returning_home_transfer, normalized_graph_y, parse, parse_field, pattern_grid_text,
+    pattern_row, piano_roll_text, plot_text, returning_home_transfer, studio_auto_recipe,
     studio_construction_family, studio_experiment, studio_experiment_matching,
     studio_experiment_meta, studio_experiments_in, studio_recipe, studio_recipe_count, to_melody,
     to_melody_with_scale, to_melody_with_scale_named, uses_field_vocabulary,

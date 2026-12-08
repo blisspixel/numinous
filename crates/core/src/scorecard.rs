@@ -232,7 +232,7 @@ pub fn catalog_scorecard_json(card: &CatalogScorecard) -> String {
             row.lit_pixels,
             row.poke_changed_pixels,
             row.regional_flash_warning,
-            row.appearance_signature,
+            escape_json(&row.appearance_signature),
         );
     }
     out.push_str("  ]\n");
@@ -255,6 +255,14 @@ fn escape_json(raw: &str) -> String {
         match ch {
             '"' => out.push_str("\\\""),
             '\\' => out.push_str("\\\\"),
+            '\u{0008}' => out.push_str("\\b"),
+            '\u{000C}' => out.push_str("\\f"),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            c if (c as u32) < 0x20 => {
+                let _ = write!(out, "\\u{:04x}", c as u32);
+            }
             other => out.push(other),
         }
     }

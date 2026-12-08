@@ -113,11 +113,11 @@ fn paint_samples(
     ymax: f64,
     mark: char,
 ) {
-    let yspan = (ymax - ymin).max(1e-9);
     let mut previous = None;
     for (column, value) in points {
         let x = *column as i32;
-        let y = (top + (1.0 - (value - ymin) / yspan) * plot_height) as i32;
+        let norm = numinous_core::normalized_graph_y(*value, ymin, ymax);
+        let y = (top + (1.0 - norm) * plot_height) as i32;
         if let Some((previous_x, previous_y)) = previous
             && previous_x + 1 == x
         {

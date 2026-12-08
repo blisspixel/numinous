@@ -272,8 +272,12 @@ def tag_revision(tag: str) -> str:
     if len(target) != 2:
         raise GateError(f"{tag} did not resolve to an object")
     sha, kind = target
+    if not re.fullmatch(r"[0-9a-f]{40}", sha):
+        raise GateError(f"{tag} resolved to an invalid object hash")
     if kind == "commit":
         return sha
+    if kind != "tag":
+        raise GateError(f"{tag} resolved to unsupported object type {kind}")
     peeled = run(
         [
             "gh", "api", f"repos/{REPOSITORY}/git/tags/{sha}",
@@ -330,12 +334,17 @@ def gate(tag: str, archive: Path, checksum: Path, skip_download: bool) -> list[C
     )
 
     checks.extend(verify_integrity(archive, checksum))
+    checks.extend(verify_integrity(track, track_sum))
     if not all(check.passed for check in checks):
         # Nothing unpacks an archive whose bytes are unproven.
         return checks
 
     revision = tag_revision(tag)
     checks.append(verify_provenance(tag, archive, revision))
+    checks.append(verify_provenance(tag, track, revision))
+    if not all(check.passed for check in checks):
+        # Nothing unpacks or executes an archive whose provenance is unproven.
+        return checks
 
     checks.append(
         delegate(

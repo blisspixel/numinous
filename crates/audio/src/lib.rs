@@ -197,6 +197,17 @@ impl AudioContext {
     /// Returns an error string if the stream cannot be built or started, or if
     /// the device uses an unsupported sample format.
     pub fn play_tone(&self, frequency: f32, seconds: f32) -> Result<(), String> {
+        const MAX_TONE_SECONDS: f32 = 60.0;
+        if !frequency.is_finite() || frequency <= 0.0 {
+            return Err("tone frequency must be finite and positive".to_string());
+        }
+        if !seconds.is_finite() || seconds < 0.0 || seconds > MAX_TONE_SECONDS {
+            return Err(format!(
+                "tone duration must be finite and between 0 and {MAX_TONE_SECONDS} seconds"
+            ));
+        }
+        let duration = std::time::Duration::try_from_secs_f32(seconds)
+            .map_err(|_| "invalid tone duration".to_string())?;
         validate_output_dimensions(self.sample_rate(), self.channels())?;
         let sample_rate = self.sample_rate() as f32;
         let channels = self.channels() as usize;
@@ -248,7 +259,7 @@ impl AudioContext {
         stream
             .play()
             .map_err(|e| format!("could not start stream: {e}"))?;
-        std::thread::sleep(std::time::Duration::from_secs_f32(seconds.max(0.0)));
+        std::thread::sleep(duration);
         Ok(())
     }
 }

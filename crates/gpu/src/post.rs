@@ -502,16 +502,22 @@ impl SensoryPostRenderer {
             Some(resources)
                 if resources.post.layout.width == width && resources.post.layout.height == height
         );
-        if recreate {
-            self.resources = Some(OffscreenResources::new(
-                &device,
-                &self.pipelines,
-                &self.sampler,
-                layout,
-                self.capabilities.timestamp_queries,
-            ));
+        let result = capture_device_errors(&device, || {
+            if recreate {
+                self.resources = Some(OffscreenResources::new(
+                    &device,
+                    &self.pipelines,
+                    &self.sampler,
+                    layout,
+                    self.capabilities.timestamp_queries,
+                ));
+            }
+            self.process_frame(&device, rgba)
+        });
+        if result.is_err() {
+            self.resources = None;
         }
-        capture_device_errors(&device, || self.process_frame(&device, rgba))
+        result
     }
 
     fn process_frame(
@@ -718,12 +724,15 @@ impl<'window> SensorySurfaceRenderer<'window> {
     /// # Errors
     /// Returns an error when the dimensions exceed the product or device limit.
     pub fn resize(&mut self, width: u32, height: u32) -> Result<(), RenderError> {
-        PostLayout::validate(width, height, &self.context.device.limits())?;
+        let device = self.context.device.clone();
+        PostLayout::validate(width, height, &device.limits())?;
         self.config.width = width;
         self.config.height = height;
-        self.surface.configure(&self.context.device, &self.config);
         self.resources = None;
-        Ok(())
+        capture_device_errors(&device, || {
+            self.surface.configure(&device, &self.config);
+            Ok(())
+        })
     }
 
     /// Render a host sRGB RGBA frame directly into the next swapchain texture.
@@ -732,11 +741,8 @@ impl<'window> SensorySurfaceRenderer<'window> {
     /// Returns a typed error for invalid input, unsupported dimensions, or a
     /// surface that is temporarily or permanently unavailable.
     pub fn present_rgba(&mut self, rgba: &[u8]) -> Result<SensorySurfaceFrame, RenderError> {
-        let layout = PostLayout::validate(
-            self.config.width,
-            self.config.height,
-            &self.context.device.limits(),
-        )?;
+        let device = self.context.device.clone();
+        let layout = PostLayout::validate(self.config.width, self.config.height, &device.limits())?;
         if rgba.len() != layout.tight_byte_len {
             return Err(RenderError::InvalidInputLength {
                 expected: layout.tight_byte_len,
@@ -749,16 +755,22 @@ impl<'window> SensorySurfaceRenderer<'window> {
                 if resources.layout.width == layout.width
                     && resources.layout.height == layout.height
         );
-        if recreate {
-            self.resources = Some(PostResources::new(
-                &self.context.device,
-                &self.pipelines,
-                &self.sampler,
-                layout,
-                false,
-            ));
+        let result = capture_device_errors(&device, || {
+            if recreate {
+                self.resources = Some(PostResources::new(
+                    &device,
+                    &self.pipelines,
+                    &self.sampler,
+                    layout,
+                    false,
+                ));
+            }
+            self.present_frame(rgba)
+        });
+        if matches!(result, Err(RenderError::Device(_))) {
+            self.resources = None;
         }
-        self.present_frame(rgba)
+        result
     }
 
     fn present_frame(&mut self, rgba: &[u8]) -> Result<SensorySurfaceFrame, RenderError> {
@@ -1077,9 +1089,9 @@ fn read_mapped_buffer(
         buffer.unmap();
         return Err(error);
     }
-    let bytes = {
-        let mapped = slice.get_mapped_range().map_err(RenderError::MapRange)?;
-        copy_mapped_bytes(&mapped, mapped.len())
+    let bytes = match slice.get_mapped_range() {
+        Ok(mapped) => copy_mapped_bytes(&mapped, mapped.len()),
+        Err(error) => Err(RenderError::MapRange(error)),
     };
     buffer.unmap();
     bytes

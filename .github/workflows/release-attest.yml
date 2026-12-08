@@ -130,8 +130,9 @@ jobs:
             dist/*.zip
       - name: Stage provenance bundle
         shell: bash
+        env:
+          bundle: ${{ steps.attest-build.outputs.bundle-path }}
         run: |
-          bundle='${{ steps.attest-build.outputs.bundle-path }}'
           test -s "$bundle"
           cp -- "$bundle" "dist/numinous-${GITHUB_REF_NAME}-provenance.jsonl"
           test -s "dist/numinous-${GITHUB_REF_NAME}-provenance.jsonl"
@@ -146,8 +147,9 @@ jobs:
           sbom-path: dist/numinous-${{ github.ref_name }}-sbom.spdx.json
       - name: Stage SBOM attestation bundle
         shell: bash
+        env:
+          bundle: ${{ steps.attest-sbom.outputs.bundle-path }}
         run: |
-          bundle='${{ steps.attest-sbom.outputs.bundle-path }}'
           test -s "$bundle"
           cp -- "$bundle" "dist/numinous-${GITHUB_REF_NAME}-sbom-attestation.jsonl"
           test -s "dist/numinous-${GITHUB_REF_NAME}-sbom-attestation.jsonl"

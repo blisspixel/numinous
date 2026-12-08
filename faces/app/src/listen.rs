@@ -215,8 +215,8 @@ impl App {
     /// - `Esc` opens the Cabinet without stopping music.
     /// - `Left`/`Right`/`A`/`D` and `1`/`2`/`3` switch presets live.
     /// - `V` cycles the visualizer source (Room Bed / Output Mix / OS Loopback).
-    /// - `R` / `]` cycle radio station or skip track inside Listen.
-    /// - `M` / `-` / `=` stay on normal mute/volume controls.
+    /// - `R` / `Y` cycle the radio station and `N` skips tracks inside Listen.
+    /// - `F` toggles fullscreen and `M` / `-` / `=` stay on normal mute/volume controls.
     /// - `Space` / `Enter` or other play keys hand off into Play without stopping music.
     pub(super) fn listen_key(&mut self, key: &Key) -> bool {
         if self.listen.is_none() {
@@ -228,6 +228,29 @@ impl App {
                 self.open_home_menu();
                 true
             }
+            Key::Named(
+                NamedKey::Shift
+                | NamedKey::Control
+                | NamedKey::Alt
+                | NamedKey::Super
+                | NamedKey::Meta
+                | NamedKey::CapsLock
+                | NamedKey::NumLock
+                | NamedKey::ScrollLock
+                | NamedKey::PrintScreen
+                | NamedKey::F1
+                | NamedKey::F2
+                | NamedKey::F3
+                | NamedKey::F4
+                | NamedKey::F5
+                | NamedKey::F6
+                | NamedKey::F7
+                | NamedKey::F8
+                | NamedKey::F9
+                | NamedKey::F10
+                | NamedKey::F11
+                | NamedKey::F12,
+            ) => false,
             Key::Named(NamedKey::ArrowRight) => {
                 self.switch_listen_preset(1);
                 true
@@ -271,21 +294,21 @@ impl App {
                 }
                 true
             }
-            Key::Character(ref c) if c.as_str() == "r" => {
+            Key::Character(ref c) if matches!(c.as_str(), "r" | "y") => {
                 self.cycle_radio();
                 if !self.save_warning_showing() {
                     self.banner = None;
                 }
                 true
             }
-            Key::Character(ref c) if c.as_str() == "]" => {
+            Key::Character(ref c) if c.as_str() == "n" => {
                 self.skip_radio_track();
                 if !self.save_warning_showing() {
                     self.banner = None;
                 }
                 true
             }
-            Key::Character(ref c) if matches!(c.as_str(), "m" | "-" | "=" | "+") => false,
+            Key::Character(ref c) if matches!(c.as_str(), "m" | "-" | "=" | "+" | "f") => false,
             _ => {
                 self.take_over_from_listen();
                 false
@@ -295,7 +318,7 @@ impl App {
 
     /// Handle gamepad input while Listen is active.
     pub(super) fn listen_gamepad(&mut self, command: gamepad::Command) -> bool {
-        if self.listen.is_none() {
+        if !self.listen_active() || self.study.is_some() || self.console.is_open() {
             return false;
         }
         match command {
@@ -315,6 +338,28 @@ impl App {
                 self.cycle_radio();
                 if !self.save_warning_showing() {
                     self.banner = None;
+                }
+                true
+            }
+            gamepad::Command::Faster => {
+                self.skip_radio_track();
+                if !self.save_warning_showing() {
+                    self.banner = None;
+                }
+                true
+            }
+            gamepad::Command::CycleEra => {
+                self.cycle_visualizer_source();
+                if !self.save_warning_showing() {
+                    self.banner = None;
+                }
+                if let Some(preset) = self.listen.as_ref().map(|p| p.display.preset()) {
+                    let label = self.format_listen_label(preset, self.visualizer_source);
+                    if let Some(play) = self.listen.as_mut() {
+                        play.label = label;
+                        play.last_source = self.visualizer_source;
+                        play.display.notify_label_change();
+                    }
                 }
                 true
             }
@@ -480,9 +525,19 @@ mod tests {
         app.audio_program = crate::audio_state::Program::Radio;
 
         app.start_listen();
+        assert!(!app.listen_key(&Key::Named(NamedKey::Shift)));
+        assert!(!app.listen_key(&Key::Named(NamedKey::Alt)));
+        assert!(app.listen.is_some(), "modifier keys must not exit Listen");
+        assert!(app.listen_key(&Key::Character("n".into())));
+        assert!(app.listen.is_some(), "N track skip stays inside Listen");
         assert!(app.listen_key(&Key::Named(NamedKey::Escape)));
         assert!(app.menu.is_open());
         assert!(Arc::ptr_eq(&app.radio_track, &track));
+        // Gamepad must not hijack Cabinet navigation while menu is open over Listen.
+        assert!(!app.listen_gamepad(crate::gamepad::Command::Left));
+        assert!(!app.listen_gamepad(crate::gamepad::Command::Menu));
+        assert!(!app.listen_gamepad(crate::gamepad::Command::PrimaryDown));
+        assert!(app.listen.is_some());
 
         app.close_menu();
         app.begin_pointer_at((0.5, 0.5));

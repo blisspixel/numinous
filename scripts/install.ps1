@@ -536,12 +536,22 @@ function Get-SoundtrackContentHash([string]$Root) {
 }
 
 function Assert-SafeArchiveMembers([string]$ArchivePath, [string]$ExpectedRoot) {
+    $verbose = @(& tar -tvzf $ArchivePath)
+    if ($LASTEXITCODE -ne 0 -or $verbose.Count -eq 0) {
+        Fail 'the release tar archive could not be inspected.'
+    }
+    foreach ($entry in $verbose) {
+        if ($entry -notmatch '^[-d]' -or $entry.Contains(' -> ') -or $entry.Contains(' link to ')) {
+            Fail 'the release tar archive contains a non-file or link member.'
+        }
+    }
     $members = @(& tar -tzf $ArchivePath)
     if ($LASTEXITCODE -ne 0 -or $members.Count -eq 0) {
         Fail 'the release tar archive could not be listed.'
     }
     foreach ($member in $members) {
         if ($member.Contains('\') -or $member.Contains('//') -or
+            $member -notmatch '^[A-Za-z0-9._/-]+$' -or
             @($member -split '/' | Where-Object { $_ -in @('.', '..') }).Count -ne 0 -or
             -not ($member -ceq $ExpectedRoot -or $member.StartsWith("$ExpectedRoot/"))) {
             Fail 'the release tar archive contains an unsafe member path.'
@@ -555,7 +565,7 @@ function Assert-SafeZipMembers([string]$ArchivePath, [string]$ExpectedRoot) {
     try {
         if ($archive.Entries.Count -eq 0) { Fail 'the release ZIP archive is empty.' }
         $seen = New-Object 'Collections.Generic.HashSet[string]' `
-            ([StringComparer]::Ordinal)
+            ([StringComparer]::OrdinalIgnoreCase)
         [long]$totalLength = 0
         foreach ($entry in $archive.Entries) {
             $name = $entry.FullName
@@ -2178,7 +2188,7 @@ function Copy-ReleaseFile(
 function Get-ReleaseRevision([string]$Tag) {
     $url = "$RepoApiUrl/git/ref/tags/$Tag"
     for ($depth = 0; $depth -lt 8; $depth++) {
-        $response = Invoke-RestMethod -Headers @{ 'User-Agent' = 'numinous-installer' } -Uri $url
+        $response = Invoke-RestMethod -UseBasicParsing -Headers @{ 'User-Agent' = 'numinous-installer' } -Uri $url
         $revision = $response.object.sha
         if ($revision -cnotmatch '^[0-9a-f]{40}$') {
             Fail 'the release tag has an invalid Git object.'
@@ -2503,6 +2513,12 @@ function Install-Binaries(
     [string]$BinarySourceDir = (Join-Path $SrcDir 'target\release'),
     [string]$RadioSource = (Join-Path $SrcDir 'assets\radio')
 ) {
+    if (Test-Path -LiteralPath $BinDir) {
+        $binItem = Get-Item -LiteralPath $BinDir -Force
+        if (($binItem.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) {
+            Fail 'the bin directory inside NUMINOUS_HOME is a reparse point; refusing to write through it.'
+        }
+    }
     New-Item -ItemType Directory -Force -Path $BinDir | Out-Null
     Protect-InstallDirectory $BinDir
     Assert-BinaryDestinationsReplaceable
@@ -2540,6 +2556,13 @@ function Install-Numinous {
         Build-Numinous
         Install-Binaries
     } else {
+        if (Test-Path -LiteralPath $BinDir) {
+            $binItem = Get-Item -LiteralPath $BinDir -Force
+            if (($binItem.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) {
+                Fail 'the bin directory inside NUMINOUS_HOME is a reparse point; refusing to update through it.'
+            }
+            Assert-BinaryDestinationsReplaceable
+        }
         Install-LatestRelease
         Install-Binaries (Join-Path $SrcDir 'bin') (Join-Path $SoundtrackDir 'radio')
     }
@@ -2638,11 +2661,18 @@ try {
     if ($DeleteInstaller) {
         try {
             $candidate = [IO.Path]::GetFullPath($DeleteInstaller)
-            $temporaryRoot = [IO.Path]::GetFullPath($env:TEMP).TrimEnd('\') + '\'
+            $parentDir = [IO.Path]::GetDirectoryName($candidate)
+            $temporaryRoot = [IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd('\')
             $name = [IO.Path]::GetFileName($candidate)
-            if ($candidate.StartsWith($temporaryRoot, [StringComparison]::OrdinalIgnoreCase) -and
-                $name -match '^numinous-update-[0-9a-f]{32}\.ps1$') {
-                Remove-Item -LiteralPath $candidate -Force -ErrorAction SilentlyContinue
+            if ($parentDir -and
+                [string]::Equals($parentDir.TrimEnd('\'), $temporaryRoot, [StringComparison]::OrdinalIgnoreCase) -and
+                $name -match '^numinous-update-[0-9a-f]{32}\.ps1$' -and
+                (Test-Path -LiteralPath $candidate -PathType Leaf)) {
+                $item = Get-Item -LiteralPath $candidate -Force -ErrorAction SilentlyContinue
+                if ($item -and -not $item.PSIsContainer -and
+                    -not ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+                    Remove-Item -LiteralPath $candidate -Force -ErrorAction SilentlyContinue
+                }
             }
         } catch {}
     }

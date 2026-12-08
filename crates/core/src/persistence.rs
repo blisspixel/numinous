@@ -1575,13 +1575,16 @@ pub(crate) fn append_local_file_bounded(
     file.write_all(bytes)
 }
 
+/// Maximum bytes permitted in the local diagnostic crash log before refusing appends.
+const MAX_CRASH_LOG_FILE_BYTES: u64 = 1024 * 1024;
+
 /// Append a diagnostic entry using the same lock and private-file policy as
 /// player state. On Unix, new and existing files are restricted to their owner
 /// before writing. A symlink is refused, so that restriction and the appended
 /// bytes never apply to the link's target. Other platforms retain the
 /// containing directory's ACL policy.
 pub fn append_crash_log_file(path: &Path, entry: &str) -> io::Result<()> {
-    append_local_file_bounded(path, entry.as_bytes(), u64::MAX)
+    append_local_file_bounded(path, entry.as_bytes(), MAX_CRASH_LOG_FILE_BYTES)
 }
 
 fn symlink_state_error(path: &Path) -> io::Error {
@@ -1609,21 +1612,36 @@ fn reject_private_append_path(path: &Path) -> io::Result<()> {
     }
 }
 
+#[cfg(unix)]
+const fn unix_o_nofollow_flag() -> i32 {
+    // Do not follow a final symlink. Linux/Android O_NOFOLLOW varies by
+    // architecture (0x8000 on arm/aarch64/powerpc/powerpc64, 0x20000 on
+    // x86/x86_64/riscv/s390x/loongarch64). macOS and iOS use 0x0100.
+    if cfg!(any(target_os = "linux", target_os = "android")) {
+        if cfg!(any(
+            target_arch = "arm",
+            target_arch = "aarch64",
+            target_arch = "powerpc",
+            target_arch = "powerpc64"
+        )) {
+            0x8000
+        } else {
+            0x20000
+        }
+    } else if cfg!(any(target_os = "macos", target_os = "ios")) {
+        0x0100
+    } else {
+        0
+    }
+}
+
 fn open_private_append(path: &Path) -> io::Result<File> {
     let mut options = private_file_options();
     options.create(true).read(true).append(true);
     #[cfg(unix)]
     {
         use std::os::unix::fs::OpenOptionsExt;
-        // Do not follow a final symlink. Linux and Android use 0x20000.
-        // macOS and iOS use 0x0100. Other Unix targets keep the metadata refusal.
-        let no_follow = if cfg!(any(target_os = "linux", target_os = "android")) {
-            0x20000
-        } else if cfg!(any(target_os = "macos", target_os = "ios")) {
-            0x0100
-        } else {
-            0
-        };
+        let no_follow = unix_o_nofollow_flag();
         if no_follow != 0 {
             options.custom_flags(no_follow);
         }
@@ -1770,6 +1788,62 @@ pub(crate) fn open_regular_file(path: &Path) -> io::Result<File> {
     #[cfg(target_os = "macos")]
     std::os::unix::fs::OpenOptionsExt::custom_flags(&mut options, 0x0004);
     let file = options.open(path)?;
+    require_regular(path, &file.metadata()?)?;
+    Ok(file)
+}
+
+/// Open a regular file for bounded reads without following symlinks at the leaf.
+///
+/// Rejects symlinks, FIFOs, sockets, and devices without blocking on Unix FIFOs.
+///
+/// # Errors
+/// Returns an I/O error if `path` is missing, is a symlink or non-regular file,
+/// or cannot be opened for reading.
+pub fn open_regular_file_nofollow(path: &Path) -> io::Result<File> {
+    let link_meta = fs::symlink_metadata(path)?;
+    if link_meta.file_type().is_symlink() {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            format!("refusing symlinked file {}", path.display()),
+        ));
+    }
+    require_regular(path, &link_meta)?;
+    let mut options = OpenOptions::new();
+    options.read(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        #[cfg(all(
+            target_os = "linux",
+            any(target_arch = "x86_64", target_arch = "aarch64")
+        ))]
+        let nonblock = 0o4000;
+        #[cfg(target_os = "macos")]
+        let nonblock = 0x0004;
+        #[cfg(not(any(
+            target_os = "macos",
+            all(
+                target_os = "linux",
+                any(target_arch = "x86_64", target_arch = "aarch64")
+            )
+        )))]
+        let nonblock = 0;
+        let flags = unix_o_nofollow_flag() | nonblock;
+        if flags != 0 {
+            options.custom_flags(flags);
+        }
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt;
+        options.custom_flags(0x0020_0000);
+    }
+    let file = match options.open(path) {
+        Ok(file) => file,
+        Err(error) if is_eloop(&error) => return Err(symlink_state_error(path)),
+        Err(error) => return Err(error),
+    };
+    let file = reject_reparse_point(path, file)?;
     require_regular(path, &file.metadata()?)?;
     Ok(file)
 }
@@ -2172,7 +2246,16 @@ fn process_may_be_running(pid: u32) -> bool {
     if pid == std::process::id() {
         return true;
     }
-    let Ok(output) = std::process::Command::new("tasklist")
+    let Some(system_root) = std::env::var_os("SystemRoot") else {
+        return true;
+    };
+    let tasklist = PathBuf::from(system_root)
+        .join("System32")
+        .join("tasklist.exe");
+    if !tasklist.is_file() {
+        return true;
+    }
+    let Ok(output) = std::process::Command::new(tasklist)
         .args(["/FI", &format!("PID eq {pid}"), "/FO", "CSV", "/NH"])
         .output()
     else {
@@ -2191,7 +2274,7 @@ fn process_may_be_running(pid: u32) -> bool {
         return true;
     }
     let selection = format!("{pid},{own_pid}");
-    let Ok(output) = std::process::Command::new("ps")
+    let Ok(output) = std::process::Command::new("/bin/ps")
         .args(["-p", &selection, "-o", "pid="])
         .env("LC_ALL", "C")
         .output()
@@ -5096,6 +5179,34 @@ mod tests {
             .expect_err("future capsule fails closed");
         assert!(future_err.contains("newer Numinous"), "{future_err}");
 
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn open_private_append_rejects_symlink_at_kernel_level() {
+        use std::os::unix::fs::symlink;
+        let root = temp_file("open_private_append_symlink");
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).expect("temp dir");
+        let target = root.join("target.log");
+        std::fs::write(&target, b"original\n").expect("write target");
+        let link = root.join("link.log");
+        symlink(&target, &link).expect("create symlink");
+        let err = super::open_private_append(&link).expect_err("O_NOFOLLOW must reject symlink");
+        assert_eq!(
+            err.kind(),
+            io::ErrorKind::InvalidData,
+            "kernel O_NOFOLLOW must map ELOOP via symlink_state_error (InvalidData), got {err:?}"
+        );
+        assert!(
+            err.to_string().contains("symlink"),
+            "error should identify symlink refusal, got {err}"
+        );
+        assert_eq!(
+            std::fs::read(&target).expect("target intact"),
+            b"original\n"
+        );
         let _ = std::fs::remove_dir_all(&root);
     }
 }

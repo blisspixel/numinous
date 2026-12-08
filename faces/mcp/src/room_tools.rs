@@ -161,7 +161,11 @@ pub(super) fn note_name(freq: f32) -> String {
     const NAMES: [&str; 12] = [
         "A", "A#", "B", "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#",
     ];
-    let semitones_from_a4 = (12.0 * (freq / 440.0).log2()).round() as i64;
+    let log_ratio = (f64::from(freq) / 440.0).log2();
+    if !log_ratio.is_finite() {
+        return "-".to_string();
+    }
+    let semitones_from_a4 = (12.0 * log_ratio).round() as i64;
     let index = semitones_from_a4.rem_euclid(12) as usize;
     // A4 is nine semitones above C4; convert to octave numbering.
     let octave = 4 + (semitones_from_a4 + 9).div_euclid(12);
@@ -478,10 +482,14 @@ pub(super) fn reveal_room_tool_for_journey(
         Some(room) => {
             let room_id = room.meta().id;
             if !journey.explanation_open(room_id) {
-                return tool_error(if numinous_core::is_engineered_aha_room(room_id) {
-                    "This explanation is still closed. Play the room, commit its wager, then call play_room with aha_summon true."
+                return tool_error(&if numinous_core::is_engineered_aha_room(room_id) {
+                    format!(
+                        "This explanation is still closed. Play the room, commit its wager, then call play_room with aha_summon true. (Or call study_room with {{\"room\": \"{room_id}\"}} anytime for ungated reading.)"
+                    )
                 } else {
-                    "This explanation is still closed. Play the room once, then ask reveal_room again."
+                    format!(
+                        "This explanation is still closed. Play the room once, then ask reveal_room again. (Or call study_room with {{\"room\": \"{room_id}\"}} anytime for ungated reading.)"
+                    )
                 });
             }
             let cut0_by_boon = journey.chosen.contains(&format!("cut:{room_id}:0"));
@@ -580,14 +588,31 @@ pub(super) fn play_room_tool_for_journey(args: &Value, journey: &numinous_core::
     };
     let canonical_id = numinous_core::canonical_room_id(id);
     let t = args.get("t").and_then(Value::as_f64).unwrap_or(0.0);
-    let width = args
+    if !t.is_finite() || !(0.0..=1.0).contains(&t) {
+        return tool_error("Argument 't' must be finite and in [0, 1].");
+    }
+    let Some(width) = args
         .get("width")
         .and_then(Value::as_u64)
-        .unwrap_or(DEFAULT_WIDTH) as usize;
-    let height = args
+        .unwrap_or(DEFAULT_WIDTH)
+        .try_into()
+        .ok()
+    else {
+        return tool_error(&format!(
+            "Canvas size must be between 1x1 and {MAX_TOOL_WIDTH}x{MAX_TOOL_HEIGHT}."
+        ));
+    };
+    let Some(height) = args
         .get("height")
         .and_then(Value::as_u64)
-        .unwrap_or(DEFAULT_HEIGHT) as usize;
+        .unwrap_or(DEFAULT_HEIGHT)
+        .try_into()
+        .ok()
+    else {
+        return tool_error(&format!(
+            "Canvas size must be between 1x1 and {MAX_TOOL_WIDTH}x{MAX_TOOL_HEIGHT}."
+        ));
+    };
     // Schema validation is the primary gate; this rejects hostile sizes if a
     // future call path ever reaches the tool without the catalog check.
     if !(1..=MAX_TOOL_WIDTH as usize).contains(&width)

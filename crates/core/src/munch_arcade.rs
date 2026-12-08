@@ -225,7 +225,21 @@ impl Arcade {
             self.spawn_vexations();
             return Turn::Cleared;
         }
+        if self.vexations.iter().any(|v| v.cell == self.muncher) {
+            return self.resolve_capture();
+        }
         Turn::Going
+    }
+
+    fn resolve_capture(&mut self) -> Turn {
+        self.lives = self.lives.saturating_sub(1);
+        if self.lives == 0 {
+            return Turn::Over;
+        }
+        // Respawn at the far corner; the spirits scatter afresh.
+        self.muncher = CELLS - 1;
+        self.spawn_vexations();
+        Turn::Caught
     }
 
     /// The spirits' half alone: every Vexation steps; contact is judged.
@@ -267,14 +281,7 @@ impl Arcade {
             }
         }
         if caught {
-            self.lives -= 1;
-            if self.lives == 0 {
-                return Turn::Over;
-            }
-            // Respawn at the far corner; the spirits scatter afresh.
-            self.muncher = CELLS - 1;
-            self.spawn_vexations();
-            return Turn::Caught;
+            return self.resolve_capture();
         }
         Turn::Going
     }
@@ -298,11 +305,13 @@ pub fn board_text(run: &Arcade) -> String {
     for row in 0..ROWS {
         for col in 0..COLS {
             let cell = row * COLS + col;
+            let is_eaten = run.eaten.get(cell).copied().unwrap_or(false);
+            let number = run.board.numbers.get(cell).copied().unwrap_or(0);
             if cell == run.muncher {
-                if run.eaten[cell] {
+                if is_eaten {
                     out.push_str("[@]");
                 } else {
-                    out.push_str(&format!("[{:>2}@]", run.board.numbers[cell]));
+                    out.push_str(&format!("[{number:>2}@]"));
                 }
             } else if let Some(vex) = run.vexations.iter().find(|vex| vex.cell == cell) {
                 let mind = match vex.mind {
@@ -311,10 +320,10 @@ pub fn board_text(run: &Arcade) -> String {
                     Mind::Editor => "e",
                 };
                 out.push_str(&format!("[{mind}]"));
-            } else if run.eaten[cell] {
+            } else if is_eaten {
                 out.push_str("[ ]");
             } else {
-                out.push_str(&format!("[{:>2}]", run.board.numbers[cell]));
+                out.push_str(&format!("[{number:>2}]"));
             }
         }
         out.push('\n');

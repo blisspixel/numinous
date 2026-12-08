@@ -47,7 +47,8 @@ coverage-sensitive paths:
 ## Standards and House Style
 
 - `#![forbid(unsafe_code)]`, zero Clippy warnings, zero rustdoc warnings, and
-  80%+ line coverage across the workspace.
+  80%+ line coverage across the workspace (excluding GPU/audio device loops and
+  the App event loop per `.github/workflows/ci.yml`).
 - Distinguish Built, Measured, Observed, Designed, and Hypothesis per
   [docs/RESEARCH.md](docs/RESEARCH.md).
 - House style (`scripts/check-style.sh` / `.ps1` and

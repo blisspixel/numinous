@@ -5,6 +5,148 @@ project uses evidence-labeled milestones (see [ROADMAP.md](docs/ROADMAP.md)), no
 
 ## [Unreleased]
 
+## [0.5.0-alpha.17] - 2026-12-08
+
+### Added
+- **OKLab lightness-preserving `MarkRole::Hot` lift (`#516`):**
+  `crates/core/src/raster.rs` lifts clipped warm-orange accents in OKLab
+  lightness when naive `1.7x` scaling folds `Idea`/`Hot` under dichromacy,
+  retiring all five remaining accent-fold rooms (`julia`, `kaprekar`,
+  `landauer`, `logistic-cobweb`, `van-der-pol`) to zero across all 356 catalog
+  rooms (locked in `docs/evidence/color-independence.json`).
+- **Deterministic looping APNG plates (`#517`):**
+  `faces/app/examples/screens.rs` generates three WCAG-budget-verified
+  (`<= 3.0 flashes/sec`) 16-frame 8 fps APNG loops (`times-tables-loop.png`,
+  `lorenz-loop.png`, `double-pendulum-loop.png`) displayed in `docs/VISUALS.md`
+  while keeping `README.md` at three static screenshots.
+- **Opt-in SGR 1006 terminal mouse poking (`#518`):** `numinous play --mouse`
+  and `numinous watch --mouse` decode SGR 1006 primary press/drag/release
+  events into shared `numinous_core::RoomInput` pokes with safe `rustix`
+  termios handling and guaranteed `DISABLE_MOUSE` teardown on exit, Ctrl+C,
+  SIGTERM, and panic.
+- **CLI and App Console QoL:** added `--query <text>` substring filtering to
+  `numinous rooms` (composable with `--wing` and `--json`), added `vibe` and
+  `listen` commands plus `Tab` room-ID completion to the App Console, and added
+  `numinous completion powershell`.
+
+### Security
+- Fixed Linux/Android ARM, ARM64, PowerPC, and PowerPC64 `O_NOFOLLOW` flag
+  (`0x8000` on `arm`/`aarch64`/`powerpc`/`powerpc64`, `0x20000` on
+  `x86`/`x86_64`), added `numinous_core::open_regular_file_nofollow` with
+  Windows `FILE_FLAG_OPEN_REPARSE_POINT` + Unix `O_NOFOLLOW | O_NONBLOCK`,
+  resolved absolute `/bin/ps` and `%SystemRoot%\System32\tasklist.exe` paths in
+  stale-lock recovery, and capped `append_crash_log_file` at 1 MiB.
+- Hardened `scripts/install.sh` (symlink/non-directory `$BINARY_PATH`/`$BIN_DIR`
+  checks across both online and download-first paths and binary publishing,
+  `tar -tvzf` member validation, `mkdir -m 700`, HTTPS + TLS 1.2) and
+  `scripts/install.ps1` (tar member checks, exact temp-dir non-reparse
+  `-DeleteInstaller`, pre-mutation binary replaceability, case-insensitive ZIP
+  duplicate detection, `-UseBasicParsing`).
+- Hardened `scripts/clean-machine-release.py` (abort before delegating on
+  provenance failure, verify soundtrack integrity and provenance, validate tag
+  SHA and object type before peeling), CLI updater atomic Unix `0o700` file
+  creation, `open_regular_file_nofollow` bounded reads in CLI `project.rs`,
+  install markers, and `.env`, `symlink_metadata` in `radio_cache.rs`,
+  `score_key_is_sane` + `terminal_safe` score output, `ProjectEvidence::Receipt`
+  `numinous-result` source enforcement and `receipt:` subject spoofing guard,
+  and strict typed optional fields in MCP `encounter.rs`.
+- Scoped write permissions in `.github/workflows/dependency-auto-merge.yml` to
+  the `auto-merge` job, and moved bundle paths in
+  `.github/workflows/release-attest.yml` from inline template expansion to step
+  `env:` variables.
+- Gated `scripts/clean-machine-release.py` so provenance verification failure
+  aborts before delegating to `uninstall-roundtrip.py`, and extended integrity
+  and provenance verification to the soundtrack archive as well as the platform
+  archive (locked in `scripts/test-clean-machine-release.py`).
+- Hardened `faces/app/src/radio_cache.rs` via shared
+  `numinous_core::open_regular_file_nofollow` (`O_NOFOLLOW | O_NONBLOCK` +
+  regular-file verification), bounded `Read::take(file_len)` WAV reading,
+  file-size validation before `try_reserve_exact` (preventing 44-byte -> 128 MiB
+  header OOM amplification), and a 384 kHz sample-rate ceiling.
+- Closed MCP encounter receipt objects (`provenance`, `action`, `gesture[*]`),
+  enforced `packageVersion == env!("CARGO_PKG_VERSION")`, exported the live
+  server-reconstructed canonical encounter receipt in `export_journal` instead
+  of raw caller JSON, added finite `[0, 1]` bounds to `play_room` replay, and
+  added `maxItems` caps on replayable MCP game move arrays.
+- Eliminated CPU and heap-allocation DoS in `FieldReading::Zero` rhythm
+  enclosures (`euclid_enclosure`, `pattern_enclosure`, `notes_enclosure`) via
+  O(1) full-period short-circuiting and zero-allocation folds.
+- Checked `PairingGate::host_proof` deadline expiry in `crates/broadcast`,
+  validated finite bounded durations in `AudioContext::play_tone`, and added
+  `*.cff` files to `scripts/check-style.sh` and `scripts/check-style.ps1`.
+
+### Fixed
+- Fixed Munch Arcade head-on Vexation pass-through capture (`resolve_capture` on
+  player move) and shortened-slice bounds in `munchers::board_text` and
+  `munch_arcade::board_text`; fixed GPU post/surface uncaptured `wgpu` device
+  error panics, readback buffer unmap-on-error, and `mandelbrot.wgsl` far-exterior
+  smoothing overflow + non-finite uniform checks; stripped leading `#` comment
+  prefixes from Cairn bequest authors; enforced `MAX_PROJECT_FILE_BYTES` inside
+  `ProjectChain::store`; fixed `Journal::is_current` / `ProjectChain::is_current`
+  nonexistent-ID checks and unlinked journal `correction` parsing; clamped
+  `aliens::alien_message` `shown` to `2..=62`; and guarded `VibeSeamClock::tick`
+  overflow and `vibe_track_profile` `usize::MAX` addition.
+- Fixed `FieldReading::Zero` enclosure soundness in `crates/core/src/field.rs`
+  so `im(...)`, `re(...)`, `conj(...)`, and `abs(...)` on complex expressions no
+  longer falsely prove zeros absent; fixed `Complex::UNDEFINED / Complex::ZERO`
+  in `crates/core/src/complex.rs` to remain undefined instead of becoming a pole;
+  and prevented `i32::MIN` exponent negation overflow in `GraphSlope`.
+- Fixed `crates/audio/src/bus.rs` (`soft_limit(NaN)` returning full-scale DC
+  instead of silence, and `flush(NaN)` poisoning reverb lines) and
+  `CaptureRing::push_frame` non-finite sample filtering.
+- Fixed Studio expression and plotting bugs: preserved whitespace inside
+  parametric bodies in `strip_coordinate_label`, enforced MIDI `0..=127` in
+  `parse_pitch_token`, added overflow-safe `normalized_graph_y` shared by core
+  text and App raster plotters, prevented complex fields from entering
+  `FieldReading::Zero` in `StudioPanel`, fixed `StudioPanel` slider
+  validate-before-mutate / unchanged reset / stuck `field_locked` on `&`
+  overlays, restored radio playback when leaving Studio for Route Authoring,
+  and guarded `Slingshot` and `CoffeeCup` against non-finite pointer gestures.
+- Fixed App Gauntlet combo calculation via shared
+  `numinous_core::gauntlet_next_combo` (trailing clean streak instead of
+  leading streak), fixed MCP `save_creation`/`open_creation`/`fork_creation`
+  field `undefined` vs `unresolved` reporting via `StudioPlot` counts, rejected
+  contradictory `scale`/`reading` arguments in `fork_creation`, and guarded
+  subnormal `f32` frequencies in MCP `note_name`.
+- Polished App, CLI, MCP, and onboarding UX: yielded global audio shortcuts to
+  Console and Studio text/knob input, added a dark backing scrim to the Studio
+  F4 Share naming modal, auto-dismissed Studio Help on first edit (`F1` recalls
+  it), allowed `Esc` while paused to unpause and open the Cabinet, kept `F`
+  (fullscreen) and `Y` (radio) inside Vibe and Listen with gamepad track-skip
+  and source-cycle parity, blocked Listen `E`/`?` from opening a hidden room's
+  Study, fixed missing paragraph spacing in Study Reader unwritten-depth notes,
+  condensed the 22x repeated sentences in MCP `open_creation`, added fuzzy
+  suggestions to `numinous study`, MCP `study_room`, and unknown MCP tools,
+  pointed closed `reveal`/`reveal_room` errors and engineered-Aha summaries to
+  ungated `study`/`study_room`, added `powershell` shell completions to
+  `numinous completion`, refreshed CLI `HOME_MENU` and `--help`, and sharpened
+  `PLAY.md` ("First 60 seconds") and `README.md` (3 screenshots).
+- Replaced tautological checks in `crates/core/src/oracles.rs` with live room
+  computations (`TimesTables` lobe readouts at `k = 2, 3, 5`, `BuffonNeedle::estimate_pi`,
+  `CoupledTent` `FREE`/`EDGE`/`LOCK` across `eps = 0.20, 0.25, 0.30`, NaN-safe
+  `GraphSlope` error checks, four true Nim N-positions, exact Cairn payload
+  roundtrip), corrected citations (`Pikovsky & Grassberger (1991)`, `Polster (2015)`),
+  and enforced strict 80-column receipt lines.
+- Fixed Vibe and Listen App input and composition bugs: guarded `vibe_gamepad`
+  and `listen_gamepad` when Cabinet/Study/Console overlays are open, suppressed
+  corner audio HUD / spectrum meter overlays and synthetic spectrum pokes during
+  Vibe and Listen frames, bound track skip to `N` instead of unreachable `]`,
+  ignored modifier/lock/function keys so Alt+Tab or Shift combos do not eject
+  into Play, and guarded `draw_vibe_track_title` against non-finite alpha.
+- Clamped MusicXML 4.0 pitches to `C0..G9` (`octave 0..=9`), stripped XML 1.0
+  illegal non-characters (`U+FFFE`, `U+FFFF`) lazily in `clean_title`, added
+  bounded `SoundSpec::musicxml_bounded` used by MCP `musicxml_block`, completed
+  RFC 8259 control-char escaping in `crates/core/src/scorecard.rs`, fixed
+  `ListenDisplayState::cycle_preset(0)` and small-raster `render_bars` bounds,
+  validated `ELEVENLABS_MUSIC_MODEL` (including non-UTF-8 rejection) before
+  `--yes` confirmation, and sanitized non-UTF-8 / unknown extensions in CLI
+  `sing_to_path`.
+- Tightened `README.md` (3 screenshots), `PLAY.md`, `VERIFY.md`, `SKILL.md`,
+  `SECURITY.md`, `CONTRIBUTING.md`, `docs/ROADMAP.md`, `docs/README.md`,
+  `docs/DESIGN.md`, `docs/MUSIC.md`, `docs/STUDIO.md`, and `docs/MATHEMATICS.md`
+  to remove stale dates, document MusicXML 4.0 and Vibe/Listen controls, and
+  keep offline `numinous tune` distinct from opt-in `numinous tune2 --yes`.
+
 ## [0.5.0-alpha.16] - 2026-12-07
 
 ### Added

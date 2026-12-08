@@ -13,9 +13,9 @@ in [history/ROADMAP_LEDGER.md](history/ROADMAP_LEDGER.md).
 
 ## Now
 
-Reviewed 2026-12-07.
+Reviewed 2026-12-08.
 
-**Current release state: 0.5.0-alpha.16, Sensory Alpha active with its exit
+**Current release state: 0.5.0-alpha.17, Sensory Alpha active with its exit
 open.** The 0.1 Public Foundation, 0.2 Flagship Proof, and 0.3 Tactile Alpha
 agent-and-machine exits are met and stay CI-locked. The package minor names
 the active milestone, not the oldest open gate. Understanding Alpha's external
@@ -238,12 +238,13 @@ distinct light levels. Catalog sweeps require increasing lightness and distinct
 mono glyphs for drawn accent levels, and reject new dichromacy collapses. The
 remaining warning and spectral distinctions are separate questions, tracked
 in entries 11 and 12. `VISUALS.md` owns the standing mark and accent contract.
-`julia`, `kaprekar`, `landauer`, `logistic-cobweb`, and `van-der-pol` still
-fold an accent-level pair for a dichromat. Their shrink-only list remains
-enforced; the mark-ramp change does not claim to resolve every color-vision
-distinction. Evaluating a zero-dependency perceptual OKLab lightness ramp for
-those five rooms is tracked in
-[#516](https://github.com/blisspixel/numinous/issues/516).
+`julia`, `kaprekar`, `landauer`, `logistic-cobweb`, and `van-der-pol` previously
+folded an accent-level pair for a dichromat; `MarkRole::Hot` in
+`crates/core/src/raster.rs` now lifts clipped warm-orange accents in OKLab
+lightness (`oklab_lift`), retiring `LEVELS_FOLD_FOR_A_DICHROMAT` to zero across
+all 356 catalog rooms ([#516](https://github.com/blisspixel/numinous/issues/516),
+measured in `docs/evidence/color-independence.json`). Warning and spectral
+distinctions remain tracked separately in entries 11 and 12.
 
 **5. Should Cult of Pi mark faults on a character terminal?** It computes a
 fault mark and the character path drops it: 462 of 1,280 cells are faulted at
@@ -421,13 +422,13 @@ above without adding release gates or reordering **Next, in order**.
 - **Later, not next:** creator depth continues inside 0.7 (the
   in-app capability quest in `PROGRESSION.md`). Mind's Seat reflection
   proposals wait on their own evidence and consent review
-  (`DIGITAL_DEVELOPMENT.md`). Follow-up craft items tracked as bounded issues:
-  OKLab lightness-preserving ink ramp for the remaining five dichromacy rooms
-  ([#516](https://github.com/blisspixel/numinous/issues/516)), deterministic
-  looping APNG plates in `docs/VISUALS.md` keeping `README.md` concise
-  ([#517](https://github.com/blisspixel/numinous/issues/517)), and opt-in
-  SGR 1006 terminal mouse poking in live `numinous play`
-  ([#518](https://github.com/blisspixel/numinous/issues/518)).
+  (`DIGITAL_DEVELOPMENT.md`). Craft follow-ups completed in `0.5.0-alpha.17`:
+  OKLab lightness-preserving `MarkRole::Hot` lift retiring all five dichromacy
+  accent-fold rooms ([#516](https://github.com/blisspixel/numinous/issues/516)),
+  deterministic looping APNG plates in `docs/VISUALS.md` keeping `README.md` at
+  three screenshots ([#517](https://github.com/blisspixel/numinous/issues/517)),
+  and opt-in SGR 1006 terminal mouse poking (`--mouse`) in live `numinous play`
+  and `numinous watch` ([#518](https://github.com/blisspixel/numinous/issues/518)).
 - **Optional parallel:** human stranger hallway, accessibility player panels,
   and musician long-listening. Valuable later claims, never am-track blockers.
 - **Not next at all:** soft-thin densify grind and bulk new rooms.
@@ -658,7 +659,7 @@ without relying on the founder's machine or undocumented context?"
 ### 0.2 Flagship Proof ("does it slap?")
 
 **Status:** exit met on the agent-and-machine bar (2026-07-24). The current
-0.4 line preserves that evidence. Human stranger hallway is **not**
+0.5 Sensory Alpha line preserves that evidence. Human stranger hallway is **not**
 part of this exit; it is deferred to 0.8 / 1.0.
 
 **Goal:** Build **one** flagship room (and a second on the same pattern) to
@@ -842,7 +843,7 @@ verified installers with native launchers and clean uninstall; the portable
 Agent Plugins package in every archive; bounded archive verification; the
 physical input receipt contract; and a nightly clean-machine gate that installs
 the **published** release on three operating systems from runners that never
-built it. Measured: the July 2026 adjacent-revision dependency migration
+built it. Measured: the August 2026 adjacent-revision dependency migration
 receipt on the Windows reference machine (`PERFORMANCE.md`). The dated detail
 is in the frozen ledger.
 
@@ -874,9 +875,10 @@ audible-sound observation need real machines (decisions entry 10).
   negotiation, durable opaque handles, bounded retention, polling backoff,
   cancellation, restart recovery, input updates, and exact final-result parity.
   Keep instant room and game operations as ordinary complete results.
-- Export MIDI of the sung Studio melody is built on CLI, MCP, and the App F4
-  share. Broader MIDI performance exchange and MusicXML remain only where the
-  event data maps honestly to conventional notation.
+- Export of the sung Studio melody as Standard MIDI File and MusicXML 4.0
+  partwise score is built on CLI, MCP, and the App F4 share. Broader
+  multi-track MIDI performance exchange and richer MusicXML notation remain
+  only where future event data maps honestly to conventional notation.
 - Render WAV, lossless FLAC, and shareable MP3 through one deterministic core.
   Expose the same operation in the app, CLI, and MCP, with host-approved bounded
   artifact delivery for MCP rather than arbitrary filesystem writes.
@@ -986,7 +988,7 @@ enjoys it, all without a guide, and nothing in it embarrasses us.
 
 **Retires the risk:** "is this actually the exceptional thing we set out to make?"
 
-**Gate evidence today (reviewed 2026-10-04).** No calibrated method supports
+**Gate evidence today (reviewed 2026-12-07).** No calibrated method supports
 assigning completion percentages to subjective taste gates, so this table
 records evidence instead.
 
@@ -999,11 +1001,11 @@ checks land; writing more designs does not enlarge the frozen candidate scope.
 | 1.0 gate | Evidence today | Missing evidence or work |
 |---|---|---|
 | Complete coherent collection | 356 catalog rooms are built and listed | A coherent cold start, pacing, keep-or-cut review, and several planned signature rooms |
-| Every room earns its place | Every catalog room has a verb, variation, image, and motif; no doorway states a value its own reveal states, and no unplayed status recites one | Stranger discovery, room-specific depth, held input where useful, and per-room human scorecards; two rooms carry a standing dull or mute verdict from packaged play, `attention` and `strange-loop`, and the catalog tracks the remaining doorways with captions under seventy characters |
+| Every room earns its place | Every catalog room has a verb, variation, image, and motif; no doorway states a value its own reveal states, and no unplayed status recites one | Stranger discovery, room-specific depth, held input where useful, and per-room human scorecards; one room still carries a standing dull verdict from packaged play, `attention` (`strange-loop` cleared its post-rebuild packaged round as worth staying in), and the catalog tracks the remaining doorways with captions under seventy characters |
 | Full sensory identity | Four Eras, deterministic synthesis, chiptune, GPU fractal paths, the shared mark ramp and accent band, saved study body sizes, saved Interface Text for Cabinet and room lettering, separate persisted audio levels, and flagship luminance and spectral golden gates are built | Post-stack physical promotion, catalog-wide perceptual comparison, and remaining flash and color-vision decisions; human sensory review is optional |
 | Three faces are genuinely good | App, CLI, and MCP paths are implemented and tested; the MCP face retains notes when optional audio exceeds the reply budget. Published Linux execution and native ARM Linux workspace tests are observed | Current native device qualification on each supported system; independent human usability sessions are optional |
 | Meta and lore are alive | Journey, levels, trophies, resonances, hidden content, and the Cairn are built | Evidence that they deepen curiosity without controlling play |
-| Real creative surface | Studio graphs, paired parametric paths, fields over the plane with three stored readings, named sliders with declared ranges, overlay programs of two to four graphs, and Euclidean rhythms as `euclid(hits, steps)`, tracker marks as `pat(x..x..x.)` or the editor form `x..x..x.`, piano roll of the sung MIDI voice, continuous and named-scale voices, versioned `.num` serialization with title, author, era, lineage, and editable prose credit, links, plotting, animation, singing, WAV, Standard MIDI File, and MusicXML 4.0 export of the sung melody on CLI, MCP, and the App F4 share, exact paused App reopen, the one-key share bundle, the local Gallery wall, and fork with recorded descent exist | Safe share preview for incoming links and clean-install round trip |
+| Real creative surface | Studio graphs, paired parametric paths, fields over the plane with three stored readings, named sliders with declared ranges, overlay programs of two to four graphs, and Euclidean rhythms as `euclid(hits, steps)`, tracker marks as `pat(x..x..x.)` or the editor form `x..x..x.`, piano roll of the sung MIDI voice, continuous and named-scale voices, versioned `.num` serialization with title, author, era, lineage, and editable prose credit, links, plotting, animation, singing, WAV, Standard MIDI File, and MusicXML 4.0 export of the sung melody on CLI, MCP, and the App F4 share, exact paused App reopen, the one-key share bundle, the local Gallery wall, and fork with recorded descent exist | OS-registered URL handler preview and clean-install round trip |
 | Rigor and care are provable | Dated full-gate and coverage evidence in `QUALITY.md`, pinned Rust 1.100.1, Clippy, style, supply-chain CI, tagged build provenance, and a native SPDX Rust plus packaged-native SBOM attested from the exact audited release set | Independent math review, accessibility, real-hardware soak, platform signing, runtime-resolved native versions, and embedded per-binary Rust reachability |
 | It plays like a game | Games, dailies, scores, Gauntlet, boons, and progression are built | Observed voluntary return play and evidence that progression does not crowd out the instrument |
 | Beautiful and honest throughout | An exact matrix of 3081 screens and a 42-lens review cover every catalog room plus captured game, input-aware controller, pause, overlay, Show, Studio, reset, phase, persistent Life, audio-state, and Times Tables landmark branches | Perceptual regression, representative human judgment, uncaptured persistent states, and removal of every unsupported claim |
@@ -1146,7 +1148,7 @@ survival to one wallet or one person's attention.
 
 ## Scorecard
 
-### Agent-and-machine track (reviewed 2026-10-02)
+### Agent-and-machine track (reviewed 2026-12-07)
 
 | Am milestone | Status | Automated evidence now |
 |---|---|---|

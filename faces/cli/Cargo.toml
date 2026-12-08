@@ -18,13 +18,16 @@ getrandom = { workspace = true }
 clap = { workspace = true, features = ["wrap_help"] }
 clap_complete = "4.6"
 terminal_size = "0.4"
-ctrlc = { workspace = true }
 serde_json = { workspace = true }
 png = "0.18"
 hound = "3"
 ureq = "3"
 
+[target.'cfg(not(unix))'.dependencies]
+ctrlc = { workspace = true }
+
 [target.'cfg(unix)'.dependencies]
+rustix = { version = "1.1", default-features = false, features = ["stdio", "termios"] }
 signal-hook = { version = "0.3", default-features = false }
 
 [target.'cfg(unix)'.dev-dependencies]

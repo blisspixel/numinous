@@ -100,10 +100,12 @@ pub(super) fn read_tool(args: &Value, path: &std::path::Path) -> Value {
     tool_structured(&lines.join("\n"), structured)
 }
 
-pub(super) fn verify_receipt(
+/// Replay a submitted receipt against the live room and return its verified
+/// result digest alongside the server-reconstructed canonical encounter object.
+pub(super) fn verify_receipt_canonical(
     receipt: &Value,
     replay: &impl Fn(EncounterTool, &Value) -> Value,
-) -> Result<String, String> {
+) -> Result<(String, Value), String> {
     let submitted = parse_submitted_receipt(receipt)?;
     let replayed = replay(submitted.tool, &submitted.replay_args);
     if replayed.get("isError").and_then(Value::as_bool) == Some(true) {
@@ -134,7 +136,14 @@ pub(super) fn verify_receipt(
                 .to_string(),
         );
     }
-    Ok(submitted.result_digest)
+    Ok((submitted.result_digest, live.clone()))
+}
+
+pub(super) fn verify_receipt(
+    receipt: &Value,
+    replay: &impl Fn(EncounterTool, &Value) -> Value,
+) -> Result<String, String> {
+    verify_receipt_canonical(receipt, replay).map(|(digest, _)| digest)
 }
 
 /// Append one explicit journal entry, replaying a submitted receipt when present.
@@ -191,6 +200,11 @@ pub(super) fn record_tool(
         let Some(subject) = args.get("subject").and_then(Value::as_str) else {
             return tool_error("Missing required string argument 'subject'.");
         };
+        if subject.starts_with(numinous_core::JOURNAL_SUBJECT_RECEIPT_PREFIX) {
+            return tool_error(
+                "Receipt subjects require a live-verified structuredContent.encounter object passed as receipt.",
+            );
+        }
         (source, subject.to_string())
     };
 

@@ -725,6 +725,9 @@ pub(super) fn fork_creation_tool(args: &Value) -> Value {
             if x_expr.is_some() || y_expr.is_some() {
                 return tool_error("A graph fork accepts expr, not x_expr or y_expr.");
             }
+            if args.get("reading").is_some() {
+                return tool_error("Argument 'reading' applies only to field creations.");
+            }
             parent.fork(
                 expr,
                 args.get("title").and_then(Value::as_str),
@@ -734,6 +737,9 @@ pub(super) fn fork_creation_tool(args: &Value) -> Value {
         numinous_core::StudioKind::Field => {
             if x_expr.is_some() || y_expr.is_some() {
                 return tool_error("A field fork accepts expr, not x_expr or y_expr.");
+            }
+            if args.get("scale").is_some() {
+                return tool_error("A field creation does not store a musical scale.");
             }
             let reading = match args.get("reading").and_then(Value::as_str) {
                 None => None,
@@ -754,6 +760,9 @@ pub(super) fn fork_creation_tool(args: &Value) -> Value {
         numinous_core::StudioKind::Parametric => {
             if expr.is_some() {
                 return tool_error("A parametric fork accepts x_expr and y_expr, not expr.");
+            }
+            if args.get("reading").is_some() {
+                return tool_error("Argument 'reading' applies only to field creations.");
             }
             parent.fork_parametric(
                 x_expr,
@@ -941,8 +950,9 @@ fn studio_creation_result(
     if creation.kind() == numinous_core::StudioKind::Field {
         structured["field"] = json!({
             "reading": creation.reading().map(numinous_core::FieldReading::name),
-            "complete": !preview.text.contains('?'),
-            "unresolved": preview.text.chars().filter(|mark| *mark == '?').count(),
+            "complete": preview.field_unresolved == 0,
+            "unresolved": preview.field_unresolved,
+            "undefined": preview.field_undefined,
         });
     }
     // A kept creation that names no way onward is an archive entry, not a door.
