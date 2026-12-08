@@ -401,6 +401,8 @@ pub enum MenuChoice {
     Arcade,
     Show,
     Overture,
+    Vibe,
+    Listen,
     RouteLab,
     Studio,
     Journey,

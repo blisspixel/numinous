@@ -230,39 +230,45 @@ Watch mode has a headline form: a full-screen, self-directing, never-repeating a
 
 Design requirements it imposes on everything else: every room must have an **auto-director profile** (what "beautiful, evolving, hands-off" means for it, what to sweep and how slowly), and must degrade quality gracefully under the benchmark's load balancer. It is also the single best sharing and marketing engine in the product, a Benchmark session is an endless supply of clips, and the readout makes those clips legibly *about math*.
 
-### Vibe: radio and chill (Designed)
+### Vibe: radio and chill (Built)
 
-Vibe is Watch with the music in front. Put it on while you work, read, or
-wind down, the way you would put on a radio. A station plays its tracks
-through, and the screen answers the music with a slowly changing gallery of
-rooms, a math screensaver that listens. Nothing asks anything of you.
+Vibe is Watch with the music in front (`Cabinet > Modes > Vibe`). Put it on
+while you work, read, or wind down, the way you would put on a radio. A station
+plays its tracks through, and the screen answers the music with a slowly
+changing gallery of rooms, a math screensaver that listens. Nothing asks
+anything of you.
 
 - **The music leads.** The radio's stations (`MUSIC.md`), and later a Flow
-  State session, are the source. The Show director chooses each next room for
-  how it sits beside the current track, from the tempo and key it already
-  derives for every room, and the live mix's energy paces the room's phase
-  and intensity the way the visualizer already quickens The Show.
-- **Changes land on the music's seams.** Rooms change on phrase or track
-  boundaries, through the same dissolve every room switch uses, never mid
-  phrase.
+  State session, are the source. The core `VibeDirector` chooses each next room
+  from the active track's parsed BPM and key (`vibe_track_profile`) against the
+  per-room tempo and key features in `numinous-core`, while the live output mix
+  paces phase smoothly inside `VIBE_MAX_TIME_SCALE` (`1.5x`).
+- **Changes land on the music's seams.** `VibeSeamClock` changes rooms on
+  eight-bar phrase seams or track boundaries, through the dark-stage dissolve,
+  never mid-phrase.
 - **Screensaver manners.** No reveals, doorway text, prompts, scores, or
-  Journey progress. A track's title may surface briefly when it changes and
-  then fade. The session can run for hours without accumulating anything.
-- **Check the picture before a room joins the station.** Scripted tests measure
-  each room under rapid and musical beats, and the App spaces new beat points.
-  A Vibe station still needs measurements of its actual rooms, effects and
-  track changes together. Cap or leave out combinations that exceed the
-  budget. Reduced motion holds stills that change only on track boundaries.
+  Journey progress. The track title surfaces briefly on start or track change
+  and fades away completely. History is bounded so the session can run for
+  hours without accumulating state.
+- **Certified flash envelope.** `vibe_room_eligible` excludes near-static rooms
+  and every room on `KNOWN_OVER_FLASH_BUDGET` or `KNOWN_OVER_FLASH_AREA`, and
+  a core regression test measures a multi-room Vibe sequence with dark-stage
+  dissolves across all three stations at 60 FPS on both whole-frame and
+  regional flash screens. Reduced motion holds each room's certified still and
+  changes only on track boundaries.
   [Scripted input and flashing](MATHEMATICS.md#scripted-input-and-flashing)
-- **The hand is always welcome.** Any touch takes the current room into Play
-  without stopping the music; Esc returns to the Cabinet.
+- **The hand is always welcome.** Any touch takes the current room immediately
+  into Play without stopping the music; Esc returns to the Cabinet without
+  stopping the music, and `R` / `]` switch stations or skip tracks inside Vibe.
 
-### Listen: the music display (Designed)
+### Listen: the music display (Built)
 
-Listen is the Watch form you leave on because the picture is the music. The
-reference is a Winamp visualization plugin: one analysis of the sound, and a
-preset that draws the whole frame from it. You switch presets while the
-music keeps playing. Numinous draws its own presets.
+Listen is the Watch form you leave on because the picture is the music
+(`Cabinet > Modes > Listen`). The reference is a Winamp visualization plugin:
+one analysis of the sound (`numinous_core::spectrum`), and a preset that draws
+the whole frame from it (`crates/core/src/listen.rs`). You switch presets
+(`Left`/`Right`, `A`/`D`, or `1`/`2`/`3`) while the music keeps playing.
+Numinous draws its own presets.
 
 Vibe, above, stays a gallery of rooms that the radio paces. The meter that
 already ships stays a meter. It sits under the audio badge, and on the mixed
@@ -272,24 +278,27 @@ display is the picture.
 
 - **What it hears.** The three sources the visualizer already has: the room
   bed, the mixed output, and an operating-system loopback when one is
-  present. The radio is the ordinary source. Loopback is how the display can
-  answer music that is playing outside Numinous.
-- **What it draws.** A small set of presets, each a full frame of the same
-  bands. The first set is original: bars, a waveform scope, and a field whose
-  density follows the bands. A later shelf may offer catalog rooms as
-  presets, with the mix driving parameters those rooms already understand.
-  The first slice does not take on the whole catalog. It also does not load
-  third-party visualization plugins. The presets are Numinous drawings.
-- **Manners.** No reveals, prompts, scores, or Journey progress. A source or
-  track name may appear when it changes, then leave. Silence and mute hold a
-  calm frame; a dark room with the sound off is still a finished picture.
-  Reduced motion answers level with brightness or density and does not
-  strobe. Motion stays inside the certified flash envelope, and any
-  beat-driven speed the sweep does not yet measure is measured before the
-  mode ships. `NO_COLOR` keeps the meaning in shape. Any touch can leave
-  into Play. Esc returns to the Cabinet.
-- **Where it sits.** Cabinet, beside Watch. MCP `listen_room` stays the tool
-  that hears a room. It is not this mode.
+  present (`V` cycles sources live without stopping playback). The radio is the
+  ordinary source. Loopback is how the display can answer music that is playing
+  outside Numinous.
+- **What it draws.** Three original full-frame Numinous presets driven by the
+  shared seven-band analysis: **Bars** (seven damped frequency columns with
+  peak caps), **Scope** (harmonic waveform oscilloscope using live audio tap
+  samples when present), and **Density Field** (two-dimensional band-driven
+  interference field). A later shelf may offer catalog rooms as presets, with
+  the mix driving parameters those rooms already understand. Listen does not
+  load third-party visualization plugins.
+- **Manners and flash envelope.** No reveals, prompts, scores, or Journey
+  progress. A preset/source/track label surfaces briefly on change and fades
+  away completely. Silence and mute settle smoothly into a calm finished frame.
+  Reduced motion freezes oscillation phase and answers level with gentle
+  brightness and density smoothing without strobing. Bounded slew rates keep
+  every preset inside the certified whole-frame and regional flash envelopes,
+  verified in core tests under an adversarial 10 Hz square-wave audio pulse in
+  both full and reduced motion. `NO_COLOR` keeps meaning in shape. Any touch
+  leaves into Play without stopping music; Esc returns to the Cabinet.
+- **Where it sits.** `Cabinet > Modes > Listen`, beside Watch and Vibe. MCP
+  `listen_room` stays the tool that hears a room. It is not this mode.
 
 ## The Studio (the creative canvas)
 

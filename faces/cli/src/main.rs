@@ -3119,6 +3119,39 @@ fn radio_tune(station_id: &str, seconds: Option<u64>, count: usize, yes: bool) -
 }
 
 /// Fetch one track of a station's playlist. True on success.
+const DEFAULT_ELEVENLABS_MUSIC_MODEL: &str = "music_v2";
+
+/// Resolve the ElevenLabs music `model_id` for `numinous tune2`.
+///
+/// Defaults to the verified `music_v2` model when `ELEVENLABS_MUSIC_MODEL` is
+/// unset or empty, and accepts explicit overrides such as `music_v2_5` so
+/// station rotations can be re-tuned on newer models without a release.
+fn resolve_elevenlabs_music_model(override_value: Option<&str>) -> Result<String, String> {
+    let Some(raw) = override_value else {
+        return Ok(DEFAULT_ELEVENLABS_MUSIC_MODEL.to_string());
+    };
+    if raw.bytes().any(|b| b.is_ascii_control()) {
+        return Err(format!(
+            "ELEVENLABS_MUSIC_MODEL must not contain control characters, got {raw:?}"
+        ));
+    }
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return Ok(DEFAULT_ELEVENLABS_MUSIC_MODEL.to_string());
+    }
+    if trimmed.len() <= 64
+        && trimmed
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-' | b'.'))
+    {
+        Ok(trimmed.to_string())
+    } else {
+        Err(format!(
+            "ELEVENLABS_MUSIC_MODEL must be a valid model id (for example music_v2 or music_v2_5), got {trimmed:?}"
+        ))
+    }
+}
+
 fn fetch_track(
     station: &numinous_core::Station,
     track: usize,
@@ -3126,8 +3159,17 @@ fn fetch_track(
     key: &str,
     dir: &Path,
 ) -> bool {
+    let model_id = match resolve_elevenlabs_music_model(
+        std::env::var("ELEVENLABS_MUSIC_MODEL").ok().as_deref(),
+    ) {
+        Ok(model) => model,
+        Err(reason) => {
+            eprintln!("{reason}");
+            return false;
+        }
+    };
     println!(
-        "Tuning {} ({}): brief {:03}, {seconds} seconds...",
+        "Tuning {} ({}): brief {:03}, {seconds} seconds, model {model_id}...",
         station.id,
         station.name,
         track + 1
@@ -3135,9 +3177,11 @@ fn fetch_track(
     let body = serde_json::json!({
         "prompt": numinous_core::brief_for(station, track),
         "music_length_ms": seconds * 1000,
-        // Latest model, instrumental guaranteed by the API rather than by
-        // pleading in the prompt. (seed is rejected alongside prompt.)
-        "model_id": "music_v2",
+        // Keep model_id explicit (the API default is deprecated music_v1).
+        // Defaults to verified music_v2; set ELEVENLABS_MUSIC_MODEL (for
+        // example music_v2_5) to re-tune on a newer model. force_instrumental
+        // guarantees instrumental output. (seed is rejected alongside prompt.)
+        "model_id": model_id,
         "force_instrumental": true,
     });
     let response = send_music_request(

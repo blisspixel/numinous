@@ -5722,6 +5722,25 @@ fn outdated_gh_on_a_managed_root_refuses_the_update() {
 }
 
 #[test]
+fn elevenlabs_music_model_defaults_to_v2_and_validates_override() {
+    assert_eq!(
+        super::resolve_elevenlabs_music_model(None).expect("default"),
+        "music_v2"
+    );
+    assert_eq!(
+        super::resolve_elevenlabs_music_model(Some("   ")).expect("blank default"),
+        "music_v2"
+    );
+    assert_eq!(
+        super::resolve_elevenlabs_music_model(Some(" music_v2_5 ")).expect("v2.5 override"),
+        "music_v2_5"
+    );
+    assert!(super::resolve_elevenlabs_music_model(Some("music v2")).is_err());
+    assert!(super::resolve_elevenlabs_music_model(Some("music_v2\n")).is_err());
+    assert!(super::resolve_elevenlabs_music_model(Some("../music_v2")).is_err());
+}
+
+#[test]
 fn open_studio_reports_the_slope_of_sin_a_x() {
     let report = |source: &str| {
         let creation = numinous_core::StudioCreation::new(source, -2.0, 2.0, 1.0).expect(source);

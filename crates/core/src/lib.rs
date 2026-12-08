@@ -82,6 +82,7 @@ pub mod journal;
 pub mod journal_okf;
 pub mod journey;
 pub mod life_sound;
+pub mod listen;
 pub mod midi;
 pub mod motifs;
 pub mod motion;
@@ -191,6 +192,7 @@ pub use journey::{
     Boon, CUT_LEVELS, ENGINEERED_AHA_ROOM_IDS, Journey, MAX_LEVEL, Rank, UNLOCKS, boon_options,
     constellation, is_engineered_aha_room, level_lore, sky, star_glyph,
 };
+pub use listen::{LISTEN_LABEL_FADE_SECONDS, ListenDisplayState, ListenPreset};
 pub use midi::{
     MIDI_PITCH_BEND_RANGE_SEMITONES, MIDI_TEMPO_MICROSECONDS, MIDI_TICKS_PER_QUARTER, midi_file,
 };
@@ -291,7 +293,9 @@ pub use show::{
     DirectedShowCue, DirectedShowLook, DirectorCue, DirectorProfile, Ease, ExactRatio, LockStep,
     MINDS_SHOW, OCTAVE_LOCK, OVERTURE, OVERTURE_SHOW, Overture, OvertureBeat, OvertureDissolve,
     OvertureKey, OvertureMoment, PhaseWindow, SHOW_SCORES, ShowDirector, ShowHandoff, ShowLookRole,
-    ShowMotion, ShowScore, director_profile,
+    ShowMotion, ShowScore, VIBE_MAX_TIME_SCALE, VIBE_TITLE_FADE_SECONDS, VibeDirector,
+    VibeSeamAction, VibeSeamClock, VibeTrackProfile, director_profile, vibe_room_eligible,
+    vibe_time_scale, vibe_track_profile,
 };
 pub use sim::{Lever, Sim, SimMeta, default_params, lever_value};
 pub use sims::{all_sims, sim_by_id};

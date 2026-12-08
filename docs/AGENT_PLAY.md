@@ -145,7 +145,13 @@ survey found, and what each finding means for us:
 - **Being a good MCP citizen is itself discoverable.** Eval suites now measure
   models against fleets of real MCP servers and tools (MCP-Atlas: 1,000 tasks
   over 36 servers). Flat schemas, guiding errors, and deterministic behavior
-  make a server usable in that world; we hold to all three.
+  make a server usable in that world; we hold to all three. A local controlled
+  evaluation of an optional read-only first-visit skill extract
+  ([first-visit-skill-eval-2026-12-07.md](evidence/first-visit-skill-eval-2026-12-07.md))
+  found plain `tools/list` first contact already achieved 6 / 6 zero-error
+  first actions on `qwen2.5:14b` while the on-demand extract was invoked 0 / 6
+  times, so Numinous keeps the protocol surface unchanged without adopting the
+  beta MCP Skills extension.
 
 ## Lessons from agentic-RL research (OPID, June 2026)
 

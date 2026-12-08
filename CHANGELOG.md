@@ -5,6 +5,32 @@ project uses evidence-labeled milestones (see [ROADMAP.md](docs/ROADMAP.md)), no
 
 ## [Unreleased]
 
+### Added
+- Listen: the music display (`Cabinet > Modes > Listen`) built on core
+  `ListenDisplayState` and `ListenPreset` (`Bars`, `Scope`, `Density Field`).
+  Draws full-frame original Numinous visualizations from the shared seven-band
+  analysis across room bed, mixed output, and OS loopback; switches presets
+  live (`Left`/`Right`, `A`/`D`, `1`/`2`/`3`) without stopping music; holds a
+  calm finished frame under silence/mute; freezes phase under reduced motion;
+  and enforces bounded flash-safe slew rates verified under an adversarial
+  10 Hz square-wave audio pulse.
+- `numinous tune2` now accepts an optional validated `ELEVENLABS_MUSIC_MODEL`
+  override (defaulting to the verified `music_v2`, allowing `music_v2_5`
+  without a release) and removes the stale "Latest model" code comment.
+- Measured local MCP first-visit skill evaluation
+  (`docs/evidence/first-visit-skill-eval-2026-12-07.md`, linked from
+  `docs/AGENT_PLAY.md`): plain `tools/list` already delivered 6/6 zero-error
+  first actions while an optional read-only extract was invoked 0/6 times, so
+  no beta MCP Skills protocol surface was added.
+- Vibe: radio and chill (`Cabinet > Modes > Vibe`) built on core `VibeDirector`
+  and `VibeSeamClock`. The station leads on the live broadcast clock, choosing
+  flash-certified rooms matched to each track's tempo and key, changing rooms
+  only on eight-bar phrase or track seams through the dark-stage dissolve,
+  preserving screensaver manners (no reveals, prompts, scores, or Journey
+  accumulation, with only a brief fading track title on track changes),
+  holding certified stills under reduced motion until track boundaries, and
+  handing the current room into Play on any touch without stopping the radio.
+
 ## [0.5.0-alpha.14] - 2026-12-07
 
 ### Added
