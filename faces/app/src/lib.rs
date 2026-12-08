@@ -45,19 +45,14 @@ mod color_access {
     use numinous_core::dichromacy;
     use std::path::Path;
 
-    /// Accent and mark pairs the App draws that a dichromat cannot separate,
-    /// with what was measured and why each is not a defect.
+    /// Accent and mark pairs the App draws that a dichromat cannot separate.
     ///
-    /// One entry, and it is text hierarchy rather than information. On the
-    /// gauntlet's bomb stage the heading is drawn with `'#'` and the body with
-    /// `'*'`, 49 apart for ordinary vision and 23 for a tritanope. Both are
-    /// words, and the words say what they say; what is lost is the heading
-    /// looking like a heading, which is a smaller thing than a cue that only
-    /// exists in color.
+    /// Retired to empty once `MarkRole::Hot` lifts clipped warm-orange accents
+    /// in OKLab lightness (fixing the Gauntlet bomb-stage heading vs body pair
+    /// `[255, 140, 120]` `'#'`/`'*'` for tritanopes as well).
     ///
-    /// Shrink-only. A pair arriving here that is not text hierarchy is a real
-    /// defect and must be fixed rather than added.
-    const KNOWN_BENIGN: [([u8; 3], char, char); 1] = [([255, 140, 120], '#', '*')];
+    /// Shrink-only: keep this empty.
+    const KNOWN_BENIGN: [([u8; 3], char, char); 0] = [];
 
     /// Every mark that could be ink. `'-'` is the near-black one, kept in
     /// because a surface drawing it against a dark accent would be a genuine

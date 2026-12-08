@@ -1612,28 +1612,36 @@ fn reject_private_append_path(path: &Path) -> io::Result<()> {
     }
 }
 
+#[cfg(unix)]
+const fn unix_o_nofollow_flag() -> i32 {
+    // Do not follow a final symlink. Linux/Android O_NOFOLLOW varies by
+    // architecture (0x8000 on arm/aarch64/powerpc/powerpc64, 0x20000 on
+    // x86/x86_64/riscv/s390x/loongarch64). macOS and iOS use 0x0100.
+    if cfg!(any(target_os = "linux", target_os = "android")) {
+        if cfg!(any(
+            target_arch = "arm",
+            target_arch = "aarch64",
+            target_arch = "powerpc",
+            target_arch = "powerpc64"
+        )) {
+            0x8000
+        } else {
+            0x20000
+        }
+    } else if cfg!(any(target_os = "macos", target_os = "ios")) {
+        0x0100
+    } else {
+        0
+    }
+}
+
 fn open_private_append(path: &Path) -> io::Result<File> {
     let mut options = private_file_options();
     options.create(true).read(true).append(true);
     #[cfg(unix)]
     {
         use std::os::unix::fs::OpenOptionsExt;
-        // Do not follow a final symlink. Linux/Android O_NOFOLLOW varies by
-        // architecture (0x8000 on arm/aarch64, 0x100000 on powerpc, 0x20000 on
-        // x86/x86_64/riscv/s390x/loongarch64). macOS and iOS use 0x0100.
-        let no_follow = if cfg!(any(target_os = "linux", target_os = "android")) {
-            if cfg!(any(target_arch = "arm", target_arch = "aarch64")) {
-                0x8000
-            } else if cfg!(any(target_arch = "powerpc", target_arch = "powerpc64")) {
-                0x10_0000
-            } else {
-                0x20000
-            }
-        } else if cfg!(any(target_os = "macos", target_os = "ios")) {
-            0x0100
-        } else {
-            0
-        };
+        let no_follow = unix_o_nofollow_flag();
         if no_follow != 0 {
             options.custom_flags(no_follow);
         }
@@ -1820,9 +1828,22 @@ pub fn open_regular_file_nofollow(path: &Path) -> io::Result<File> {
             )
         )))]
         let nonblock = 0;
-        options.custom_flags(unix_o_nofollow_flag() | nonblock);
+        let flags = unix_o_nofollow_flag() | nonblock;
+        if flags != 0 {
+            options.custom_flags(flags);
+        }
     }
-    let file = options.open(path)?;
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt;
+        options.custom_flags(0x0020_0000);
+    }
+    let file = match options.open(path) {
+        Ok(file) => file,
+        Err(error) if is_eloop(&error) => return Err(symlink_state_error(path)),
+        Err(error) => return Err(error),
+    };
+    let file = reject_reparse_point(path, file)?;
     require_regular(path, &file.metadata()?)?;
     Ok(file)
 }
@@ -5173,9 +5194,10 @@ mod tests {
         let link = root.join("link.log");
         symlink(&target, &link).expect("create symlink");
         let err = open_private_append(&link).expect_err("O_NOFOLLOW must reject symlink");
-        assert!(
-            err.raw_os_error().is_some(),
-            "kernel O_NOFOLLOW must return an OS error, got {err:?}"
+        assert_eq!(
+            err.kind(),
+            io::ErrorKind::InvalidInput,
+            "kernel O_NOFOLLOW must map ELOOP to InvalidInput, got {err:?}"
         );
         assert_eq!(
             std::fs::read(&target).expect("target intact"),

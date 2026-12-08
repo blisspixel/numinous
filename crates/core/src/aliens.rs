@@ -108,11 +108,14 @@ fn is_prime(n: u64) -> bool {
     true
 }
 
+/// Maximum shown sequence terms supported without `u64` overflow (`2^63` fits).
+pub const MAX_SHOWN: usize = 62;
+
 /// The `n`-th Fibonacci number (0-indexed: 1, 1, 2, 3, 5, ...).
 fn nth_fibonacci(n: usize) -> u64 {
     let (mut a, mut b) = (1u64, 1u64);
     for _ in 0..n {
-        let next = a + b;
+        let next = a.saturating_add(b);
         a = b;
         b = next;
     }
@@ -133,14 +136,15 @@ fn nth_triangular(n: usize) -> u64 {
 
 /// The `n`-th power of two starting at 2 (0-indexed: 2, 4, 8, ...).
 fn nth_power_of_two(n: usize) -> u64 {
-    1u64 << (n + 1)
+    let shift = u32::try_from(n.saturating_add(1)).unwrap_or(63).min(63);
+    1u64 << shift
 }
 
 /// Build a first-contact puzzle from a `seed`, showing `shown` terms.
 #[must_use]
 pub fn alien_message(seed: u64, shown: usize) -> AlienMessage {
     let mut rng = SplitMix64::new(seed ^ ALIEN_MIX);
-    let shown = shown.max(2);
+    let shown = shown.clamp(2, MAX_SHOWN);
     let (name, explanation, generator) = SEQUENCES[(rng.below(SEQUENCES.len() as u64)) as usize];
     let terms = (0..shown).map(generator).collect();
     // Soft base ramp (panel): early seeds favor decimal; mid seeds leave 10

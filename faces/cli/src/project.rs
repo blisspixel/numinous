@@ -21,12 +21,14 @@ fn bounded_text(path: &Path, maximum: u64) -> Result<String, String> {
     let mut input: Box<dyn Read> = if path == Path::new("-") {
         Box::new(std::io::stdin().lock())
     } else {
-        Box::new(std::fs::File::open(path).map_err(|error| {
-            format!(
-                "Could not read {}: {error}",
-                display_safe(&path.to_string_lossy())
-            )
-        })?)
+        Box::new(
+            numinous_core::open_regular_file_nofollow(path).map_err(|error| {
+                format!(
+                    "Could not read {}: {error}",
+                    display_safe(&path.to_string_lossy())
+                )
+            })?,
+        )
     };
     let mut bytes = Vec::new();
     input
@@ -196,14 +198,25 @@ pub(super) struct ResumeOutcome {
 /// Returns an error when the chain or journal cannot be read, or when the
 /// chosen revision cannot be previewed. A refusal to apply is [`ResumeOutcome::refusal`],
 /// with the preview still in [`ResumeOutcome::text`].
+fn snapshot_bounded(path: &Path, limit: u64) -> Option<Vec<u8>> {
+    let file = numinous_core::open_regular_file_nofollow(path).ok()?;
+    let mut bytes = Vec::new();
+    file.take(limit.saturating_add(1))
+        .read_to_end(&mut bytes)
+        .ok()?;
+    (bytes.len() as u64 <= limit).then_some(bytes)
+}
+
+const MAX_JOURNAL_SNAPSHOT_BYTES: u64 = 1024 * 1024;
+
 pub(super) fn resume_report(
     project_path: &Path,
     journal_path: &Path,
     revision: Option<u64>,
     apply: bool,
 ) -> Result<ResumeOutcome, String> {
-    let project_before = std::fs::read(project_path).ok();
-    let journal_before = std::fs::read(journal_path).ok();
+    let project_before = snapshot_bounded(project_path, MAX_PROJECT_FILE_BYTES);
+    let journal_before = snapshot_bounded(journal_path, MAX_JOURNAL_SNAPSHOT_BYTES);
     let chain = try_load_project_file(project_path).map_err(|error| {
         format!(
             "Could not read the project chain at {}: {}",
@@ -234,10 +247,10 @@ pub(super) fn resume_report(
     } else {
         ProcessWorkspace::PreviewOnly
     };
-    if std::fs::read(project_path).ok() != project_before {
+    if snapshot_bounded(project_path, MAX_PROJECT_FILE_BYTES) != project_before {
         return Err("The project file changed during resume.".to_string());
     }
-    if std::fs::read(journal_path).ok() != journal_before {
+    if snapshot_bounded(journal_path, MAX_JOURNAL_SNAPSHOT_BYTES) != journal_before {
         return Err("The journal file changed during resume.".to_string());
     }
     Ok(render(&preview, process))

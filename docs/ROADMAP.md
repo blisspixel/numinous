@@ -238,12 +238,13 @@ distinct light levels. Catalog sweeps require increasing lightness and distinct
 mono glyphs for drawn accent levels, and reject new dichromacy collapses. The
 remaining warning and spectral distinctions are separate questions, tracked
 in entries 11 and 12. `VISUALS.md` owns the standing mark and accent contract.
-`julia`, `kaprekar`, `landauer`, `logistic-cobweb`, and `van-der-pol` still
-fold an accent-level pair for a dichromat. Their shrink-only list remains
-enforced; the mark-ramp change does not claim to resolve every color-vision
-distinction. Evaluating a zero-dependency perceptual OKLab lightness ramp for
-those five rooms is tracked in
-[#516](https://github.com/blisspixel/numinous/issues/516).
+`julia`, `kaprekar`, `landauer`, `logistic-cobweb`, and `van-der-pol` previously
+folded an accent-level pair for a dichromat; `MarkRole::Hot` in
+`crates/core/src/raster.rs` now lifts clipped warm-orange accents in OKLab
+lightness (`oklab_lift`), retiring `LEVELS_FOLD_FOR_A_DICHROMAT` to zero across
+all 356 catalog rooms ([#516](https://github.com/blisspixel/numinous/issues/516),
+measured in `docs/evidence/color-independence.json`). Warning and spectral
+distinctions remain tracked separately in entries 11 and 12.
 
 **5. Should Cult of Pi mark faults on a character terminal?** It computes a
 fault mark and the character path drops it: 462 of 1,280 cells are faulted at
@@ -421,13 +422,13 @@ above without adding release gates or reordering **Next, in order**.
 - **Later, not next:** creator depth continues inside 0.7 (the
   in-app capability quest in `PROGRESSION.md`). Mind's Seat reflection
   proposals wait on their own evidence and consent review
-  (`DIGITAL_DEVELOPMENT.md`). Follow-up craft items tracked as bounded issues:
-  OKLab lightness-preserving ink ramp for the remaining five dichromacy rooms
-  ([#516](https://github.com/blisspixel/numinous/issues/516)), deterministic
-  looping APNG plates in `docs/VISUALS.md` keeping `README.md` concise
-  ([#517](https://github.com/blisspixel/numinous/issues/517)), and opt-in
-  SGR 1006 terminal mouse poking in live `numinous play`
-  ([#518](https://github.com/blisspixel/numinous/issues/518)).
+  (`DIGITAL_DEVELOPMENT.md`). Craft follow-ups completed in `0.5.0-alpha.17`:
+  OKLab lightness-preserving `MarkRole::Hot` lift retiring all five dichromacy
+  accent-fold rooms ([#516](https://github.com/blisspixel/numinous/issues/516)),
+  deterministic looping APNG plates in `docs/VISUALS.md` keeping `README.md` at
+  three screenshots ([#517](https://github.com/blisspixel/numinous/issues/517)),
+  and opt-in SGR 1006 terminal mouse poking (`--mouse`) in live `numinous play`
+  and `numinous watch` ([#518](https://github.com/blisspixel/numinous/issues/518)).
 - **Optional parallel:** human stranger hallway, accessibility player panels,
   and musician long-listening. Valuable later claims, never am-track blockers.
 - **Not next at all:** soft-thin densify grind and bulk new rooms.

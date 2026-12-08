@@ -1566,6 +1566,7 @@ dependencies = [
  "numinous-core",
  "png",
  "portable-pty",
+ "rustix 1.1.6",
  "serde_json",
  "signal-hook",
  "terminal_size",

@@ -531,6 +531,15 @@ impl FractalRenderer {
             Fractal::Mandelbrot => (0, 0.0, 0.0),
             Fractal::Julia { cx, cy } => (1, cx, cy),
         };
+        if !center_x.is_finite()
+            || !center_y.is_finite()
+            || !scale.is_finite()
+            || scale <= 0.0
+            || !c_x.is_finite()
+            || !c_y.is_finite()
+        {
+            return Err(RenderError::DeviceLimit("finite fractal parameters"));
+        }
         let params = Params {
             width,
             height,
@@ -629,9 +638,9 @@ impl FractalRenderer {
             return Err(error);
         }
 
-        let bytes = {
-            let mapped = slice.get_mapped_range().map_err(RenderError::MapRange)?;
-            copy_mapped_bytes(&mapped, layout.byte_len_usize)
+        let bytes = match slice.get_mapped_range() {
+            Ok(mapped) => copy_mapped_bytes(&mapped, layout.byte_len_usize),
+            Err(error) => Err(RenderError::MapRange(error)),
         };
         read_buf.unmap();
         bytes

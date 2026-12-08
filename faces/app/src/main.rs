@@ -1872,8 +1872,23 @@ impl App {
                 self.toggle_show();
                 vec!["the show".into()]
             }
+            Command::Vibe => {
+                self.console.close();
+                self.start_vibe();
+                vec!["vibe".into()]
+            }
+            Command::Listen => {
+                self.console.close();
+                self.start_listen();
+                vec!["listen".into()]
+            }
             Command::Unknown(msg) => vec![msg],
         }
+    }
+
+    fn console_tab_complete(&mut self) {
+        let ids: Vec<&str> = self.rooms.iter().map(|room| room.meta().id).collect();
+        self.console.complete_room_prefix(&ids);
     }
 
     /// Keyboard path while the console is open. Returns true when handled.
@@ -1899,6 +1914,10 @@ impl App {
             }
             Key::Named(NamedKey::Backspace) => {
                 self.console.backspace();
+                true
+            }
+            Key::Named(NamedKey::Tab) => {
+                self.console_tab_complete();
                 true
             }
             Key::Named(NamedKey::ArrowUp) => {

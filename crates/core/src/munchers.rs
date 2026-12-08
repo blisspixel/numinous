@@ -265,7 +265,8 @@ pub fn board_text(board: &Board) -> String {
         let cells: Vec<String> = (0..COLS)
             .map(|col| {
                 let i = row * COLS + col;
-                format!("[{:>2}]{:>3}", i + 1, board.numbers[i])
+                let value = board.numbers.get(i).copied().unwrap_or(0);
+                format!("[{:>2}]{value:>3}", i + 1)
             })
             .collect();
         out.push_str(&cells.join("  "));

@@ -200,6 +200,11 @@ pub(super) fn record_tool(
         let Some(subject) = args.get("subject").and_then(Value::as_str) else {
             return tool_error("Missing required string argument 'subject'.");
         };
+        if subject.starts_with(numinous_core::JOURNAL_SUBJECT_RECEIPT_PREFIX) {
+            return tool_error(
+                "Receipt subjects require a live-verified structuredContent.encounter object passed as receipt.",
+            );
+        }
         (source, subject.to_string())
     };
 

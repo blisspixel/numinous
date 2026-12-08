@@ -7,19 +7,49 @@ project uses evidence-labeled milestones (see [ROADMAP.md](docs/ROADMAP.md)), no
 
 ## [0.5.0-alpha.17] - 2026-12-08
 
+### Added
+- **OKLab lightness-preserving `MarkRole::Hot` lift (`#516`):**
+  `crates/core/src/raster.rs` lifts clipped warm-orange accents in OKLab
+  lightness when naive `1.7x` scaling folds `Idea`/`Hot` under dichromacy,
+  retiring all five remaining accent-fold rooms (`julia`, `kaprekar`,
+  `landauer`, `logistic-cobweb`, `van-der-pol`) to zero across all 356 catalog
+  rooms (locked in `docs/evidence/color-independence.json`).
+- **Deterministic looping APNG plates (`#517`):**
+  `faces/app/examples/screens.rs` generates three WCAG-budget-verified
+  (`<= 3.0 flashes/sec`) 16-frame 8 fps APNG loops (`times-tables-loop.png`,
+  `lorenz-loop.png`, `double-pendulum-loop.png`) displayed in `docs/VISUALS.md`
+  while keeping `README.md` at three static screenshots.
+- **Opt-in SGR 1006 terminal mouse poking (`#518`):** `numinous play --mouse`
+  and `numinous watch --mouse` decode SGR 1006 primary press/drag/release
+  events into shared `numinous_core::RoomInput` pokes with safe `rustix`
+  termios handling and guaranteed `DISABLE_MOUSE` teardown on exit, Ctrl+C,
+  SIGTERM, and panic.
+- **CLI and App Console QoL:** added `--query <text>` substring filtering to
+  `numinous rooms` (composable with `--wing` and `--json`), added `vibe` and
+  `listen` commands plus `Tab` room-ID completion to the App Console, and added
+  `numinous completion powershell`.
+
 ### Security
-- Fixed Linux/Android ARM and ARM64 `O_NOFOLLOW` flag (`0x8000` on `arm`/`aarch64`,
-  `0x100000` on `powerpc`/`powerpc64`, `0x20000` on `x86`/`x86_64`) in
-  `crates/core/src/persistence.rs`, resolved absolute `/bin/ps` and
-  `%SystemRoot%\System32\tasklist.exe` paths in stale-lock recovery, and added
-  a 1 MiB cap (`MAX_CRASH_LOG_FILE_BYTES`) to `append_crash_log_file`.
-- Hardened `scripts/install.sh` and `scripts/install.ps1`: `tar -tvzf` pre-check
-  now rejects non-file/link members before extraction, `install.sh` creates
-  `NUMINOUS_HOME` with `mkdir -m 700` and enforces HTTPS + TLS 1.2 on downloads,
-  both installers refuse symlink/reparse-point `bin/` directories, `install.ps1`
-  checks binary replaceability before mutating install directories, uses
-  case-insensitive ZIP duplicate detection, and adds `-UseBasicParsing` on
-  release revision lookups.
+- Fixed Linux/Android ARM, ARM64, PowerPC, and PowerPC64 `O_NOFOLLOW` flag
+  (`0x8000` on `arm`/`aarch64`/`powerpc`/`powerpc64`, `0x20000` on
+  `x86`/`x86_64`), added `numinous_core::open_regular_file_nofollow` with
+  Windows `FILE_FLAG_OPEN_REPARSE_POINT` + Unix `O_NOFOLLOW | O_NONBLOCK`,
+  resolved absolute `/bin/ps` and `%SystemRoot%\System32\tasklist.exe` paths in
+  stale-lock recovery, and capped `append_crash_log_file` at 1 MiB.
+- Hardened `scripts/install.sh` (symlink/non-directory `$BINARY_PATH`/`$BIN_DIR`
+  checks across both online and download-first paths and binary publishing,
+  `tar -tvzf` member validation, `mkdir -m 700`, HTTPS + TLS 1.2) and
+  `scripts/install.ps1` (tar member checks, exact temp-dir non-reparse
+  `-DeleteInstaller`, pre-mutation binary replaceability, case-insensitive ZIP
+  duplicate detection, `-UseBasicParsing`).
+- Hardened `scripts/clean-machine-release.py` (abort before delegating on
+  provenance failure, verify soundtrack integrity and provenance, validate tag
+  SHA and object type before peeling), CLI updater atomic Unix `0o700` file
+  creation, `open_regular_file_nofollow` bounded reads in CLI `project.rs`,
+  install markers, and `.env`, `symlink_metadata` in `radio_cache.rs`,
+  `score_key_is_sane` + `terminal_safe` score output, `ProjectEvidence::Receipt`
+  `numinous-result` source enforcement and `receipt:` subject spoofing guard,
+  and strict typed optional fields in MCP `encounter.rs`.
 - Scoped write permissions in `.github/workflows/dependency-auto-merge.yml` to
   the `auto-merge` job, and moved bundle paths in
   `.github/workflows/release-attest.yml` from inline template expansion to step
@@ -46,6 +76,16 @@ project uses evidence-labeled milestones (see [ROADMAP.md](docs/ROADMAP.md)), no
   `*.cff` files to `scripts/check-style.sh` and `scripts/check-style.ps1`.
 
 ### Fixed
+- Fixed Munch Arcade head-on Vexation pass-through capture (`resolve_capture` on
+  player move) and shortened-slice bounds in `munchers::board_text` and
+  `munch_arcade::board_text`; fixed GPU post/surface uncaptured `wgpu` device
+  error panics, readback buffer unmap-on-error, and `mandelbrot.wgsl` far-exterior
+  smoothing overflow + non-finite uniform checks; stripped leading `#` comment
+  prefixes from Cairn bequest authors; enforced `MAX_PROJECT_FILE_BYTES` inside
+  `ProjectChain::store`; fixed `Journal::is_current` / `ProjectChain::is_current`
+  nonexistent-ID checks and unlinked journal `correction` parsing; clamped
+  `aliens::alien_message` `shown` to `2..=62`; and guarded `VibeSeamClock::tick`
+  overflow and `vibe_track_profile` `usize::MAX` addition.
 - Fixed `FieldReading::Zero` enclosure soundness in `crates/core/src/field.rs`
   so `im(...)`, `re(...)`, `conj(...)`, and `abs(...)` on complex expressions no
   longer falsely prove zeros absent; fixed `Complex::UNDEFINED / Complex::ZERO`

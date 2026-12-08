@@ -272,8 +272,12 @@ def tag_revision(tag: str) -> str:
     if len(target) != 2:
         raise GateError(f"{tag} did not resolve to an object")
     sha, kind = target
+    if not re.fullmatch(r"[0-9a-f]{40}", sha):
+        raise GateError(f"{tag} resolved to an invalid object hash")
     if kind == "commit":
         return sha
+    if kind != "tag":
+        raise GateError(f"{tag} resolved to unsupported object type {kind}")
     peeled = run(
         [
             "gh", "api", f"repos/{REPOSITORY}/git/tags/{sha}",

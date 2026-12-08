@@ -2661,11 +2661,18 @@ try {
     if ($DeleteInstaller) {
         try {
             $candidate = [IO.Path]::GetFullPath($DeleteInstaller)
-            $temporaryRoot = [IO.Path]::GetFullPath($env:TEMP).TrimEnd('\') + '\'
+            $parentDir = [IO.Path]::GetDirectoryName($candidate)
+            $temporaryRoot = [IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd('\')
             $name = [IO.Path]::GetFileName($candidate)
-            if ($candidate.StartsWith($temporaryRoot, [StringComparison]::OrdinalIgnoreCase) -and
-                $name -match '^numinous-update-[0-9a-f]{32}\.ps1$') {
-                Remove-Item -LiteralPath $candidate -Force -ErrorAction SilentlyContinue
+            if ($parentDir -and
+                [string]::Equals($parentDir.TrimEnd('\'), $temporaryRoot, [StringComparison]::OrdinalIgnoreCase) -and
+                $name -match '^numinous-update-[0-9a-f]{32}\.ps1$' -and
+                (Test-Path -LiteralPath $candidate -PathType Leaf)) {
+                $item = Get-Item -LiteralPath $candidate -Force -ErrorAction SilentlyContinue
+                if ($item -and -not $item.PSIsContainer -and
+                    -not ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+                    Remove-Item -LiteralPath $candidate -Force -ErrorAction SilentlyContinue
+                }
             }
         } catch {}
     }

@@ -644,9 +644,11 @@ impl ProjectChain {
     /// Whether a revision has no later correction.
     #[must_use]
     pub fn is_current(&self, revision_id: u64) -> bool {
-        self.revisions
-            .iter()
-            .all(|revision| revision.supersedes != Some(revision_id))
+        self.revision(revision_id).is_some()
+            && self
+                .revisions
+                .iter()
+                .all(|revision| revision.supersedes != Some(revision_id))
     }
 
     /// Find a revision by local id.
@@ -876,6 +878,10 @@ impl ProjectChain {
             supersedes: act.supersedes,
             creation_from_link: act.creation_from_link,
         });
+        if self.to_text().len() as u64 > MAX_PROJECT_FILE_BYTES {
+            self.revisions.pop();
+            return Err(ProjectError::TooLarge);
+        }
         Ok(ProjectStore::Appended {
             revision_id: id,
             identity_hex,
@@ -1482,11 +1488,11 @@ fn resolve_evidence(
 }
 
 fn evidence_matches(kind: &str, digest: [u8; 32], entry: &JournalEntry) -> bool {
-    if entry.identity_digest() == digest {
-        return true;
+    if kind == "receipt" {
+        return entry.source == crate::JOURNAL_SOURCE_NUMINOUS_RESULT
+            && entry.subject == format!("{JOURNAL_SUBJECT_RECEIPT_PREFIX}{}", sha256_hex(&digest));
     }
-    kind == "receipt"
-        && entry.subject == format!("{JOURNAL_SUBJECT_RECEIPT_PREFIX}{}", sha256_hex(&digest))
+    entry.identity_digest() == digest
 }
 
 fn preview_creation(revision: &ProjectRevision) -> CreationFact {
@@ -3237,7 +3243,7 @@ mod tests {
             .record(JournalRecord {
                 recorded_at_utc: 7,
                 event_at_utc: 6,
-                source: JOURNAL_SOURCE_SELF_AUTHORED,
+                source: crate::JOURNAL_SOURCE_NUMINOUS_RESULT,
                 kind: "encounter",
                 subject: &format!("receipt:{digest_hex}"),
                 text: "receipt-body-token",

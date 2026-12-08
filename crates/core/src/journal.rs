@@ -217,9 +217,11 @@ impl Journal {
     /// Whether an entry has no later correction in this journal.
     #[must_use]
     pub fn is_current(&self, entry_id: u64) -> bool {
-        self.entries
-            .iter()
-            .all(|entry| entry.supersedes != Some(entry_id))
+        self.entry(entry_id).is_some()
+            && self
+                .entries
+                .iter()
+                .all(|entry| entry.supersedes != Some(entry_id))
     }
 
     /// Find an entry by its stable journal-local identifier.
@@ -426,6 +428,12 @@ impl Journal {
             if supersedes.is_some() && kind != "correction" {
                 return Err(JournalError::InvalidFormat(format!(
                     "line {} supersedes another entry but is not a correction",
+                    index + 2
+                )));
+            }
+            if supersedes.is_none() && kind == "correction" {
+                return Err(JournalError::InvalidFormat(format!(
+                    "line {} uses reserved correction kind without superseding an entry",
                     index + 2
                 )));
             }

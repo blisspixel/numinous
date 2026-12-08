@@ -208,6 +208,7 @@ mod tests {
         let receipt_subject = format!("receipt:{}", "cd".repeat(32));
         journal
             .record(JournalRecord {
+                source: numinous_core::JOURNAL_SOURCE_NUMINOUS_RESULT,
                 subject: &receipt_subject,
                 text: "private receipt account",
                 ..record("unused")

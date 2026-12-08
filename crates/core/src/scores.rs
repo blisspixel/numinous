@@ -74,7 +74,10 @@ impl Scoreboard {
 }
 
 fn score_key_is_sane(key: &str) -> bool {
-    !key.is_empty() && key.len() <= MAX_SCORE_KEY_LEN && !key.contains(['\t', '\n', '\r'])
+    !key.is_empty()
+        && key.len() <= MAX_SCORE_KEY_LEN
+        && !key.contains(['\t', '\n', '\r'])
+        && !key.chars().any(crate::must_escape_for_display)
 }
 
 #[cfg(test)]

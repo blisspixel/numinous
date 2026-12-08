@@ -136,6 +136,15 @@ const README_PLATES: [&str; 9] = [
     "lissajous.png",
     "route-lab.png",
 ];
+const VISUALS_LOOP_SIZE: usize = 200;
+const VISUALS_LOOP_FRAMES: usize = 16;
+const VISUALS_LOOP_FPS: u16 = 8;
+const VISUALS_LOOP_MAX_BYTES: u64 = 450_000;
+const VISUALS_LOOP_PLATES: [(&str, &str); 3] = [
+    ("times-tables-loop.png", "times-tables"),
+    ("lorenz-loop.png", "lorenz"),
+    ("double-pendulum-loop.png", "double-pendulum"),
+];
 const FULLSCREEN_SIZE: (usize, usize) = (1920, 1080);
 const ROOM_SIZE: (usize, usize) = DEFAULT_SIZE;
 const SMALL_SIZE: (usize, usize) = (360, 240);
@@ -1629,7 +1638,9 @@ fn write_readme_screens(output: &Path) {
             let Some(name) = path.file_name().and_then(|name| name.to_str()) else {
                 continue;
             };
-            if path.extension().is_some_and(|ext| ext == "png") && !README_PLATES.contains(&name) {
+            let is_known_plate = README_PLATES.contains(&name)
+                || VISUALS_LOOP_PLATES.iter().any(|(plate, _)| *plate == name);
+            if path.extension().is_some_and(|ext| ext == "png") && !is_known_plate {
                 std::fs::remove_file(&path)
                     .unwrap_or_else(|error| panic!("remove stale {name}: {error}"));
             }
@@ -1721,6 +1732,67 @@ fn write_readme_screens(output: &Path) {
     write_png(
         &present_readme_plate(&route, "route-lab.png"),
         &output.join("route-lab.png"),
+    );
+
+    for (plate, room_id) in VISUALS_LOOP_PLATES {
+        let room = room_by_id(&rooms, room_id);
+        write_visuals_loop_apng(room, &output.join(plate));
+    }
+}
+
+fn write_visuals_loop_apng(room: &dyn Room, path: &Path) {
+    let mut frames: Vec<Vec<u8>> = Vec::with_capacity(VISUALS_LOOP_FRAMES);
+    let mut luminances: Vec<f64> = Vec::with_capacity(VISUALS_LOOP_FRAMES);
+    for i in 0..VISUALS_LOOP_FRAMES {
+        let t = i as f64 / VISUALS_LOOP_FRAMES as f64;
+        let mut raster =
+            Raster::with_accent(VISUALS_LOOP_SIZE, VISUALS_LOOP_SIZE, room.meta().accent);
+        room.render(&mut raster, t);
+        let rgba = raster.to_rgba();
+        luminances.push(numinous_core::photosensitivity::frame_luminance(&rgba));
+        let rgb: Vec<u8> = rgba
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .flat_map(|px| [px[0], px[1], px[2]])
+            .collect();
+        frames.push(rgb);
+    }
+    let fps = f64::from(VISUALS_LOOP_FPS);
+    assert!(
+        numinous_core::photosensitivity::within_budget(&luminances, fps),
+        "loop plate {} exceeds WCAG flash budget: {:.2} flashes/s",
+        room.meta().id,
+        numinous_core::photosensitivity::peak_flashes_per_second(&luminances, fps)
+    );
+    let file = std::fs::File::create(path).expect("create loop APNG");
+    let mut encoder = png::Encoder::new(
+        std::io::BufWriter::new(file),
+        VISUALS_LOOP_SIZE as u32,
+        VISUALS_LOOP_SIZE as u32,
+    );
+    encoder.set_color(png::ColorType::Rgb);
+    encoder.set_depth(png::BitDepth::Eight);
+    encoder.set_compression(png::Compression::High);
+    encoder
+        .set_animated(VISUALS_LOOP_FRAMES as u32, 0)
+        .expect("configure APNG animation");
+    encoder
+        .set_frame_delay(1, VISUALS_LOOP_FPS)
+        .expect("configure APNG delay");
+    encoder
+        .set_dispose_op(png::DisposeOp::Background)
+        .expect("configure APNG dispose");
+    let mut writer = encoder.write_header().expect("write APNG header");
+    for rgb in &frames {
+        writer.write_image_data(rgb).expect("write APNG frame");
+    }
+    writer.finish().expect("finish APNG");
+    let size = std::fs::metadata(path).expect("loop APNG metadata").len();
+    assert!(
+        size <= VISUALS_LOOP_MAX_BYTES,
+        "loop plate {} exceeds {VISUALS_LOOP_MAX_BYTES} B ({size} B)",
+        room.meta().id
     );
 }
 
@@ -3858,6 +3930,34 @@ mod tests {
                 bytes > 5_000,
                 "{name} is a real plate, not a stub ({bytes} B)"
             );
+        }
+
+        for (name, _) in super::VISUALS_LOOP_PLATES {
+            let path = output.join(name);
+            assert!(path.is_file(), "{name} loop APNG is written");
+            let bytes = std::fs::metadata(&path).expect("loop plate metadata").len();
+            assert!(
+                bytes > 5_000 && bytes <= super::VISUALS_LOOP_MAX_BYTES,
+                "{name} loop APNG size {bytes} B outside (5000..={})",
+                super::VISUALS_LOOP_MAX_BYTES
+            );
+            let decoder = png::Decoder::new(std::io::BufReader::new(
+                std::fs::File::open(&path).expect("open loop APNG"),
+            ));
+            let reader = decoder.read_info().expect("read loop APNG info");
+            let info = reader.info();
+            assert_eq!(
+                (info.width, info.height),
+                (
+                    super::VISUALS_LOOP_SIZE as u32,
+                    super::VISUALS_LOOP_SIZE as u32
+                )
+            );
+            let ac = info
+                .animation_control()
+                .expect("loop plate must be an APNG");
+            assert_eq!(ac.num_frames, super::VISUALS_LOOP_FRAMES as u32);
+            assert_eq!(ac.num_plays, 0);
         }
 
         let rooms = all_rooms();

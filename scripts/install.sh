@@ -1002,6 +1002,9 @@ install_latest_release() (
         if [ -L "$BINARY_PATH" ]; then
             fail "the bin directory inside NUMINOUS_HOME is a symlink; refusing to write through it"
         fi
+        if [ -e "$BINARY_PATH" ] && [ ! -d "$BINARY_PATH" ]; then
+            fail "refusing non-directory bin path $BINARY_PATH"
+        fi
         rm -rf -- "$BINARY_PATH/radio"
         install_release_payload "$payload_path" "$SOURCE_PATH" "$payload_root" \
             "$payload_hash" "$tag" binaries "$target" '' ''
@@ -1061,6 +1064,12 @@ install_latest_release() (
         else
             say "Using an explicitly supplied local soundtrack; its provenance is the caller's responsibility."
         fi
+    fi
+    if [ -L "$BINARY_PATH" ]; then
+        fail "refusing symlinked bin directory $BINARY_PATH"
+    fi
+    if [ -e "$BINARY_PATH" ] && [ ! -d "$BINARY_PATH" ]; then
+        fail "refusing non-directory bin path $BINARY_PATH"
     fi
     rm -rf -- "$BINARY_PATH/radio"
     install_release_payload "$payload_path" "$SOURCE_PATH" "$payload_root" \
@@ -2389,6 +2398,12 @@ else
     RADIO_SOURCE="$SOUNDTRACK_PATH/radio"
 fi
 
+if [ -L "$BIN_DIR" ]; then
+    fail "refusing symlinked bin directory $BIN_DIR"
+fi
+if [ -e "$BIN_DIR" ] && [ ! -d "$BIN_DIR" ]; then
+    fail "refusing non-directory bin path $BIN_DIR"
+fi
 mkdir -p "$BIN_DIR"
 for binary in numinous numinous-app numinous-mcp; do
     binary_stage="$(mktemp "$BIN_DIR/.numinous-$binary.XXXXXX")" \

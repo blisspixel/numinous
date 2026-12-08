@@ -12,10 +12,11 @@
 //! is what restores the screen there. A debug build also restores on unwind
 //! when [`LiveSession`] drops.
 
-use std::io::{self, BufRead, IsTerminal, Write};
+use std::io::{self, BufRead, IsTerminal, Read, Write};
 #[cfg(unix)]
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc;
 use std::sync::{Arc, Once, OnceLock};
 use std::time::Duration;
 
@@ -23,6 +24,10 @@ use std::time::Duration;
 pub(crate) const ENTER_LIVE: &str = "\x1b[?1049h\x1b[?25l";
 /// Show the cursor and leave the alternate screen.
 pub(crate) const LEAVE_LIVE: &str = "\x1b[?25h\x1b[?1049l";
+/// Enable button-event and SGR 1006 extended mouse reporting.
+pub(crate) const ENABLE_MOUSE: &str = "\x1b[?1000h\x1b[?1002h\x1b[?1006h";
+/// Disable SGR 1006 and button-event mouse reporting.
+pub(crate) const DISABLE_MOUSE: &str = "\x1b[?1006l\x1b[?1002l\x1b[?1000l";
 
 const SYNC_BEGIN: &str = "\x1b[?2026h";
 const SYNC_END: &str = "\x1b[?2026l";
@@ -32,7 +37,10 @@ const SYNC_END: &str = "\x1b[?2026l";
 pub(crate) const FRAME_SEPARATOR: &str = "\n\u{1c}\n";
 
 static LIVE: AtomicBool = AtomicBool::new(false);
+static MOUSE_ACTIVE: AtomicBool = AtomicBool::new(false);
 static INTERRUPT: OnceLock<Arc<AtomicBool>> = OnceLock::new();
+#[cfg(unix)]
+static SAVED_TERMIOS: OnceLock<Mutex<Option<rustix::termios::Termios>>> = OnceLock::new();
 
 fn interrupt_flag() -> Arc<AtomicBool> {
     Arc::clone(INTERRUPT.get_or_init(|| Arc::new(AtomicBool::new(false))))
@@ -50,12 +58,12 @@ thread_local! {
     static RESTORE_SINK: std::cell::RefCell<Option<Vec<u8>>> = const { std::cell::RefCell::new(None) };
 }
 
-/// Leave the alternate screen and show the cursor, once.
+/// Leave the alternate screen, disable mouse reporting if active, restore
+/// terminal input mode, and show the cursor, once.
 ///
 /// A second call is a no-op, so the signal path and [`LiveSession`]'s drop
 /// can both try without painting the restore sequence twice.
 pub(crate) fn restore_live_terminal() {
-    let bytes = LEAVE_LIVE.as_bytes();
     #[cfg(test)]
     {
         // Unit tests share this process. Only a thread that armed the capture
@@ -66,7 +74,10 @@ pub(crate) fn restore_live_terminal() {
             if let Some(buf) = slot.as_mut()
                 && LIVE.swap(false, Ordering::SeqCst)
             {
-                buf.extend_from_slice(bytes);
+                if MOUSE_ACTIVE.swap(false, Ordering::SeqCst) {
+                    buf.extend_from_slice(DISABLE_MOUSE.as_bytes());
+                }
+                buf.extend_from_slice(LEAVE_LIVE.as_bytes());
             }
         });
         // No sink on this thread: leave the flag for the thread that armed it.
@@ -76,9 +87,58 @@ pub(crate) fn restore_live_terminal() {
         if !LIVE.swap(false, Ordering::SeqCst) {
             return;
         }
+        let disable_mouse = MOUSE_ACTIVE.swap(false, Ordering::SeqCst);
+        #[cfg(unix)]
+        if disable_mouse {
+            restore_unix_termios();
+        }
         let mut out = io::stdout();
-        let _ = out.write_all(bytes);
+        if disable_mouse {
+            let _ = out.write_all(DISABLE_MOUSE.as_bytes());
+        }
+        let _ = out.write_all(LEAVE_LIVE.as_bytes());
         let _ = out.flush();
+    }
+}
+
+#[cfg(unix)]
+fn enable_unix_cbreak() -> bool {
+    let stdin = io::stdin();
+    let Ok(mut termios) = rustix::termios::tcgetattr(&stdin) else {
+        return false;
+    };
+    let original = termios.clone();
+    // Disable canonical buffering and echo while keeping ISIG so Ctrl+C raises SIGINT.
+    termios
+        .local_modes
+        .remove(rustix::termios::LocalModes::ICANON | rustix::termios::LocalModes::ECHO);
+    termios.special_codes[rustix::termios::SpecialCodeIndex::VMIN] = 1;
+    termios.special_codes[rustix::termios::SpecialCodeIndex::VTIME] = 0;
+    if rustix::termios::tcsetattr(&stdin, rustix::termios::OptionalActions::Now, &termios).is_err()
+    {
+        return false;
+    }
+    let slot = SAVED_TERMIOS.get_or_init(|| Mutex::new(None));
+    let mut guard = slot.lock().unwrap_or_else(|poison| poison.into_inner());
+    if guard.is_none() {
+        *guard = Some(original);
+    }
+    true
+}
+
+#[cfg(all(unix, not(test)))]
+fn restore_unix_termios() {
+    let Some(slot) = SAVED_TERMIOS.get() else {
+        return;
+    };
+    let saved = {
+        let mut guard = slot.lock().unwrap_or_else(|poison| poison.into_inner());
+        guard.take()
+    };
+    if let Some(original) = saved {
+        let stdin = io::stdin();
+        let _ =
+            rustix::termios::tcsetattr(&stdin, rustix::termios::OptionalActions::Now, &original);
     }
 }
 
@@ -135,20 +195,192 @@ pub(crate) fn stdout_hosts_live_view() -> bool {
     io::stdout().is_terminal() && !crate::access::term_is_dumb(std::env::var_os("TERM").as_deref())
 }
 
+/// One primary-button mouse event decoded from SGR 1006 terminal input.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum MouseEvent {
+    Down { col: u16, row: u16 },
+    Move { col: u16, row: u16 },
+    Up { col: u16, row: u16 },
+}
+
+/// Bounded streaming parser for SGR 1006 mouse reports (`\x1b[<b;col;rowM/m`).
+#[derive(Debug, Default)]
+pub(crate) struct SgrMouseParser {
+    buf: Vec<u8>,
+}
+
+const MAX_SGR_MOUSE_SEQ: usize = 32;
+
+impl SgrMouseParser {
+    /// Feed bytes from stdin and return all decoded primary-button mouse events.
+    pub(crate) fn push(&mut self, bytes: &[u8]) -> Vec<MouseEvent> {
+        let mut events = Vec::new();
+        for &byte in bytes {
+            if self.buf.is_empty() {
+                if byte == 0x1b {
+                    self.buf.push(byte);
+                }
+                continue;
+            }
+            if byte == 0x1b {
+                self.buf.clear();
+                self.buf.push(byte);
+                continue;
+            }
+            if self.buf.len() == 1 {
+                if byte == b'[' {
+                    self.buf.push(byte);
+                } else {
+                    self.buf.clear();
+                }
+                continue;
+            }
+            if self.buf.len() == 2 {
+                if byte == b'<' {
+                    self.buf.push(byte);
+                } else {
+                    self.buf.clear();
+                }
+                continue;
+            }
+            if self.buf.len() >= MAX_SGR_MOUSE_SEQ {
+                self.buf.clear();
+                continue;
+            }
+            if byte == b'M' || byte == b'm' {
+                if let Some(event) = parse_sgr_body(&self.buf[3..], byte) {
+                    events.push(event);
+                }
+                self.buf.clear();
+            } else if byte.is_ascii_digit() || byte == b';' {
+                self.buf.push(byte);
+            } else {
+                self.buf.clear();
+            }
+        }
+        events
+    }
+}
+
+fn parse_sgr_body(body: &[u8], terminator: u8) -> Option<MouseEvent> {
+    let text = std::str::from_utf8(body).ok()?;
+    let mut parts = text.split(';');
+    let button: u16 = parts.next()?.parse().ok()?;
+    let col: u16 = parts.next()?.parse().ok()?;
+    let row: u16 = parts.next()?.parse().ok()?;
+    if parts.next().is_some() || col == 0 || row == 0 {
+        return None;
+    }
+    // Ignore wheel / scroll events (bit 64) and non-primary buttons.
+    if (button & 64) != 0 {
+        return None;
+    }
+    let base_button = button & 3;
+    if terminator == b'm' {
+        return (base_button == 0 || base_button == 3).then_some(MouseEvent::Up { col, row });
+    }
+    if base_button != 0 {
+        return None;
+    }
+    if (button & 32) != 0 {
+        Some(MouseEvent::Move { col, row })
+    } else {
+        Some(MouseEvent::Down { col, row })
+    }
+}
+
+/// Convert a 1-based terminal `(col, row)` inside a `cols x rows` room picture
+/// into normalized `(x, y)` coordinates in `[0.0, 1.0]`. Returns `None` for
+/// clicks outside the picture (such as the status footer).
+pub(crate) fn terminal_cell_to_normalized(
+    col: u16,
+    row: u16,
+    cols: usize,
+    rows: usize,
+) -> Option<(f64, f64)> {
+    if cols == 0 || rows == 0 || col == 0 || row == 0 {
+        return None;
+    }
+    let c = usize::from(col - 1);
+    let r = usize::from(row - 1);
+    if c >= cols || r >= rows {
+        return None;
+    }
+    let x = if cols == 1 {
+        0.5
+    } else {
+        (c as f64 / (cols - 1) as f64).clamp(0.0, 1.0)
+    };
+    let y = if rows == 1 {
+        0.5
+    } else {
+        (r as f64 / (rows - 1) as f64).clamp(0.0, 1.0)
+    };
+    Some((x, y))
+}
+
+fn spawn_mouse_reader() -> mpsc::Receiver<MouseEvent> {
+    let (sender, receiver) = mpsc::channel();
+    std::thread::spawn(move || {
+        let mut stdin = io::stdin();
+        let mut parser = SgrMouseParser::default();
+        let mut chunk = [0u8; 64];
+        while !interrupted() {
+            match stdin.read(&mut chunk) {
+                Ok(0) | Err(_) => break,
+                Ok(n) => {
+                    for event in parser.push(&chunk[..n]) {
+                        if sender.send(event).is_err() {
+                            return;
+                        }
+                    }
+                }
+            }
+        }
+    });
+    receiver
+}
+
 /// The alternate screen and the hidden cursor for one live view.
 pub(crate) struct LiveSession;
+
+fn enable_mouse_input_mode() -> bool {
+    #[cfg(unix)]
+    {
+        enable_unix_cbreak()
+    }
+    #[cfg(not(unix))]
+    {
+        true
+    }
+}
 
 impl LiveSession {
     /// Enter the alternate screen. Dropping the session, or a panic, leaves it.
     pub(crate) fn enter() -> Self {
+        Self::enter_with_mouse(false).0
+    }
+
+    /// Enter the alternate screen and optionally enable opt-in SGR 1006 mouse
+    /// reporting when stdin and stdout are both interactive terminals.
+    pub(crate) fn enter_with_mouse(mouse: bool) -> (Self, Option<mpsc::Receiver<MouseEvent>>) {
         install_panic_hook();
         arm_interrupts();
         interrupt_flag().store(false, Ordering::SeqCst);
         LIVE.store(true, Ordering::SeqCst);
+        let enable_mouse = mouse
+            && io::stdin().is_terminal()
+            && stdout_hosts_live_view()
+            && enable_mouse_input_mode();
         let mut out = io::stdout();
         let _ = write!(out, "{ENTER_LIVE}");
+        if enable_mouse {
+            MOUSE_ACTIVE.store(true, Ordering::SeqCst);
+            let _ = write!(out, "{ENABLE_MOUSE}");
+        }
         let _ = out.flush();
-        Self
+        let receiver = enable_mouse.then(spawn_mouse_reader);
+        (Self, receiver)
     }
 }
 
@@ -356,5 +588,48 @@ mod tests {
             "panic left the alternate screen up: {restored:?}"
         );
         assert!(!LIVE.load(Ordering::SeqCst));
+    }
+
+    #[test]
+    fn sgr_mouse_parser_decodes_press_drag_release_and_ignores_wheel_and_garbage() {
+        let mut parser = super::SgrMouseParser::default();
+        let events = parser.push(
+            b"junk\x1b[<0;12;6M\x1b[<32;15;7M\x1b[<0;15;7m\x1b[<64;5;5M\x1b[<2;4;4M\x1b[<0;9999999999999999999999999999999;1M",
+        );
+        assert_eq!(
+            events,
+            vec![
+                super::MouseEvent::Down { col: 12, row: 6 },
+                super::MouseEvent::Move { col: 15, row: 7 },
+                super::MouseEvent::Up { col: 15, row: 7 },
+            ]
+        );
+        assert_eq!(
+            super::terminal_cell_to_normalized(1, 1, 80, 36),
+            Some((0.0, 0.0))
+        );
+        assert_eq!(
+            super::terminal_cell_to_normalized(80, 36, 80, 36),
+            Some((1.0, 1.0))
+        );
+        assert_eq!(super::terminal_cell_to_normalized(81, 10, 80, 36), None);
+        assert_eq!(super::terminal_cell_to_normalized(10, 37, 80, 36), None);
+    }
+
+    #[test]
+    fn mouse_teardown_writes_disable_mouse_before_leave_live() {
+        let _guard = TEST_LOCK
+            .lock()
+            .unwrap_or_else(|poison| poison.into_inner());
+        super::RESTORE_SINK.with(|sink| {
+            *sink.borrow_mut() = Some(Vec::new());
+        });
+        LIVE.store(true, Ordering::SeqCst);
+        super::MOUSE_ACTIVE.store(true, Ordering::SeqCst);
+        restore_live_terminal();
+        let bytes = super::RESTORE_SINK.with(|sink| sink.borrow_mut().take().unwrap_or_default());
+        let restored = String::from_utf8(bytes).expect("restore bytes");
+        assert_eq!(restored, format!("{}{}", super::DISABLE_MOUSE, LEAVE_LIVE));
+        assert!(!super::MOUSE_ACTIVE.load(Ordering::SeqCst));
     }
 }

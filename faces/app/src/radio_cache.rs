@@ -217,9 +217,14 @@ pub(crate) fn audio_is_bounded(path: &Path) -> bool {
 }
 
 fn bounded_audio_len(path: &Path) -> Option<u64> {
-    std::fs::metadata(path)
+    std::fs::symlink_metadata(path)
         .ok()
-        .filter(|meta| meta.is_file() && meta.len() > 0 && meta.len() <= MAX_AUDIO_BYTES)
+        .filter(|meta| {
+            !meta.file_type().is_symlink()
+                && meta.file_type().is_file()
+                && meta.len() > 0
+                && meta.len() <= MAX_AUDIO_BYTES
+        })
         .map(|meta| meta.len())
 }
 

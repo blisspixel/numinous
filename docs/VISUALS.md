@@ -35,6 +35,16 @@ evidence of GPU performance or the target bloom pipeline.
 
 ![Studio / Formula Jam](../assets/screens/studio.png)
 
+### Live loops
+
+Deterministic 16-frame 8 fps looping APNG plates (each verified within the WCAG
+3.0 flashes/sec budget by `faces/app/examples/screens.rs`, keeping the root
+[README](../README.md) compact at three static screenshots):
+
+| Times Tables | Lorenz Attractor | Double Pendulum |
+|---|---|---|
+| ![Times Tables loop](../assets/screens/times-tables-loop.png) | ![Lorenz loop](../assets/screens/lorenz-loop.png) | ![Double Pendulum loop](../assets/screens/double-pendulum-loop.png) |
+
 Studio lets you make and share a relationship of your own. Its
 [bundled experiments](STUDIO.md#bundled-experiments) provide starting points.
 The [Route Lab guide](ROUTE_LAB.md) shows its delivery map and search playback.
