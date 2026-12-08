@@ -15,7 +15,7 @@ in [history/ROADMAP_LEDGER.md](history/ROADMAP_LEDGER.md).
 
 Reviewed 2026-12-07.
 
-**Current release state: 0.5.0-alpha.15, Sensory Alpha active with its exit
+**Current release state: 0.5.0-alpha.16, Sensory Alpha active with its exit
 open.** The 0.1 Public Foundation, 0.2 Flagship Proof, and 0.3 Tactile Alpha
 agent-and-machine exits are met and stay CI-locked. The package minor names
 the active milestone, not the oldest open gate. Understanding Alpha's external
@@ -241,7 +241,9 @@ in entries 11 and 12. `VISUALS.md` owns the standing mark and accent contract.
 `julia`, `kaprekar`, `landauer`, `logistic-cobweb`, and `van-der-pol` still
 fold an accent-level pair for a dichromat. Their shrink-only list remains
 enforced; the mark-ramp change does not claim to resolve every color-vision
-distinction.
+distinction. Evaluating a zero-dependency perceptual OKLab lightness ramp for
+those five rooms is tracked in
+[#516](https://github.com/blisspixel/numinous/issues/516).
 
 **5. Should Cult of Pi mark faults on a character terminal?** It computes a
 fault mark and the character path drops it: 462 of 1,280 cells are faulted at
@@ -419,7 +421,13 @@ above without adding release gates or reordering **Next, in order**.
 - **Later, not next:** creator depth continues inside 0.7 (the
   in-app capability quest in `PROGRESSION.md`). Mind's Seat reflection
   proposals wait on their own evidence and consent review
-  (`DIGITAL_DEVELOPMENT.md`).
+  (`DIGITAL_DEVELOPMENT.md`). Follow-up craft items tracked as bounded issues:
+  OKLab lightness-preserving ink ramp for the remaining five dichromacy rooms
+  ([#516](https://github.com/blisspixel/numinous/issues/516)), deterministic
+  looping APNG plates in `docs/VISUALS.md` keeping `README.md` concise
+  ([#517](https://github.com/blisspixel/numinous/issues/517)), and opt-in
+  SGR 1006 terminal mouse poking in live `numinous play`
+  ([#518](https://github.com/blisspixel/numinous/issues/518)).
 - **Optional parallel:** human stranger hallway, accessibility player panels,
   and musician long-listening. Valuable later claims, never am-track blockers.
 - **Not next at all:** soft-thin densify grind and bulk new rooms.
@@ -428,6 +436,20 @@ above without adding release gates or reordering **Next, in order**.
 
 One line per release; the release notes in `../CHANGELOG.md` carry the detail,
 and the owner doc carries the standing description.
+
+- **`v0.5.0-alpha.16` (2026-12-07):** Studio exports MusicXML 4.0 partwise
+  scores across core, CLI (`numinous sing --out song.musicxml`), MCP
+  (`sing_expression` with `musicxml: true`), and App F4 share bundles
+  (`melody.musicxml`), closing the remaining agent-track 0.7 Creator export gap.
+  A full 356-room machine catalog scorecard with fixed-grid luminance
+  signatures (`crates/core/src/scorecard.rs`, `docs/evidence/catalog-scorecard.json`)
+  and twelve consolidated primary-cited mathematical oracles
+  (`crates/core/src/oracles.rs`, `docs/MATHEMATICS.md`) now run in CI.
+  Public beta governance and release-operations readiness add `SECURITY.md`,
+  `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `CITATION.cff`, structured
+  `.github/ISSUE_TEMPLATE/` forms, and save-migration/rollback drill tests.
+  Sensory Alpha's physical exit and Understanding's qualifying study stay open.
+  See [release notes](releases/v0.5.0-alpha.16.md).
 
 - **`v0.5.0-alpha.15` (2026-12-07):** Cabinet > Modes > Vibe runs radio-led
   lean-back sessions on the core `VibeDirector` and `VibeSeamClock`, and

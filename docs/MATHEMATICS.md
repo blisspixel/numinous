@@ -1316,3 +1316,28 @@ Parametric Studio's independent-axis distortion is addressed by the alpha 19
 correction above. General graph framing, sampling density, sound-to-geometry
 interpretation, and visible absolute coordinate scales remain distinct review
 questions; a corrected circle does not close the Studio review.
+
+---
+
+## Verified mathematical oracles
+
+`crates/core/src/oracles.rs` gathers twelve primary-cited executable oracles
+that test live `numinous-core` rooms, games, Studio analyzers, score exports,
+photosensitivity checks, and Cairn framing on every CI run, with a plain
+80-column receipt (`format_oracle_receipt`):
+
+| Oracle ID | Core target | Invariant verified |
+|---|---|---|
+| `times-tables-cusp-count` | `rooms/times_tables` | Modular chord envelope has `k - 1` cusps with live readouts |
+| `mandelbrot-escape-lightness` | `fractal` | Interior holds stage; smooth escape palette rises monotonically in luminance |
+| `fifteen-parity-invariant` | `fifteen` | Solvability matches even parity of `(inversions + blank row from bottom)` across 32 deals |
+| `nim-sprague-grundy` | `nim` | Every winning N-position moves to `XOR == 0` |
+| `buffon-needle-crossing` | `rooms/buffon_needle` | Crossing probability `2L / (pi * D)` with active room readout |
+| `coupled-tents-lyapunov` | `rooms/coupled_tent` | Transverse Lyapunov exponent crosses zero at exact coupling `eps = 1/4` |
+| `studio-harmonic-slope` | `graph_slope` | Symbolic derivative `a*cos(a*x)+1/3` matches central difference to `< 1e-6` |
+| `studio-lissajous-closure` | `path_closure` | Rational `3:2` certifies Periodic; irrational `1:sqrt(2)` certifies Aperiodic |
+| `midi-a440-zero-bend` | `midi` | 440 Hz encodes to MIDI key 69 with centered 14-bit pitch bend 8192 |
+| `musicxml-measure-conservation` | `musicxml` | Every 4/4 measure sums to 1,920 divisions with barline ties preserved |
+| `photosensitivity-wcag-budget` | `photosensitivity` | WCAG 2.3.1 detector rejects `> 3/s` strobe and accepts steady luminance |
+| `cairn-semiprime-roundtrip` | `cairn` | Grid dimensions are prime (`area = p * q`) and decode losslessly |
+
