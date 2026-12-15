@@ -1,8 +1,9 @@
 # Music and sound
 
-**Status (reviewed 2026-12-07).** Built: deterministic room sonification,
+**Status (reviewed 2026-12-15).** Built: deterministic room sonification,
 offline chiptune synthesis (`numinous tune`), 42-track built-in radio with live
-clock sync, Vibe (`Cabinet > Modes > Vibe`), Listen (`Cabinet > Modes > Listen`),
+clock sync, offline local WAV import (`numinous radio import <station> <wav>`),
+Vibe (`Cabinet > Modes > Vibe`), Listen (`Cabinet > Modes > Listen`),
 WAV/MIDI/MusicXML 4.0 Studio exports, and `ELEVENLABS_MUSIC_MODEL` override on
 `numinous tune2 --yes`. Designed: the Pattern Studio event graph, Flow State,
 and additional stations. `ROADMAP.md` is the status authority.
@@ -280,6 +281,11 @@ cache erasure.
   - *Create* / Studio mode: the pattern engine (Engine A3) is the whole show; radio off by default.
   - *Listen* (Built, a Watch form): `Cabinet > Modes > Listen` renders full-frame original Numinous presets (Bars, Scope, Density Field) driven by the same seven-band analysis (`numinous_core::spectrum`) across room bed, mixed output, and OS loopback, with live preset switching, calm silent/muted frames, reduced-motion level modulation, and bounded flash-safe slew rates. See `DESIGN.md`, "Listen: the music display".
 - **ElevenLabs model override (`numinous tune2`).** `tune2` sends an explicit `model_id` (defaulting to the verified `music_v2` with `force_instrumental: true`, because the API default is deprecated `music_v1`). Set `ELEVENLABS_MUSIC_MODEL` (for example `music_v2_5`) beside `ELEVENLABS_API_KEY` to re-tune stations on a newer model without a release.
+- **Offline local WAV workflow and two-cycle no-Pro trial classification (`#523`, measured 2026-12-15).**
+  The opt-in `numinous tune2 --yes` provider path is separate from local soundtrack playback. Any cleared local 16-bit integer PCM WAV (mono or stereo, up to 64 MiB, 480 seconds, and 384 kHz) can be validated and published atomically offline via `numinous radio import <station> <path.wav>` (with optional `--dir`, defaulting to `NUMINOUS_RADIO` or `~/.numinous-radio`). Core owns the shared bounded WAV validator (`crates/core/src/persistence/radio_tracks.rs`) and `faces/app/src/radio_cache.rs` shares its limits.
+  - *Measured local render provenance:* `numinous tune --seed 42 --bars 4 --out seed42.wav` followed by `numinous radio import chill seed42.wav` publishes a deterministic 4.48 s, 44,100 Hz, 16-bit PCM mono WAV (`395,180` bytes, SHA-256 `d2c7fe8533eed2498186df0f567798d438dedf9e44dccc9df010c4a9b79aad53`, zero paid calls, zero network).
+  - *Automated verification receipts:* `faces/app/src/vibe.rs` (`imported_local_wav_matches_saved_reference_in_vibe_listen_and_mute_pipeline`) pairs the imported local WAV beside bundled CC0 `assets/radio/chill-001.mp3` in the same Vibe and Listen pipeline, verifying station discovery, wall-clock loop wrap, seek and mono-to-stereo upmix, phrase and track-seam room transitions, seven-band `arrangement_spectrum` and `spectral_fingerprint` visual reaction, and calm mute/silence settling. `faces/cli/src/tests.rs` (`local_soundtrack_import_and_zero_network_cancel_and_unavailable_provider_proofs`) proves with a real loopback TCP listener that omitting `--yes` (cancel) or omitting `ELEVENLABS_API_KEY` makes 0 socket/HTTP requests, and that an HTTP 503 or unreachable provider fails cleanly without modifying existing local tracks.
+  - *Trial classification:* local WAV import plus the bundled 42-track CC0 soundtrack and offline `numinous tune` / `numinous sing` synthesis are sufficient. In-app generative soundtrack synthesis is not a genuine need during the two-cycle no-Pro trial; no new required backend, paid call, or auto-migration is added, and existing bundled assets plus the opt-in `tune2` provider path stay intact.
 - **Always mutable, beautiful in silence.** A prominent, respectful mute. The visuals must still be gorgeous with the sound off (the library, the office, the 2am room where someone is asleep).
 
 ## Open questions

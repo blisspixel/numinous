@@ -400,6 +400,11 @@ pub(super) fn plot_expression_tool(args: &Value) -> Value {
             "valid": true,
             "plot": result.text
         });
+        let gaps =
+            numinous_core::analyze_creation_gaps(&creation, numinous_core::DEFAULT_PLOT_WIDTH);
+        if let Some(gaps) = &gaps {
+            structured["gaps"] = gaps_json(gaps);
+        }
         if !creation.sliders().is_empty() {
             structured["sliders"] = sliders_json(creation.sliders());
         }
@@ -413,13 +418,18 @@ pub(super) fn plot_expression_tool(args: &Value) -> Value {
             }),
             creation.sliders(),
         ));
-        return tool_structured(
-            &format!(
-                "y = {source}    x in [{xmin:.3}, {xmax:.3}]    y in [{:.3}, {:.3}]\nDiscovery: manual\n\n{}",
-                result.ymin, result.ymax, result.text
-            ),
-            structured,
+        let mut header = format!(
+            "y = {source}    x in [{xmin:.3}, {xmax:.3}]    y in [{:.3}, {:.3}]\nDiscovery: manual",
+            result.ymin, result.ymax
         );
+        if let Some(gaps) = &gaps
+            && gaps.has_findings()
+        {
+            header.push('\n');
+            header.push_str(&gaps.report_lines().join("\n"));
+        }
+        let summary = format!("{header}\n\n{}", result.text);
+        return tool_structured(&summary, structured);
     }
 
     let source = if has_expr {
@@ -471,9 +481,9 @@ pub(super) fn plot_expression_tool(args: &Value) -> Value {
             let xmin = request.xmin();
             let xmax = request.xmax();
             let a = request.parameter();
-            let summary = format!(
-                "y = {expr}    x in [{xmin:.3}, {xmax:.3}]    y in [{:.3}, {:.3}]\nDiscovery: {discovery}\n\n{}",
-                result.ymin, result.ymax, result.text
+            let mut header = format!(
+                "y = {expr}    x in [{xmin:.3}, {xmax:.3}]    y in [{:.3}, {:.3}]\nDiscovery: {discovery}",
+                result.ymin, result.ymax
             );
             let mut structured = json!({
                 "kind": "graph",
@@ -500,7 +510,16 @@ pub(super) fn plot_expression_tool(args: &Value) -> Value {
                     .with_sliders(request.sliders().to_vec())
                     .unwrap_or(creation);
                 attach_pattern(&mut structured, &creation);
+                if let Some(gaps) = numinous_core::analyze_creation_gaps(&creation, request.width())
+                {
+                    structured["gaps"] = gaps_json(&gaps);
+                    if gaps.has_findings() {
+                        header.push('\n');
+                        header.push_str(&gaps.report_lines().join("\n"));
+                    }
+                }
             }
+            let summary = format!("{header}\n\n{}", result.text);
             structured["next"] = save_creation_next(with_slider_args(
                 json!({
                     "expr": expr,
@@ -946,6 +965,10 @@ fn studio_creation_result(
     if let Some(partial) = numinous_core::HarmonicPartial::of(creation) {
         structured["partial"] = partial_json(&partial.frequencies);
     }
+    let gaps = numinous_core::analyze_creation_gaps(creation, width);
+    if let Some(gaps) = &gaps {
+        structured["gaps"] = gaps_json(gaps);
+    }
     attach_pattern(&mut structured, creation);
     if creation.kind() == numinous_core::StudioKind::Field {
         structured["field"] = json!({
@@ -993,6 +1016,12 @@ fn studio_creation_result(
     if let Some(partial) = numinous_core::HarmonicPartial::of(creation) {
         text.push('\n');
         text.push_str(&partial.report_lines().join("\n"));
+    }
+    if let Some(gaps) = &gaps
+        && gaps.has_findings()
+    {
+        text.push('\n');
+        text.push_str(&gaps.report_lines().join("\n"));
     }
     tool_structured(&text, structured)
 }
@@ -1409,6 +1438,34 @@ pub(super) fn sing_expression_tool(args: &Value) -> Value {
     if !bound_sliders.is_empty() {
         structured["sliders"] = sliders_json(&bound_sliders);
     }
+    if !field_vocab {
+        let gaps = if source.contains('&') {
+            let parts: Vec<String> = source
+                .split('&')
+                .map(|part| part.trim().to_string())
+                .collect();
+            numinous_core::StudioCreation::new_program(parts, xmin, xmax, a)
+                .ok()
+                .and_then(|creation| {
+                    if bound_sliders.is_empty() {
+                        Some(creation)
+                    } else {
+                        creation.with_sliders(bound_sliders.clone()).ok()
+                    }
+                })
+                .and_then(|creation| numinous_core::analyze_creation_gaps(&creation, note_count))
+        } else {
+            numinous_core::parse(source).ok().map(|expr| {
+                numinous_core::analyze_graph_gaps(&expr, xmin, xmax, note_count, a, &bound_sliders)
+            })
+        };
+        if let Some(gaps) = gaps {
+            structured["gaps"] = gaps_json(&gaps);
+            if gaps.has_findings() {
+                lines.extend(gaps.report_lines());
+            }
+        }
+    }
     if field_vocab {
         let stored = reading.unwrap_or_default();
         structured["reading"] = json!(stored.name());
@@ -1478,6 +1535,73 @@ pub(super) fn sing_expression_tool(args: &Value) -> Value {
         Some((block, _)) => audible::attach(result, block),
         None => result,
     }
+}
+
+/// Project one core discontinuity analysis into structured MCP evidence.
+fn gaps_json(analysis: &numinous_core::GapAnalysis) -> Value {
+    let witnesses: Vec<Value> = analysis
+        .discontinuities
+        .iter()
+        .map(|item| match *item {
+            numinous_core::IntervalDiscontinuity::CertifiedPole {
+                root,
+                interval_index,
+                x_left,
+                x_right,
+            } => json!({
+                "kind": item.kind_name(),
+                "root": root,
+                "intervalIndex": interval_index,
+                "xLeft": x_left,
+                "xRight": x_right,
+            }),
+            numinous_core::IntervalDiscontinuity::RemovableExcludedPoint {
+                root,
+                interval_index,
+                x_left,
+                x_right,
+            } => json!({
+                "kind": item.kind_name(),
+                "root": root,
+                "intervalIndex": interval_index,
+                "xLeft": x_left,
+                "xRight": x_right,
+            }),
+            numinous_core::IntervalDiscontinuity::Unresolved {
+                interval_index,
+                x_left,
+                x_right,
+                reason,
+            } => json!({
+                "kind": item.kind_name(),
+                "intervalIndex": interval_index,
+                "xLeft": x_left,
+                "xRight": x_right,
+                "reason": reason,
+            }),
+            numinous_core::IntervalDiscontinuity::Continuous {
+                interval_index,
+                x_left,
+                x_right,
+            } => json!({
+                "kind": item.kind_name(),
+                "intervalIndex": interval_index,
+                "xLeft": x_left,
+                "xRight": x_right,
+            }),
+        })
+        .collect();
+    json!({
+        "poles": analysis.pole_count(),
+        "excludedPoints": analysis.excluded_point_count(),
+        "unresolved": analysis.unresolved_count(),
+        "sampleCount": analysis.sample_count,
+        "range": {
+            "xmin": analysis.xmin,
+            "xmax": analysis.xmax,
+        },
+        "witnesses": witnesses,
+    })
 }
 
 /// Project one measured step between notes into typed evidence.

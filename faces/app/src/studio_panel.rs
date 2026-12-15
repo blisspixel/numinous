@@ -97,7 +97,7 @@ pub(crate) const STUDIO_HELP_LINES: &[&str] = &[
     "PAIR: X(T)=...; Y(T)=...  FIT, EQUAL UNITS",
     "OVERLAY: SIN(X) & COS(X)  SHARED WINDOW",
     "FIELD: Z, Y, I, RE IM ARG CONJ  SEEN FIRST",
-    "ONE: SIN COS TAN EXP LN ABS SQRT FLOOR",
+    "ONE: SIN COS TAN TANH EXP LN ABS SQRT FLOOR",
     "TWO: MOD MIN MAX EUCLID PAT(X..X..X.) NOTE(\"C E G\")",
     "F2: RANDOM RECIPE FROM THE BANK",
     "F3: AUTO SET  (~21S)",
@@ -1022,11 +1022,21 @@ impl StudioPanel {
                 match program.kind() {
                     StudioKind::Graph => {
                         let expr = program.voice_expression();
-                        let _ = numinous_app::studio_render::draw_curve(
+                        let breaks = numinous_core::analyze_graph_gaps(
+                            expr,
+                            xmin,
+                            xmax,
+                            size,
+                            a,
+                            &self.sliders,
+                        )
+                        .break_mask();
+                        let _ = numinous_app::studio_render::draw_curve_with_breaks(
                             &mut raster,
                             layout,
                             xmin,
                             xmax,
+                            &breaks,
                             |x| {
                                 let value = numinous_core::eval_named(expr, x, a, &self.sliders);
                                 value.is_finite().then_some(value)
@@ -1060,6 +1070,21 @@ impl StudioPanel {
                     }
                     StudioKind::Program => {
                         let sliders = self.sliders.clone();
+                        let breaks: Vec<Vec<bool>> = program
+                            .overlay_expressions()
+                            .iter()
+                            .map(|expr| {
+                                numinous_core::analyze_graph_gaps(
+                                    expr,
+                                    xmin,
+                                    xmax,
+                                    size,
+                                    a,
+                                    &self.sliders,
+                                )
+                                .break_mask()
+                            })
+                            .collect();
                         let mut curves: Vec<_> = program
                             .overlay_expressions()
                             .iter()
@@ -1071,11 +1096,12 @@ impl StudioPanel {
                                 }
                             })
                             .collect();
-                        let _ = numinous_app::studio_render::draw_overlay(
+                        let _ = numinous_app::studio_render::draw_overlay_with_breaks(
                             &mut raster,
                             layout,
                             xmin,
                             xmax,
+                            &breaks,
                             &mut curves,
                         );
                     }
@@ -1247,7 +1273,17 @@ impl StudioPanel {
         parts.join("  ")
     }
 
+    #[cfg(test)]
     fn status_lines(&self, mode: InputMode, columns: usize) -> [(String, char); 2] {
+        self.status_lines_for_width(mode, columns, numinous_core::DEFAULT_PLOT_WIDTH)
+    }
+
+    fn status_lines_for_width(
+        &self,
+        mode: InputMode,
+        columns: usize,
+        sample_width: usize,
+    ) -> [(String, char); 2] {
         let knob_line = self.knob_status();
         let paused = self.opened.as_ref().is_some_and(|opened| opened.paused);
         let primary = if paused {
@@ -1320,6 +1356,12 @@ impl StudioPanel {
         {
             context = format!("{reading}  {context}");
         }
+        if self.error.is_none()
+            && self.morph.is_none()
+            && let Some(gaps) = self.gap_caption(sample_width)
+        {
+            context = format!("{gaps}  {context}");
+        }
         if let Ok(creation) = self.current_creation() {
             let rows = creation.pattern_rows();
             if !rows.is_empty() {
@@ -1362,6 +1404,11 @@ impl StudioPanel {
         PathClosure::of(&creation)
             .status_caption()
             .map(|caption| caption.to_ascii_uppercase())
+    }
+
+    fn gap_caption(&self, sample_width: usize) -> Option<String> {
+        let creation = self.current_creation().ok()?;
+        numinous_core::analyze_creation_gaps(&creation, sample_width)?.status_caption()
     }
 
     /// Draw the Studio panel into the raster.
@@ -1420,7 +1467,11 @@ impl StudioPanel {
         let editor_columns = width.saturating_sub(20) / (6 * (scale + 1) as usize);
         let typed = fit_editor_line(&typed, editor_columns);
         numinous_core::draw_text(raster, &typed, 10, 10 + 12 * scale, scale + 1, '#');
-        for (index, (line, mark)) in self.status_lines(mode, columns).iter().enumerate() {
+        for (index, (line, mark)) in self
+            .status_lines_for_width(mode, columns, width)
+            .iter()
+            .enumerate()
+        {
             numinous_core::draw_text(
                 raster,
                 line,
@@ -1450,11 +1501,25 @@ impl StudioPanel {
                         if !self.draw_slope_curve(raster, layout, window, knobs, program)
                             && !self.draw_graph_partial(raster, layout, window, knobs, program)
                         {
-                            let _ = numinous_app::studio_render::draw_curve(
+                            let breaks = if self.morph.is_none() {
+                                numinous_core::analyze_graph_gaps(
+                                    program.voice_expression(),
+                                    xmin,
+                                    xmax,
+                                    width,
+                                    a,
+                                    &sliders,
+                                )
+                                .break_mask()
+                            } else {
+                                Vec::new()
+                            };
+                            let _ = numinous_app::studio_render::draw_curve_with_breaks(
                                 raster,
                                 layout,
                                 xmin,
                                 xmax,
+                                &breaks,
                                 |x| self.curve_value(x, a, &sliders),
                             );
                         }
@@ -1487,6 +1552,16 @@ impl StudioPanel {
                         );
                     }
                     StudioKind::Program => {
+                        let breaks: Vec<Vec<bool>> = program
+                            .overlay_expressions()
+                            .iter()
+                            .map(|expr| {
+                                numinous_core::analyze_graph_gaps(
+                                    expr, xmin, xmax, width, a, &sliders,
+                                )
+                                .break_mask()
+                            })
+                            .collect();
                         let mut curves: Vec<_> = program
                             .overlay_expressions()
                             .iter()
@@ -1498,11 +1573,12 @@ impl StudioPanel {
                                 }
                             })
                             .collect();
-                        let _ = numinous_app::studio_render::draw_overlay(
+                        let _ = numinous_app::studio_render::draw_overlay_with_breaks(
                             raster,
                             layout,
                             xmin,
                             xmax,
+                            &breaks,
                             &mut curves,
                         );
                     }
@@ -1691,6 +1767,7 @@ mod tests {
     fn help_names_the_complete_scalar_vocabulary() {
         let help = STUDIO_HELP_LINES.join("\n");
         for name in [
+            "TANH",
             "FLOOR",
             "MOD",
             "MIN",
@@ -5427,6 +5504,81 @@ mod tests {
             postcard[200 * 4 * 128..200 * 4 * 148],
             rgba[200 * 4 * 128..200 * 4 * 148],
             "the postcard draws the player's graph"
+        );
+    }
+
+    #[test]
+    fn studio_panel_reports_and_breaks_certified_gaps_without_false_positives_on_tanh() {
+        let mut pole_panel = StudioPanel::default();
+        let pole_creation =
+            numinous_core::StudioCreation::new("1/(x-a)", -1.0, 1.0, 0.0).expect("pole");
+        pole_panel.open_creation(&pole_creation);
+        let [_, (pole_status, _)] = pole_panel.status_lines(InputMode::KeyboardMouse, 200);
+        assert!(
+            pole_status.contains("1 POLE"),
+            "pole status must name certified pole: {pole_status}"
+        );
+
+        let mut hole_panel = StudioPanel::default();
+        let hole_creation =
+            numinous_core::StudioCreation::new("(x-a)/(x-a)", -1.0, 1.0, 0.0).expect("hole");
+        hole_panel.open_creation(&hole_creation);
+        let [_, (hole_status, _)] = hole_panel.status_lines(InputMode::KeyboardMouse, 200);
+        assert!(
+            hole_status.contains("1 HOLE"),
+            "hole status must distinguish excluded point from pole: {hole_status}"
+        );
+        assert!(!hole_status.contains("POLE"), "{hole_status}");
+
+        let mut unresolved_panel = StudioPanel::default();
+        let unresolved_creation =
+            numinous_core::StudioCreation::new("1/(x^2-0.1)", -1.0, 1.0, 0.0).expect("quadratic");
+        unresolved_panel.open_creation(&unresolved_creation);
+        let [_, (unresolved_status, _)] =
+            unresolved_panel.status_lines(InputMode::KeyboardMouse, 200);
+        assert!(
+            unresolved_status.contains("UNRESOLVED GAP"),
+            "non-affine denominator near zero must report unresolved: {unresolved_status}"
+        );
+
+        let mut steep_panel = StudioPanel::default();
+        let steep_creation =
+            numinous_core::StudioCreation::new("tanh(100*(x-a))", -1.0, 1.0, 0.0).expect("tanh");
+        steep_panel.open_creation(&steep_creation);
+        let [_, (steep_status, _)] = steep_panel.status_lines(InputMode::KeyboardMouse, 200);
+        assert!(
+            !steep_status.contains("POLE")
+                && !steep_status.contains("HOLE")
+                && !steep_status.contains("UNRESOLVED"),
+            "steep continuous tanh must report zero gaps: {steep_status}"
+        );
+
+        // Live panel raster for 1/(x-a) must break across the between-sample pole at x=0
+        // (even width 200 puts x=0 halfway between columns 99 and 100).
+        let blank_rgba = Raster::new(200, 200).to_rgba();
+        let mut pole_raster = Raster::new(200, 200);
+        pole_panel.draw(&mut pole_raster, InputMode::KeyboardMouse, 200, 200);
+        let pole_rgba = pole_raster.to_rgba();
+        let mut steep_raster = Raster::new(200, 200);
+        steep_panel.draw(&mut steep_raster, InputMode::KeyboardMouse, 200, 200);
+        let steep_rgba = steep_raster.to_rgba();
+        let lit = |rgba: &[u8], x: usize, y: usize| -> bool {
+            let offset = (y * 200 + x) * 4;
+            rgba[offset..offset + 3] != blank_rgba[offset..offset + 3]
+        };
+        let pole_mid_lit: usize = (105..135)
+            .filter(|&row| lit(&pole_rgba, 99, row) || lit(&pole_rgba, 100, row))
+            .count();
+        let steep_mid_lit: usize = (105..135)
+            .filter(|&row| lit(&steep_rgba, 99, row) || lit(&steep_rgba, 100, row))
+            .count();
+        assert_eq!(
+            pole_mid_lit, 0,
+            "live pole raster must not bridge columns 99..100"
+        );
+        assert!(
+            steep_mid_lit >= 20,
+            "live tanh raster must stay vertically connected, lit={steep_mid_lit}"
         );
     }
 }

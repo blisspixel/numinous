@@ -52,15 +52,16 @@ use access::{color_allowed_for, picture_color_allowed};
 use game_input::MAX_CLI_INPUT_BYTES;
 use game_input::{BoundedInputLine, read_bounded_input_line};
 use game_runtime::{
-    aliens, arcade, bench, crack, fifteen, gauntlet, hackenbush, munch, nim, party, pick_seed,
-    quiz, seti,
+    aliens, arcade, bench, crack, fifteen, gauntlet, hackenbush, hackenbush_balance, munch, nim,
+    party, pick_seed, quiz, seti,
 };
 #[cfg(test)]
 use game_runtime::{
     aliens_with_input, arcade_text, arcade_with_input, bench_with_input, crack_with_input,
-    fifteen_with_input, garden_text, gauntlet_with_input, hackenbush_with_input, munch_with_input,
-    nim_board, nim_with_input, painted, party_board_text, party_with_input, pick_seed_for_day,
-    quiz_remark, quiz_with_input, seti_with_input,
+    fifteen_with_input, garden_text, gauntlet_with_input, hackenbush_balance_with_input,
+    hackenbush_balance_with_io, hackenbush_with_input, munch_with_input, nim_board, nim_with_input,
+    painted, party_board_text, party_with_input, pick_seed_for_day, quiz_remark, quiz_with_input,
+    seti_with_input,
 };
 use local_state::forget_local_state;
 use render_input::{RoomRenderInput, parse_room_inputs, validate_render_request, visible_status};
@@ -524,6 +525,9 @@ enum Command {
         /// Seed (the same seed grows the same garden).
         #[arg(long, default_value_t = 1)]
         seed: u64,
+        /// Play the short "Balance the garden" cancellation encounter.
+        #[arg(long)]
+        balance: bool,
     },
     /// The Party Problem: avoid a one-color triangle. Five escape; six never.
     Party,
@@ -673,8 +677,11 @@ enum Command {
         #[arg(long, default_value_t = 24)]
         height: usize,
     },
-    /// The radio (Music Engine B): list the stations on the dial.
-    Radio,
+    /// The radio (Music Engine B): list stations or import a local WAV track.
+    Radio {
+        #[command(subcommand)]
+        action: Option<RadioCommand>,
+    },
     /// Tune a station: generate a track from its brief via ElevenLabs Music.
     /// Needs ELEVENLABS_API_KEY. Tracks cache to ~/.numinous-radio/.
     Tune2 {
@@ -784,6 +791,20 @@ enum Command {
         /// Extra named knob: name=value or name=value:min:max. Repeatable.
         #[arg(long = "slider", value_name = "SPEC")]
         slider: Vec<String>,
+    },
+}
+
+#[derive(Subcommand)]
+enum RadioCommand {
+    /// Import a local 16-bit PCM WAV track into a station rotation (offline, no API key).
+    Import {
+        /// Target station id (trance, chill, or arcade).
+        station: String,
+        /// Path to a local 16-bit PCM WAV file (mono or stereo, <= 64 MiB, <= 480 s).
+        wav: PathBuf,
+        /// Target radio directory override (defaults to NUMINOUS_RADIO or ~/.numinous-radio).
+        #[arg(long)]
+        dir: Option<PathBuf>,
     },
 }
 
@@ -2449,7 +2470,13 @@ Or name a room to watch it as ASCII: numinous play lorenz"
             rounds,
         } => munch(pick_seed(seed, daily, journey), rounds, journey),
         Command::Arcade { seed, daily } => arcade(pick_seed(seed, daily, journey), journey),
-        Command::Hackenbush { seed } => hackenbush(seed, journey),
+        Command::Hackenbush { seed, balance } => {
+            if balance {
+                hackenbush_balance(journey)
+            } else {
+                hackenbush(seed, journey)
+            }
+        }
         Command::Party => party(journey),
         Command::Sunflower(options) => emit(options.report()),
         Command::Fifteen { seed, rounds } => fifteen(seed, rounds, journey),
@@ -2802,41 +2829,16 @@ Or name a room to watch it as ASCII: numinous play lorenz"
             journey.play();
             emit(Ok(report))
         }
-        Command::Radio => {
-            println!("THE DIAL (Music Engine B). Tune with: numinous tune2 <station>\n");
-            let dir = radio_dir();
-            for st in numinous_core::STATIONS {
-                let tracks = std::fs::read_dir(&dir)
-                    .map(|entries| {
-                        entries
-                            .filter_map(Result::ok)
-                            .filter(|e| {
-                                e.file_name()
-                                    .to_string_lossy()
-                                    .starts_with(&format!("{}-", st.id))
-                            })
-                            .count()
-                    })
-                    .unwrap_or(0);
-                println!(
-                    "  {:<8} {:<18} {}",
-                    st.id,
-                    st.name,
-                    if tracks == 0 {
-                        format!(
-                            "no tracks yet: numinous tune2 {} (paid API; free: numinous tune)",
-                            st.id
-                        )
-                    } else {
-                        format!("{tracks} track(s) on rotation")
-                    }
-                );
-                let preview: String = st.brief.chars().take(76).collect();
-                println!("           {preview}...\n");
+        Command::Radio { action } => match action {
+            None => {
+                print!("{}", radio_status_report());
+                ExitCode::SUCCESS
             }
-            println!("Cached tracks live in ~/.numinous-radio/. Set ELEVENLABS_API_KEY to tune.");
-            ExitCode::SUCCESS
-        }
+            Some(RadioCommand::Import { station, wav, dir }) => {
+                let target = dir.unwrap_or_else(radio_import_target_dir);
+                emit(radio_import_report(&station, &wav, &target))
+            }
+        },
         Command::Tune2 {
             station,
             seconds,
@@ -3078,14 +3080,212 @@ fn env_file_key_from(path: &Path) -> Result<String, std::env::VarError> {
     Err(std::env::VarError::NotPresent)
 }
 
-/// Where fetched radio tracks live.
+/// Where fetched radio tracks live in the managed local cache.
 fn radio_dir() -> PathBuf {
     local_state_paths().radio_cache
+}
+
+/// Target directory for `numinous radio import`: `NUMINOUS_RADIO` if set,
+/// otherwise the managed local radio cache (`~/.numinous-radio`).
+fn radio_import_target_dir() -> PathBuf {
+    std::env::var_os("NUMINOUS_RADIO")
+        .filter(|value| !value.is_empty())
+        .map(PathBuf::from)
+        .unwrap_or_else(radio_dir)
+}
+
+/// Locate bundled `assets/radio` if present beside the binary, working tree,
+/// or crate workspace (matching App discovery order).
+fn bundled_radio_dir() -> Option<PathBuf> {
+    let mut candidates = Vec::new();
+    if let Ok(exe) = std::env::current_exe()
+        && let Some(parent) = exe.parent()
+    {
+        candidates.push(parent.join("assets").join("radio"));
+        candidates.push(parent.join("radio"));
+    }
+    if let Ok(current) = std::env::current_dir() {
+        candidates.push(current.join("assets").join("radio"));
+    }
+    candidates.push(
+        PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("..")
+            .join("..")
+            .join("assets")
+            .join("radio"),
+    );
+    candidates.into_iter().find(|path| path.is_dir())
+}
+
+fn count_station_tracks(dir: &Path, station_id: &str) -> usize {
+    let prefix = format!("{station_id}-");
+    let legacy_wav = format!("{station_id}.wav");
+    let legacy_mp3 = format!("{station_id}.mp3");
+    std::fs::read_dir(dir)
+        .map(|entries| {
+            entries
+                .filter_map(Result::ok)
+                .filter(|entry| {
+                    let path = entry.path();
+                    let name = path.file_name().unwrap_or_default().to_string_lossy();
+                    let supported = matches!(
+                        path.extension().and_then(|ext| ext.to_str()),
+                        Some("wav" | "mp3")
+                    );
+                    supported
+                        && (name.starts_with(&prefix) || name == legacy_wav || name == legacy_mp3)
+                })
+                .count()
+        })
+        .unwrap_or(0)
+}
+
+/// Pure status report for `numinous radio`.
+fn radio_status_report() -> String {
+    let override_dir = std::env::var_os("NUMINOUS_RADIO")
+        .filter(|value| !value.is_empty())
+        .map(PathBuf::from);
+    let cache_dir = radio_dir();
+    let bundled = bundled_radio_dir();
+    radio_status_report_for(override_dir.as_deref(), &cache_dir, bundled.as_deref())
+}
+
+fn radio_status_report_for(
+    override_dir: Option<&Path>,
+    cache_dir: &Path,
+    bundled_dir: Option<&Path>,
+) -> String {
+    use std::fmt::Write as _;
+
+    let (active_label, active_dir) = if let Some(dir) = override_dir {
+        ("NUMINOUS_RADIO", dir)
+    } else if let Some(dir) = bundled_dir {
+        ("bundled assets/radio", dir)
+    } else {
+        ("local cache (~/.numinous-radio)", cache_dir)
+    };
+
+    let mut out = String::new();
+    let _ = writeln!(
+        out,
+        "THE DIAL (Music Engine B). Import local WAVs offline: numinous radio import <station> <path.wav>"
+    );
+    let _ = writeln!(
+        out,
+        "Active radio directory ({active_label}): {}\n",
+        terminal_safe_path(active_dir)
+    );
+    for st in numinous_core::STATIONS {
+        let tracks = count_station_tracks(active_dir, st.id);
+        let status = if tracks == 0 {
+            format!(
+                "no tracks yet: numinous radio import {} <track.wav> (free: numinous tune; paid API: numinous tune2 {})",
+                st.id, st.id
+            )
+        } else {
+            format!("{} on rotation", numinous_core::counted(tracks, "track"))
+        };
+        let _ = writeln!(out, "  {:<8} {:<18} {status}", st.id, st.name);
+        let preview: String = st.brief.chars().take(76).collect();
+        let _ = writeln!(out, "           {preview}...\n");
+    }
+    let _ = writeln!(
+        out,
+        "Local cache directory: {}",
+        terminal_safe_path(cache_dir)
+    );
+    if let Some(dir) = bundled_dir {
+        let _ = writeln!(out, "Bundled soundtrack:    {}", terminal_safe_path(dir));
+    }
+    let _ = writeln!(
+        out,
+        "Offline workflow: numinous tune --out track.wav && numinous radio import <station> track.wav"
+    );
+    let _ = writeln!(
+        out,
+        "Opt-in provider path (paid API, requires ELEVENLABS_API_KEY and --yes): numinous tune2 <station> --yes"
+    );
+    out
+}
+
+/// Validate and import a local 16-bit PCM WAV file into `target_dir` offline.
+fn radio_import_report(
+    station_id: &str,
+    source_wav: &Path,
+    target_dir: &Path,
+) -> Result<String, String> {
+    let Some(station) = numinous_core::station(station_id) else {
+        return Err(format!(
+            "No station '{}' on the dial. Valid stations: trance, chill, arcade.\n",
+            terminal_safe(station_id)
+        ));
+    };
+    let (published, info) =
+        numinous_core::persistence::radio_tracks::import_wav(target_dir, station.id, source_wav)
+            .map_err(|error| {
+                format!(
+                    "Could not import {}: {}\n",
+                    terminal_safe_path(source_wav),
+                    terminal_safe(&error.to_string())
+                )
+            })?;
+    let layout = if info.channels == 1 { "mono" } else { "stereo" };
+    Ok(format!(
+        "IMPORTED {} -> {} ({})\n  audio:  {:.2}s, {} Hz, 16-bit PCM {layout}, {} bytes\n  sha256: {}\n  play:   set NUMINOUS_RADIO={} and open numinous-app (press Y for the dial)\n",
+        terminal_safe_path(source_wav),
+        terminal_safe_path(&published),
+        station.name,
+        info.duration_seconds(),
+        info.sample_rate,
+        info.bytes,
+        info.sha256,
+        terminal_safe_path(target_dir),
+    ))
 }
 
 /// Tune a station: call ElevenLabs Music with the station's brief, receive
 /// raw PCM, and cache it as a WAV the app and CLI can loop.
 fn radio_tune(station_id: &str, seconds: Option<u64>, count: usize, yes: bool) -> ExitCode {
+    let key = match std::env::var("ELEVENLABS_API_KEY") {
+        Ok(key) => Some((key, "the ELEVENLABS_API_KEY environment variable")),
+        Err(_) => env_file_key()
+            .ok()
+            .map(|key| (key, "the .env file in this directory")),
+    };
+    let model_id = match read_elevenlabs_music_model_env() {
+        Ok(model) => model,
+        Err(reason) => {
+            eprintln!("{reason}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let dir = radio_dir();
+    radio_tune_with(
+        station_id,
+        seconds,
+        count,
+        yes,
+        key.as_ref().map(|(k, s)| (k.as_str(), *s)),
+        &model_id,
+        &dir,
+        ELEVENLABS_MUSIC_URL,
+    )
+}
+
+#[expect(
+    clippy::too_many_arguments,
+    reason = "injecting key, model, cache dir, and endpoint allows loopback zero-network and error tests"
+)]
+fn radio_tune_with(
+    station_id: &str,
+    seconds: Option<u64>,
+    count: usize,
+    yes: bool,
+    key: Option<(&str, &str)>,
+    model_id: &str,
+    dir: &Path,
+    endpoint_url: &str,
+) -> ExitCode {
     let Some(station) = numinous_core::station(station_id) else {
         eprintln!(
             "No station '{}' on the dial. See: numinous radio",
@@ -3097,26 +3297,13 @@ fn radio_tune(station_id: &str, seconds: Option<u64>, count: usize, yes: bool) -
     // from and what will be spent, and nothing happens without --yes. A key
     // quietly discovered in a .env file once funded a track the player
     // never knowingly ordered.
-    let (key, key_source) = match std::env::var("ELEVENLABS_API_KEY") {
-        Ok(key) => (key, "the ELEVENLABS_API_KEY environment variable"),
-        Err(_) => match env_file_key() {
-            Ok(key) => (key, "the .env file in this directory"),
-            Err(_) => {
-                eprintln!(
-                    "Set ELEVENLABS_API_KEY to tune the radio. The station briefs are ready;
-             see docs/MUSIC.md for the pipeline and pricing notes.
-             The free local engine needs no key: numinous tune"
-                );
-                return ExitCode::FAILURE;
-            }
-        },
-    };
-    let model_id = match read_elevenlabs_music_model_env() {
-        Ok(model) => model,
-        Err(reason) => {
-            eprintln!("{reason}");
-            return ExitCode::FAILURE;
-        }
+    let Some((key, key_source)) = key else {
+        eprintln!(
+            "Set ELEVENLABS_API_KEY to tune the radio. The station briefs are ready;\n\
+             see docs/MUSIC.md for the pipeline and pricing notes.\n\
+             Free local alternatives need no key: numinous tune and numinous radio import"
+        );
+        return ExitCode::FAILURE;
     };
     println!(
         "Tuning {count} track(s) for {} via ElevenLabs ({model_id}), a paid API call per track.",
@@ -3125,13 +3312,12 @@ fn radio_tune(station_id: &str, seconds: Option<u64>, count: usize, yes: bool) -
     println!("Key source: {key_source}.");
     if !yes {
         println!(
-            "Nothing was spent. Add --yes to proceed, or compose free and local instead: numinous tune"
+            "Nothing was spent. Add --yes to proceed, or use local WAV import: numinous radio import"
         );
         return ExitCode::SUCCESS;
     }
-    let dir = radio_dir();
     for _ in 0..count {
-        let number = match numinous_core::persistence::radio_tracks::next_number(&dir, station.id) {
+        let number = match numinous_core::persistence::radio_tracks::next_number(dir, station.id) {
             Ok(number) => number,
             Err(error) => {
                 eprintln!("Could not choose the next station recording: {error}");
@@ -3142,7 +3328,7 @@ fn radio_tune(station_id: &str, seconds: Option<u64>, count: usize, yes: bool) -
         let secs = seconds
             .unwrap_or_else(|| numinous_core::length_for(station, track))
             .clamp(10, 600);
-        if !fetch_track(station, track, secs, &key, &model_id, &dir) {
+        if !fetch_track_from_url(endpoint_url, station, track, secs, key, model_id, dir) {
             return ExitCode::FAILURE;
         }
     }
@@ -3199,8 +3385,9 @@ fn resolve_elevenlabs_music_model(override_value: Option<&str>) -> Result<String
     }
 }
 
-/// Fetch one track of a station's playlist. True on success.
-fn fetch_track(
+/// Fetch one track of a station's playlist from `endpoint_url`. True on success.
+fn fetch_track_from_url(
+    endpoint_url: &str,
     station: &numinous_core::Station,
     track: usize,
     seconds: u64,
@@ -3225,7 +3412,7 @@ fn fetch_track(
         "force_instrumental": true,
     });
     let response = send_music_request(
-        ELEVENLABS_MUSIC_URL,
+        endpoint_url,
         key,
         &body.to_string(),
         std::time::Duration::from_secs(600),

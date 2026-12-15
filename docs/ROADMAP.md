@@ -13,9 +13,9 @@ in [history/ROADMAP_LEDGER.md](history/ROADMAP_LEDGER.md).
 
 ## Now
 
-Reviewed 2026-12-08.
+Reviewed 2026-12-15.
 
-**Current release state: 0.5.0-alpha.17, Sensory Alpha active with its exit
+**Current release state: 0.5.0-alpha.18, Sensory Alpha active with its exit
 open.** The 0.1 Public Foundation, 0.2 Flagship Proof, and 0.3 Tactile Alpha
 agent-and-machine exits are met and stay CI-locked. The package minor names
 the active milestone, not the oldest open gate. Understanding Alpha's external
@@ -422,7 +422,7 @@ above without adding release gates or reordering **Next, in order**.
 - **Later, not next:** creator depth continues inside 0.7 (the
   in-app capability quest in `PROGRESSION.md`). Mind's Seat reflection
   proposals wait on their own evidence and consent review
-  (`DIGITAL_DEVELOPMENT.md`). Craft follow-ups completed in `0.5.0-alpha.17`:
+  (`DIGITAL_DEVELOPMENT.md`). Craft follow-ups completed in `v0.5.0-alpha.17`:
   OKLab lightness-preserving `MarkRole::Hot` lift retiring all five dichromacy
   accent-fold rooms ([#516](https://github.com/blisspixel/numinous/issues/516)),
   deterministic looping APNG plates in `docs/VISUALS.md` keeping `README.md` at
@@ -437,6 +437,38 @@ above without adding release gates or reordering **Next, in order**.
 
 One line per release; the release notes in `../CHANGELOG.md` carry the detail,
 and the owner doc carries the standing description.
+
+- **`v0.5.0-alpha.18` (2026-12-15):** Studio gains bounded exact
+  affine-denominator gap certification (`crates/core/src/studio_gaps.rs`, `#524`),
+  separating certified poles from removable excluded points across App, CLI, and
+  MCP while keeping steep continuous curves connected with zero false breaks.
+  The Bifurcation room (`crates/core/src/logistic.rs`, `#527`) adds independent
+  bounded logistic orbit certification, interactive zoom/pan/freeze, curated
+  reference stops including the `r = 3.83` period-3 island, and MCP key-gesture
+  encounter receipts. Hackenbush (`crates/core/src/hackenbush_oracle.rs`, `#526`)
+  adds an independent exhaustive normal-play game-tree oracle with metamorphic
+  controls, cut-and-fall narration, and the two-stage "Balance the garden"
+  cancellation encounter across CLI (`numinous hackenbush --balance`) and MCP.
+  Offline local WAV soundtrack import (`numinous radio import`, `#523`) adds a
+  shared core bounded WAV validator, end-to-end Vibe/Listen playback and
+  loopback zero-network proofs, and the two-cycle no-Pro trial classification in
+  `docs/MUSIC.md`. Shared-bit Euclidean tensor geometry
+  (`crates/core/src/shared_bit.rs`, `#525`) adds the exact half-perimeter core
+  oracle and `1:1 -> 3:2` interval mapping (raising consolidated CI oracles to
+  14) with an honest no-new-Studio-editor spike record in
+  [SHARED_BIT_SPIKE.md](SHARED_BIT_SPIKE.md). `serde` updates to `1.0.230`.
+  Sensory Alpha's physical exit and Understanding's qualifying study stay open.
+  See [release notes](releases/v0.5.0-alpha.18.md).
+
+- **`v0.5.0-alpha.17` (2026-12-08):** OKLab lightness-preserving `MarkRole::Hot`
+  lift (`#516`) retires the last five dichromacy accent-fold rooms to zero across
+  356 catalog rooms, `docs/VISUALS.md` adds three WCAG-verified looping APNG
+  plates (`#517`), and live `numinous play --mouse` / `numinous watch --mouse`
+  add opt-in SGR 1006 terminal mouse poking (`#518`), alongside Munch mistake
+  singularization (`#521`) and three rounds of mathematical, GPU, audio,
+  security, installer, CLI, App, and MCP hardening. Sensory Alpha's physical
+  exit and Understanding's qualifying study stay open.
+  See [release notes](releases/v0.5.0-alpha.17.md).
 
 - **`v0.5.0-alpha.16` (2026-12-07):** Studio exports MusicXML 4.0 partwise
   scores across core, CLI (`numinous sing --out song.musicxml`), MCP

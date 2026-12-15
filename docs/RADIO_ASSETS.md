@@ -24,8 +24,22 @@ To the fullest extent permitted by law, the project rights holder waives
 copyright and related rights in these recordings worldwide. No attribution is
 required.
 
-## Playback
+## Playback and offline local import
 
 The app finds `assets/radio` automatically. In the app, Y tunes through the
 stations. `NUMINOUS_RADIO` can point to a different compatible MP3 or WAV pack
-for development.
+for development or custom rotations.
+
+To add a cleared local 16-bit integer PCM WAV track without ElevenLabs or any
+network access:
+
+```text
+numinous radio import <station> <path.wav> [--dir <radio-dir>]
+```
+
+The command validates the regular non-symlink file against the shared core
+bounds (`<= 64 MiB`, mono or stereo 16-bit PCM, `<= 480 s`, `<= 384 kHz`),
+prints its SHA-256 digest, and publishes it atomically as the next numbered
+station WAV in `--dir`, `NUMINOUS_RADIO`, or `~/.numinous-radio`. See
+[MUSIC.md](MUSIC.md) for the offline soundtrack proof and two-cycle no-Pro
+trial classification.

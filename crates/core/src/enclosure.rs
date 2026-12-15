@@ -229,10 +229,26 @@ impl Enclosure {
         Self::exact(a.min(b), a.max(b), self.certainty)
     }
 
-    /// Natural exponential, which is increasing everywhere.
+    /// Natural exponential, which is increasing and nonnegative everywhere.
     #[must_use]
     pub fn exp(self) -> Self {
-        Self::elementary(self.lo.exp(), self.hi.exp(), self.certainty)
+        let widened = Self::elementary(self.lo.exp(), self.hi.exp(), self.certainty);
+        Self {
+            lo: widened.lo.max(0.0),
+            hi: widened.hi,
+            certainty: widened.certainty,
+        }
+    }
+
+    /// Hyperbolic tangent, which is increasing everywhere and stays in `[-1, 1]`.
+    #[must_use]
+    pub fn tanh(self) -> Self {
+        let widened = Self::elementary(self.lo.tanh(), self.hi.tanh(), self.certainty);
+        Self {
+            lo: widened.lo.max(-1.0),
+            hi: widened.hi.min(1.0),
+            certainty: widened.certainty,
+        }
     }
 
     /// Natural logarithm, which the nonpositive part of the line has no real
@@ -604,6 +620,12 @@ mod tests {
         contains_every_sample(safe.sqrt(), (1.0, 4.0), f64::sqrt);
         contains_every_sample(safe.ln(), (1.0, 4.0), f64::ln);
         contains_every_sample(safe.exp(), (1.0, 4.0), f64::exp);
+        for span in [(-5.0, 5.0), (-1000.0, 1000.0), (0.0, 1.0)] {
+            let enc = Enclosure::span(span.0, span.1).tanh();
+            assert_eq!(enc.certainty(), Certainty::Sound);
+            assert!(enc.lo() >= -1.0 && enc.hi() <= 1.0);
+            contains_every_sample(enc, span, f64::tanh);
+        }
     }
 
     #[test]

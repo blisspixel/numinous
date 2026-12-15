@@ -2825,6 +2825,8 @@ pub enum Func {
     Cos,
     /// Tangent.
     Tan,
+    /// Hyperbolic tangent.
+    Tanh,
     /// Natural exponential.
     Exp,
     /// Natural logarithm.
@@ -3259,6 +3261,7 @@ pub fn eval_named(expr: &Expr, x: f64, a: f64, sliders: &[crate::slider::StudioS
                 Func::Sin => arg.sin(),
                 Func::Cos => arg.cos(),
                 Func::Tan => arg.tan(),
+                Func::Tanh => arg.tanh(),
                 Func::Exp => arg.exp(),
                 Func::Ln => arg.ln(),
                 Func::Abs => arg.abs(),
@@ -3346,6 +3349,7 @@ pub fn eval_field_named(
                 Func::Sin => arg.sin(),
                 Func::Cos => arg.cos(),
                 Func::Tan => arg.tan(),
+                Func::Tanh => arg.tanh(),
                 Func::Exp => arg.exp(),
                 Func::Ln => arg.ln(),
                 Func::Abs => Complex::real(arg.abs()),
@@ -3519,22 +3523,50 @@ fn melody_note(y: f64, index: usize, ymin: f64, ymax: f64, scale: StudioScale) -
     }
 }
 
+/// Duration of a note immediately before a certified between-sample break.
+///
+/// Half a step (`0.06s`) sits strictly past the preceding note's envelope end
+/// (`0.048s` into the current step) and strictly before the next note's onset
+/// (`0.12s`), producing `60 ms` of exact silence across a certified break.
+const MELODY_BREAK_DUR: f32 = MELODY_STEP * 0.5;
+
 fn spec_from_samples(samples: &[f64], scale: StudioScale) -> SoundSpec {
-    if samples.is_empty() {
+    spec_from_samples_with_breaks(samples, &[], scale)
+}
+
+fn spec_from_samples_with_breaks(
+    samples: &[f64],
+    breaks: &[bool],
+    scale: StudioScale,
+) -> SoundSpec {
+    let mut finite = samples.iter().copied().filter(|y| y.is_finite());
+    let Some(first) = finite.next() else {
         return SoundSpec {
             duration: MELODY_STEP,
             notes: Vec::new(),
         };
+    };
+    let mut ymin = first;
+    let mut ymax = first;
+    for y in finite {
+        ymin = ymin.min(y);
+        ymax = ymax.max(y);
     }
-    let ymin = samples.iter().copied().fold(f64::INFINITY, f64::min);
-    let ymax = samples.iter().copied().fold(f64::NEG_INFINITY, f64::max);
-    let note_vec: Vec<Note> = samples
-        .iter()
-        .enumerate()
-        .map(|(index, &y)| melody_note(y, index, ymin, ymax, scale))
-        .collect();
+    let mut note_vec = Vec::with_capacity(samples.len());
+    for (index, &y) in samples.iter().enumerate() {
+        if !y.is_finite() {
+            continue;
+        }
+        let mut note = melody_note(y, index, ymin, ymax, scale);
+        if breaks.get(index).copied().unwrap_or(false)
+            && samples.get(index + 1).is_some_and(|next| next.is_finite())
+        {
+            note.dur = MELODY_BREAK_DUR;
+        }
+        note_vec.push(note);
+    }
     SoundSpec {
-        duration: note_vec.len() as f32 * MELODY_STEP + 0.3,
+        duration: samples.len() as f32 * MELODY_STEP + 0.3,
         notes: note_vec,
     }
 }
@@ -3542,13 +3574,20 @@ fn spec_from_samples(samples: &[f64], scale: StudioScale) -> SoundSpec {
 fn push_axis_notes(
     notes: &mut Vec<Note>,
     samples: &[f64],
+    breaks: &[bool],
     ymin: f64,
     ymax: f64,
     scale: StudioScale,
 ) {
     for (index, sample) in samples.iter().copied().enumerate() {
         if sample.is_finite() {
-            notes.push(melody_note(sample, index, ymin, ymax, scale));
+            let mut note = melody_note(sample, index, ymin, ymax, scale);
+            if breaks.get(index).copied().unwrap_or(false)
+                && samples.get(index + 1).is_some_and(|next| next.is_finite())
+            {
+                note.dur = MELODY_BREAK_DUR;
+            }
+            notes.push(note);
         }
     }
 }
@@ -3606,9 +3645,27 @@ pub fn graph_and_slope_melody(
         ymin = ymin.min(sample);
         ymax = ymax.max(sample);
     }
+    let graph_breaks =
+        crate::studio_gaps::analyze_graph_gaps(graph, xmin, xmax, notes, a, sliders).break_mask();
+    let slope_breaks =
+        crate::studio_gaps::analyze_graph_gaps(slope, xmin, xmax, notes, a, sliders).break_mask();
     let mut note_vec = Vec::new();
-    push_axis_notes(&mut note_vec, &graph_samples, ymin, ymax, scale);
-    push_axis_notes(&mut note_vec, &slope_samples, ymin, ymax, scale);
+    push_axis_notes(
+        &mut note_vec,
+        &graph_samples,
+        &graph_breaks,
+        ymin,
+        ymax,
+        scale,
+    );
+    push_axis_notes(
+        &mut note_vec,
+        &slope_samples,
+        &slope_breaks,
+        ymin,
+        ymax,
+        scale,
+    );
     note_vec.sort_by(|left, right| left.start.total_cmp(&right.start));
     SoundSpec {
         duration: notes as f32 * MELODY_STEP + 0.3,
@@ -3650,9 +3707,10 @@ pub fn to_melody_with_scale_named(
     let denom = (notes as f64 - 1.0).max(1.0);
     let samples: Vec<f64> = (0..notes)
         .map(|i| eval_named(expr, xmin + (xmax - xmin) * i as f64 / denom, a, sliders))
-        .filter(|y| y.is_finite())
         .collect();
-    spec_from_samples(&samples, scale)
+    let breaks =
+        crate::studio_gaps::analyze_graph_gaps(expr, xmin, xmax, notes, a, sliders).break_mask();
+    spec_from_samples_with_breaks(&samples, &breaks, scale)
 }
 
 fn quantized_semitones(value: f32, scale: StudioScale) -> f32 {
@@ -3878,9 +3936,12 @@ fn plot_overlay_text(
         .map(|point| point.1)
         .fold(f64::NEG_INFINITY, f64::max);
     let mut canvas = crate::canvas::Canvas::new(width, height);
-    for (index, samples) in curves.iter().enumerate() {
+    for (index, (expression, samples)) in expressions.iter().zip(curves.iter()).enumerate() {
         let mark = PROGRAM_MARKS[index.min(PROGRAM_MARKS.len() - 1)];
-        paint_graph_samples(&mut canvas, samples, ymin, ymax, mark);
+        let breaks =
+            crate::studio_gaps::analyze_graph_gaps(expression, xmin, xmax, width, a, sliders)
+                .break_mask();
+        paint_graph_samples(&mut canvas, samples, &breaks, ymin, ymax, mark);
     }
     Ok(StudioPlot {
         text: canvas.to_text(),
@@ -3941,7 +4002,9 @@ pub(crate) fn plot_parsed_text_named(
         .map(|p| p.1)
         .fold(f64::NEG_INFINITY, f64::max);
     let mut canvas = crate::canvas::Canvas::new(width, height);
-    paint_graph_samples(&mut canvas, &samples, ymin, ymax, '#');
+    let breaks =
+        crate::studio_gaps::analyze_graph_gaps(expr, xmin, xmax, width, a, sliders).break_mask();
+    paint_graph_samples(&mut canvas, &samples, &breaks, ymin, ymax, '#');
     Ok((canvas.to_text(), ymin, ymax))
 }
 
@@ -3960,10 +4023,12 @@ pub fn normalized_graph_y(y: f64, ymin: f64, ymax: f64) -> f64 {
     ((s_y - s_ymin) / span).clamp(0.0, 1.0)
 }
 
-/// Adjacent finite columns form a segment; a skipped sample breaks the path.
+/// Adjacent finite columns form a segment unless a skipped sample or a
+/// certified discontinuity break separates them.
 fn paint_graph_samples(
     canvas: &mut crate::canvas::Canvas,
     samples: &[(usize, f64)],
+    breaks: &[bool],
     ymin: f64,
     ymax: f64,
     mark: char,
@@ -3977,6 +4042,7 @@ fn paint_graph_samples(
         let sy = (bottom - norm * bottom) as i32;
         if let Some((px, py)) = previous
             && px + 1 == sx
+            && !breaks.get(px as usize).copied().unwrap_or(false)
         {
             canvas.line(px, py, sx, sy, mark);
         } else {
@@ -4520,6 +4586,7 @@ impl Parser {
                 "sin" => Some(Func::Sin),
                 "cos" => Some(Func::Cos),
                 "tan" => Some(Func::Tan),
+                "tanh" => Some(Func::Tanh),
                 "exp" => Some(Func::Exp),
                 "ln" | "log" => Some(Func::Ln),
                 "abs" => Some(Func::Abs),
@@ -6706,6 +6773,404 @@ mod tests {
         assert!(
             round_tripped > 500,
             "the generator must actually produce valid creations, got {round_tripped}"
+        );
+    }
+
+    fn decode_midi_note_spans(bytes: &[u8]) -> (Vec<(u8, u32, u32)>, u32) {
+        assert_eq!(&bytes[..4], b"MThd");
+        assert_eq!(&bytes[14..18], b"MTrk");
+        let read_vlq = |offset: &mut usize| -> u32 {
+            let mut value = 0u32;
+            for _ in 0..4 {
+                let byte = bytes[*offset];
+                *offset += 1;
+                value = (value << 7) | u32::from(byte & 0x7F);
+                if byte < 0x80 {
+                    return value;
+                }
+            }
+            panic!("invalid MIDI VLQ");
+        };
+        let mut offset = 22usize;
+        let mut tick = 0u32;
+        let mut active: Option<(u8, u32)> = None;
+        let mut spans = Vec::new();
+        loop {
+            tick = tick.checked_add(read_vlq(&mut offset)).expect("tick");
+            let status = bytes[offset];
+            offset += 1;
+            if status == 0xFF {
+                let kind = bytes[offset];
+                offset += 1;
+                let len = read_vlq(&mut offset) as usize;
+                offset += len;
+                if kind == 0x2F {
+                    assert!(active.is_none(), "unclosed MIDI note at end of track");
+                    return (spans, tick);
+                }
+                continue;
+            }
+            let first = bytes[offset];
+            let second = bytes[offset + 1];
+            offset += 2;
+            match status {
+                0x90 => {
+                    assert!(second > 0);
+                    assert!(active.is_none(), "overlapping MIDI note at tick {tick}");
+                    active = Some((first, tick));
+                }
+                0x80 => {
+                    let (key, start) = active.take().expect("note off without note on");
+                    assert_eq!(key, first);
+                    spans.push((key, start, tick));
+                }
+                0xB0 | 0xE0 => {}
+                other => panic!("unexpected MIDI status {other:#x}"),
+            }
+        }
+    }
+
+    fn decode_wav_pcm16(bytes: &[u8]) -> (u32, Vec<i16>) {
+        assert_eq!(&bytes[0..4], b"RIFF");
+        assert_eq!(&bytes[8..12], b"WAVE");
+        assert_eq!(&bytes[36..40], b"data");
+        let rate = u32::from_le_bytes(bytes[24..28].try_into().expect("rate"));
+        let data_len = u32::from_le_bytes(bytes[40..44].try_into().expect("data len")) as usize;
+        assert_eq!(data_len, bytes.len() - 44);
+        let samples = bytes[44..]
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|pair| i16::from_le_bytes(*pair))
+            .collect();
+        (rate, samples)
+    }
+
+    #[test]
+    fn sampled_gap_preserves_grid_timing_in_spec_midi_and_wav() {
+        let expr = parse("1/x").expect("parse 1/x");
+        let spec = to_melody_with_scale(&expr, -1.0, 1.0, 3, 1.0, StudioScale::Continuous);
+        assert_eq!(spec.notes.len(), 2);
+        assert!((spec.duration - 0.66).abs() < 1e-6, "dur={}", spec.duration);
+        assert!((spec.notes[0].freq - 220.0).abs() < 1e-3);
+        assert!((spec.notes[1].freq - 880.0).abs() < 1e-3);
+        assert!((spec.notes[0].start - 0.0).abs() < 1e-6);
+        assert!((spec.notes[0].dur - 0.168).abs() < 1e-6);
+        assert!((spec.notes[1].start - 0.24).abs() < 1e-6);
+        assert!((spec.notes[1].dur - 0.168).abs() < 1e-6);
+        assert!(
+            ((spec.notes[1].start - (spec.notes[0].start + spec.notes[0].dur)) - 0.072).abs()
+                < 1e-6,
+            "expected 72 ms internal gap"
+        );
+
+        // Decoded real MIDI export: note 0 ends at tick 161, note 1 starts at tick 230 -> 69-tick rest.
+        let (midi_spans, end_tick) = decode_midi_note_spans(&spec.midi());
+        assert_eq!(midi_spans.len(), 2);
+        assert_eq!(midi_spans[0], (57, 0, 161));
+        assert_eq!(midi_spans[1], (81, 230, 392));
+        assert_eq!(midi_spans[1].1 - midi_spans[0].2, 69);
+        assert_eq!(end_tick, 634);
+
+        // Rendered real WAV at 44100 Hz: exact zero PCM16 samples between 0.168s and 0.24s.
+        let (rate, pcm) = decode_wav_pcm16(&spec.wav(44_100));
+        assert_eq!(rate, 44_100);
+        let note0_end = (0.168_f32 * rate as f32) as usize;
+        let note1_start = (0.24_f32 * rate as f32) as usize;
+        assert!(note1_start > note0_end + 3000);
+        assert!(
+            pcm[..note0_end].iter().any(|&s| s.unsigned_abs() > 1000),
+            "note 0 must be audible"
+        );
+        assert!(
+            pcm[note0_end..note1_start].iter().all(|&s| s == 0),
+            "single-voice gap window [{note0_end}..{note1_start}) must be silent"
+        );
+        assert!(
+            pcm[note1_start..].iter().any(|&s| s.unsigned_abs() > 1000),
+            "note 1 must be audible"
+        );
+    }
+
+    #[test]
+    fn sampled_gap_controls_cover_finite_leading_trailing_overlay_exports_and_undefined() {
+        // Finite control: x on [-1, 1] with 3 notes has 0.0, 0.12, 0.24s and 0.66s duration.
+        let linear = to_melody_with_scale(
+            &parse("x").expect("x"),
+            -1.0,
+            1.0,
+            3,
+            1.0,
+            StudioScale::Continuous,
+        );
+        assert_eq!(linear.notes.len(), 3);
+        assert!((linear.duration - 0.66).abs() < 1e-6);
+        assert!((linear.notes[0].start - 0.0).abs() < 1e-6);
+        assert!((linear.notes[1].start - 0.12).abs() < 1e-6);
+        assert!((linear.notes[2].start - 0.24).abs() < 1e-6);
+        let (linear_midi, _) = decode_midi_note_spans(&linear.midi());
+        assert_eq!(linear_midi[1].1, linear_midi[0].2);
+        assert_eq!(linear_midi[2].1, linear_midi[1].2);
+
+        // Leading omission: 1/(x+1) at [-1, 0, 1] omits index 0 -> notes at 0.12s and 0.24s.
+        let leading = to_melody_with_scale(
+            &parse("1/(x+1)").expect("leading"),
+            -1.0,
+            1.0,
+            3,
+            1.0,
+            StudioScale::Continuous,
+        );
+        assert_eq!(leading.notes.len(), 2);
+        assert!((leading.duration - 0.66).abs() < 1e-6);
+        assert!((leading.notes[0].start - 0.12).abs() < 1e-6);
+        assert!((leading.notes[1].start - 0.24).abs() < 1e-6);
+        let (lead_midi, _) = decode_midi_note_spans(&leading.midi());
+        assert_eq!(lead_midi[0].1, 115);
+
+        // Trailing omission: 1/(x-1) at [-1, 0, 1] omits index 2 -> notes at 0.0s and 0.12s, dur 0.66s.
+        let trailing = to_melody_with_scale(
+            &parse("1/(x-1)").expect("trailing"),
+            -1.0,
+            1.0,
+            3,
+            1.0,
+            StudioScale::Continuous,
+        );
+        assert_eq!(trailing.notes.len(), 2);
+        assert!((trailing.duration - 0.66).abs() < 1e-6);
+        assert!((trailing.notes[0].start - 0.0).abs() < 1e-6);
+        assert!((trailing.notes[1].start - 0.12).abs() < 1e-6);
+        let (trail_midi, trail_end) = decode_midi_note_spans(&trailing.midi());
+        assert_eq!(trail_end, 634);
+        assert!(trail_end - trail_midi[1].2 > 300);
+
+        // Overlay alignment (1/x & x) shares time grid at 0.24s; MIDI keeps first voice (1/x).
+        let overlay = StudioCreation::new_program(["1/x", "x"], -1.0, 1.0, 1.0).expect("overlay");
+        let wav_spec = overlay.to_melody(3);
+        assert!((wav_spec.duration - 0.66).abs() < 1e-6);
+        assert_eq!(wav_spec.notes.len(), 5);
+        let at_024: Vec<_> = wav_spec
+            .notes
+            .iter()
+            .filter(|n| (n.start - 0.24).abs() < 1e-6)
+            .collect();
+        assert_eq!(at_024.len(), 2, "both overlay voices must align at 0.24s");
+        let midi_spec = overlay.to_midi_melody(3);
+        assert_eq!(midi_spec.notes.len(), 2);
+        let (overlay_midi, _) = decode_midi_note_spans(&midi_spec.midi());
+        assert_eq!(overlay_midi[1].1 - overlay_midi[0].2, 69);
+
+        // MusicXML & piano_roll compatibility on sampled gap.
+        let xml = midi_spec.musicxml(Some("1/x"));
+        assert!(
+            xml.contains("<rest/>\n        <duration>69</duration>"),
+            "MusicXML must carry the 69-division internal rest: {xml}"
+        );
+        let expected_per_measure = crate::musicxml::MUSICXML_DIVISIONS * 4;
+        for measure in xml.split("<measure number=\"").skip(1) {
+            let sum: u32 = measure
+                .split("<duration>")
+                .skip(1)
+                .filter_map(|p| p.split("</duration>").next()?.parse::<u32>().ok())
+                .sum();
+            assert_eq!(sum, expected_per_measure);
+        }
+        let singular_creation = StudioCreation::new("1/x", -1.0, 1.0, 1.0).expect("1/x creation");
+        assert!(singular_creation.piano_roll_text().is_some());
+
+        // Wholly undefined input returns empty notes with duration MELODY_STEP and Undefined error.
+        let undef = to_melody_with_scale(
+            &parse("1/0").expect("1/0"),
+            -1.0,
+            1.0,
+            3,
+            1.0,
+            StudioScale::Continuous,
+        );
+        assert!(undef.notes.is_empty());
+        assert!((undef.duration - super::MELODY_STEP).abs() < 1e-6);
+        let req =
+            crate::studio_request::SingRequest::new("1/0", Some(-1.0), Some(1.0), None, Some(3))
+                .expect("request parses");
+        assert_eq!(
+            req.execute(),
+            Err(crate::studio_request::StudioRequestError::Undefined)
+        );
+    }
+
+    #[test]
+    fn tanh_evaluates_in_curve_and_field_grammars() {
+        let curve = parse("tanh(100*(x-a))").expect("tanh curve parses");
+        let field = parse_field("tanh(z)").expect("tanh field parses");
+        assert!((eval(&curve, 1.0, 1.0)).abs() < 1e-12);
+        assert!((eval(&curve, 1.05, 1.0) - (5.0_f64).tanh()).abs() < 1e-12);
+        assert!((eval(&curve, 0.95, 1.0) - (-5.0_f64).tanh()).abs() < 1e-12);
+        let z = Complex::new(0.4, 0.7);
+        let expected = z.tanh();
+        let actual = eval_field(&field, z, 1.0);
+        assert!((actual.re - expected.re).abs() < 1e-12);
+        assert!((actual.im - expected.im).abs() < 1e-12);
+    }
+
+    #[test]
+    fn certified_between_sample_pole_breaks_plot_and_audio_while_steep_tanh_stays_connected() {
+        // Place a strictly between sample 4 and sample 5 on [-1, 1] with width = 10:
+        // x_4 = -1 + 2 * 4 / 9 = -1/9, x_5 = +1/9, midpoint = 0.0.
+        let pole = parse("1/(x-a)").expect("parse 1/(x-a)");
+        let (pole_text, _, _) =
+            super::plot_parsed_text(&pole, -1.0, 1.0, 0.0, 10, 11).expect("plot");
+        let pole_rows: Vec<&[u8]> = pole_text.lines().map(str::as_bytes).collect();
+        assert_eq!(pole_rows.len(), 11);
+        // Column 4 sits at bottom (y = -9, row 10) and column 5 sits at top (y = +9, row 0).
+        // The left branch from x_3=-1/3 (row 6) to x_4=-1/9 (row 10) ends at rows 8..=10,
+        // and the right branch from x_5=+1/9 (row 0) to x_6=+1/3 (row 3) sits at rows 0..=1.
+        // Because the certified pole lies between x_4 and x_5, no vertical bridge may
+        // connect them across rows 2..=7.
+        for (row_idx, row) in pole_rows.iter().enumerate().take(8).skip(2) {
+            assert_eq!(
+                row.get(4).copied().unwrap_or(b' '),
+                b' ',
+                "pole plot must not draw vertical bridge at col 4 row {row_idx}:\n{pole_text}"
+            );
+            assert_eq!(
+                row.get(5).copied().unwrap_or(b' '),
+                b' ',
+                "pole plot must not draw vertical bridge at col 5 row {row_idx}:\n{pole_text}"
+            );
+        }
+
+        // Audio / MIDI / WAV for 1/(x-a) with n = 4 on [-1, 1], a = 0.0 (midpoint of x_1=-1/3, x_2=+1/3):
+        let pole_spec = to_melody_with_scale(&pole, -1.0, 1.0, 4, 0.0, StudioScale::Continuous);
+        assert_eq!(pole_spec.notes.len(), 4);
+        assert!((pole_spec.notes[0].dur - 0.168).abs() < 1e-6);
+        assert!(
+            (pole_spec.notes[1].dur - super::MELODY_BREAK_DUR).abs() < 1e-6,
+            "note before certified pole must shorten to break dur, got {}",
+            pole_spec.notes[1].dur
+        );
+        assert!((pole_spec.notes[2].dur - 0.168).abs() < 1e-6);
+        let (pole_midi, _) = decode_midi_note_spans(&pole_spec.midi());
+        assert_eq!(pole_midi.len(), 4);
+        assert_eq!(
+            pole_midi[1].1, pole_midi[0].2,
+            "no rest before continuous step 0->1"
+        );
+        let pole_rest_ticks = pole_midi[2].1 - pole_midi[1].2;
+        assert!(
+            pole_rest_ticks >= 50,
+            "decoded MIDI must contain crisp rest across certified pole, got {pole_rest_ticks}"
+        );
+        assert_eq!(
+            pole_midi[3].1, pole_midi[2].2,
+            "no rest on continuous step 2->3"
+        );
+
+        let (rate, pcm) = decode_wav_pcm16(&pole_spec.wav(44_100));
+        // Note 0 ends at 0.168s, note 1 runs 0.12s..0.18s, note 2 starts at 0.24s.
+        let silence_start = (0.18_f32 * rate as f32).ceil() as usize + 2;
+        let silence_end = (0.24_f32 * rate as f32).floor() as usize;
+        assert!(silence_end > silence_start + 2500);
+        assert!(
+            pcm[silence_start..silence_end].iter().all(|&s| s == 0),
+            "WAV must be silent across certified between-sample pole [{silence_start}..{silence_end})"
+        );
+
+        // Steep continuous controls: tanh(100*(x-a)), tanh(500*(x-a)), and logistic sigmoid
+        // must produce zero false breaks in both plot and MIDI.
+        for steep_src in [
+            "tanh(100*(x-a))",
+            "tanh(500*(x-a))",
+            "2/(1+exp(-200*(x-a)))-1",
+        ] {
+            let steep = parse(steep_src).expect("steep control parses");
+            let gaps = crate::studio_gaps::analyze_graph_gaps(&steep, -1.0, 1.0, 10, 0.0, &[]);
+            assert!(
+                !gaps.has_findings(),
+                "{steep_src} must have 0 gap findings, got {:?}",
+                gaps.discontinuities
+            );
+            let (steep_text, _, _) =
+                super::plot_parsed_text(&steep, -1.0, 1.0, 0.0, 10, 11).expect("plot steep");
+            let steep_rows: Vec<&[u8]> = steep_text.lines().map(str::as_bytes).collect();
+            let middle_marks: usize = steep_rows
+                .iter()
+                .take(9)
+                .skip(2)
+                .filter(|row| {
+                    row.get(4).copied() == Some(b'#') || row.get(5).copied() == Some(b'#')
+                })
+                .count();
+            assert!(
+                middle_marks >= 5,
+                "{steep_src} must stay vertically connected across steep jump:\n{steep_text}"
+            );
+
+            let steep_spec =
+                to_melody_with_scale(&steep, -1.0, 1.0, 4, 0.0, StudioScale::Continuous);
+            assert_eq!(steep_spec.notes.len(), 4);
+            for (idx, note) in steep_spec.notes.iter().enumerate() {
+                assert!(
+                    (note.dur - 0.168).abs() < 1e-6,
+                    "{steep_src} note {idx} must keep full legato duration, got {}",
+                    note.dur
+                );
+            }
+            let (steep_midi, _) = decode_midi_note_spans(&steep_spec.midi());
+            for pair in steep_midi.windows(2) {
+                assert_eq!(
+                    pair[1].1, pair[0].2,
+                    "{steep_src} MIDI must have zero internal rests"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn removable_excluded_point_breaks_plot_and_audio_distinct_from_pole() {
+        let hole = parse("(x-a)/(x-a)").expect("parse (x-a)/(x-a)");
+        let gaps = crate::studio_gaps::analyze_graph_gaps(&hole, -1.0, 1.0, 4, 0.0, &[]);
+        assert_eq!(gaps.pole_count(), 0);
+        assert_eq!(gaps.excluded_point_count(), 1);
+        assert_eq!(gaps.unresolved_count(), 0);
+        assert_eq!(gaps.break_mask(), vec![false, true, false]);
+
+        let spec = to_melody_with_scale(&hole, -1.0, 1.0, 4, 0.0, StudioScale::Continuous);
+        assert!((spec.notes[1].dur - super::MELODY_BREAK_DUR).abs() < 1e-6);
+        let (midi, _) = decode_midi_note_spans(&spec.midi());
+        assert!(midi[2].1 - midi[1].2 >= 50);
+
+        // Overlay combining a pole curve and a full-amplitude continuous steep curve
+        // breaks only the pole curve across rows 2..=7 while keeping the steep curve bridged.
+        let overlay = StudioCreation::new_program(["1/(x-a)", "9*tanh(100*(x-a))"], -1.0, 1.0, 0.0)
+            .expect("overlay");
+        let plot = overlay.plot_text(10, 11).expect("overlay plot");
+        let rows: Vec<&[u8]> = plot.text.lines().map(str::as_bytes).collect();
+        let pole_bridge = rows
+            .iter()
+            .take(8)
+            .skip(2)
+            .filter(|row| row.get(4).copied() == Some(b'#') || row.get(5).copied() == Some(b'#'))
+            .count();
+        let second_mark = super::PROGRAM_MARKS[1] as u8;
+        let tanh_bridge = rows
+            .iter()
+            .take(8)
+            .skip(2)
+            .filter(|row| {
+                row.get(4).copied() == Some(second_mark) || row.get(5).copied() == Some(second_mark)
+            })
+            .count();
+        assert_eq!(
+            pole_bridge, 0,
+            "pole curve '#' must break across pole:\n{}",
+            plot.text
+        );
+        assert!(
+            tanh_bridge >= 5,
+            "continuous curve '{}' must stay connected across steep jump:\n{}",
+            super::PROGRAM_MARKS[1],
+            plot.text
         );
     }
 }

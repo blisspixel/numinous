@@ -140,13 +140,17 @@ pub(super) fn plot_report_with(
             .map_err(plot_request_error)?;
     }
     let result = request.execute().map_err(plot_request_error)?;
-    let pattern = StudioCreation::new(source, xmin, xmax, a)
+    let creation = StudioCreation::new(source, xmin, xmax, a)
         .ok()
-        .and_then(|creation| with_sliders(creation, sliders).ok())
-        .map(|creation| pattern_caption(&creation))
+        .and_then(|creation| with_sliders(creation, sliders).ok());
+    let pattern = creation.as_ref().map(pattern_caption).unwrap_or_default();
+    let gaps = creation
+        .as_ref()
+        .and_then(|creation| numinous_core::analyze_creation_gaps(creation, request.width()))
+        .map(|analysis| gaps_caption(&analysis))
         .unwrap_or_default();
     Ok(format!(
-        "y = {}    x in [{xmin:.3}, {xmax:.3}]    y in [{:.3}, {:.3}]{}{pattern}\n\n{}",
+        "y = {}    x in [{xmin:.3}, {xmax:.3}]    y in [{:.3}, {:.3}]{}{pattern}{gaps}\n\n{}",
         terminal_safe(source),
         result.ymin,
         result.ymax,
@@ -286,9 +290,12 @@ pub(super) fn creation_report(
             format!("{}\n", terminal_safe(&error))
         }
     })?;
+    let gaps = numinous_core::analyze_creation_gaps(creation, width)
+        .map(|analysis| gaps_caption(&analysis))
+        .unwrap_or_default();
     match creation.kind() {
         StudioKind::Graph => Ok(format!(
-            "y = {}    x in [{:.3}, {:.3}]    y in [{:.3}, {:.3}]{}{}\n\n{}",
+            "y = {}    x in [{:.3}, {:.3}]    y in [{:.3}, {:.3}]{}{}{gaps}\n\n{}",
             terminal_safe(creation.source()),
             creation.xmin(),
             creation.xmax(),
@@ -330,7 +337,7 @@ pub(super) fn creation_report(
         StudioKind::Program => {
             let legend = overlay_legend(&creation.graph_sources());
             Ok(format!(
-                "y = {}    x in [{:.3}, {:.3}]    y in [{:.3}, {:.3}]{}{}\n{legend}\n\n{}",
+                "y = {}    x in [{:.3}, {:.3}]    y in [{:.3}, {:.3}]{}{}{gaps}\n{legend}\n\n{}",
                 terminal_safe(&creation.editor_source()),
                 creation.xmin(),
                 creation.xmax(),
@@ -341,6 +348,15 @@ pub(super) fn creation_report(
                 plot.text
             ))
         }
+    }
+}
+
+fn gaps_caption(analysis: &numinous_core::GapAnalysis) -> String {
+    let lines = analysis.report_lines();
+    if lines.is_empty() {
+        String::new()
+    } else {
+        format!("\n{}", lines.join("\n"))
     }
 }
 
@@ -849,6 +865,9 @@ pub(super) fn open_studio_report(
     }
     if let Some(partial) = HarmonicPartial::of(&creation) {
         lines.extend(partial.report_lines());
+    }
+    if let Some(gaps) = numinous_core::analyze_creation_gaps(&creation, width) {
+        lines.extend(gaps.report_lines());
     }
     let pattern = creation.pattern_rows();
     for row in &pattern {

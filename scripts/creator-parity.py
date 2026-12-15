@@ -164,7 +164,7 @@ def plot_body(text: str) -> str:
     rows = [
         line.rstrip()
         for line in text.split("\n")
-        if not line.startswith(("y = ", "x(t) = ", "t in [", "Discovery:"))
+        if not line.startswith(("y = ", "x(t) = ", "t in [", "Discovery:", "gaps ", "gap "))
     ]
     # The single separator between the chrome and the drawing.
     if rows and not rows[0]:

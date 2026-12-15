@@ -1779,6 +1779,22 @@ fn parse_room_gesture(value: Option<&Value>) -> Option<Vec<RoomInput>> {
             if kind == "cancel" {
                 return (fields.len() == 1).then_some(RoomInput::PointerCancel);
             }
+            if kind == "key" {
+                if fields.len() != 2
+                    || fields
+                        .keys()
+                        .any(|key| !matches!(key.as_str(), "kind" | "ch"))
+                {
+                    return None;
+                }
+                let text = fields.get("ch")?.as_str()?;
+                let mut chars = text.chars();
+                let ch = chars.next()?;
+                if chars.next().is_some() || !(ch.is_ascii_graphic() || ch == ' ') {
+                    return None;
+                }
+                return Some(RoomInput::Key { ch });
+            }
             if !matches!(kind, "down" | "move" | "up")
                 || fields.len() != 4
                 || fields

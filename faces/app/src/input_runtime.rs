@@ -39,7 +39,41 @@ impl App {
             return false;
         }
         if !repeat {
-            self.record_route_lab_key(ch, false);
+            self.record_room_key(ch, false);
+        }
+        true
+    }
+
+    /// Bifurcation owns only its non-colliding inspection keys during ordinary room play.
+    pub(super) fn handle_bifurcation_key(&mut self, key: &Key, repeat: bool) -> bool {
+        if self.rooms[self.current].meta().id != "bifurcation"
+            || self.modal_mode_active()
+            || self.menu.is_open()
+            || self.show_help
+            || self.show_journey
+            || self.console.is_open()
+            || self.the_show
+            || self.paused
+            || self.chosen_experiment
+            || self.room_wager.is_some()
+            || self.project_resume.is_some()
+            || self.share_naming.is_some()
+            || self.gallery.is_some()
+        {
+            return false;
+        }
+        let Key::Character(text) = key else {
+            return false;
+        };
+        let mut characters = text.chars();
+        let Some(ch) = characters.next().map(|ch| ch.to_ascii_lowercase()) else {
+            return false;
+        };
+        if characters.next().is_some() || !numinous_core::BifurcationCommand::accepts_key(ch) {
+            return false;
+        }
+        if !repeat {
+            self.record_room_key(ch, false);
         }
         true
     }
@@ -67,7 +101,7 @@ impl App {
                 .is_some_and(|status| status.starts_with("NEAREST CHOICES"))
     }
 
-    fn record_route_lab_key(&mut self, ch: char, controller: bool) {
+    fn record_room_key(&mut self, ch: char, controller: bool) {
         self.clear_pointer_state();
         self.input_mode = if controller {
             input_legend::InputMode::Controller
@@ -80,6 +114,10 @@ impl App {
         self.maybe_announce_room_goal();
         self.sync_room_parameter_voice();
         self.play_room_interaction_audio(true);
+    }
+
+    fn record_route_lab_key(&mut self, ch: char, controller: bool) {
+        self.record_room_key(ch, controller);
     }
 
     pub(super) fn handle_global_audio_key(&mut self, key: &Key, repeat: bool) -> bool {
@@ -1464,5 +1502,118 @@ mod route_lab_keyboard_tests {
         app.handle_gamepad_command(crate::gamepad::Command::Inspect);
         assert!(!status(&app).starts_with("NEAREST CHOICES"));
         assert_eq!(app.current, current);
+    }
+}
+
+#[cfg(test)]
+mod bifurcation_keyboard_tests {
+    use super::*;
+    use crate::input_legend::InputMode;
+
+    fn bifurcation_app(tag: &str) -> App {
+        let mut app = crate::tests::headless(tag);
+        app.close_menu();
+        let index = app
+            .rooms
+            .iter()
+            .position(|room| room.meta().id == "bifurcation")
+            .expect("bifurcation room registered");
+        app.current = index;
+        app.reset_current_room();
+        app
+    }
+
+    fn status(app: &App) -> String {
+        app.rooms[app.current]
+            .status_input(app.t, &app.inputs)
+            .expect("bifurcation status")
+    }
+
+    #[test]
+    fn bifurcation_keys_step_period_three_island_and_ignore_repeats() {
+        let mut app = bifurcation_app("bifurcation-p3-keys");
+        assert!(app.handle_bifurcation_key(&Key::Character("i".into()), false));
+        let p3 = status(&app);
+        assert!(p3.contains("r=3.830"), "{p3}");
+        assert!(p3.contains("x0=0.50"), "{p3}");
+        assert!(p3.contains("p3 island 0.505->0.957->0.156"), "{p3}");
+        assert!(p3.contains("vs r=3.90 no short cycle confirmed"), "{p3}");
+
+        assert!(app.handle_bifurcation_key(&Key::Character("z".into()), false));
+        assert!(
+            status(&app).contains("FREEZE n=0 x=0.505"),
+            "{}",
+            status(&app)
+        );
+
+        // Held key repeat is consumed without double-stepping.
+        let count_before_repeat = app.inputs.len();
+        assert!(app.handle_bifurcation_key(&Key::Character("t".into()), true));
+        assert_eq!(app.inputs.len(), count_before_repeat);
+
+        assert!(app.handle_bifurcation_key(&Key::Character("t".into()), false));
+        assert!(
+            status(&app).contains("FREEZE n=1 x=0.957"),
+            "{}",
+            status(&app)
+        );
+        assert!(app.handle_bifurcation_key(&Key::Character("t".into()), false));
+        assert!(
+            status(&app).contains("FREEZE n=2 x=0.156"),
+            "{}",
+            status(&app)
+        );
+        assert!(app.handle_bifurcation_key(&Key::Character("t".into()), false));
+        assert!(
+            status(&app).contains("FREEZE n=3 x=0.505"),
+            "{}",
+            status(&app)
+        );
+
+        // Fine nudge and comparison toggle keep x0=0.50.
+        assert!(app.handle_bifurcation_key(&Key::Character(".".into()), false));
+        assert!(app.handle_bifurcation_key(&Key::Character(",".into()), false));
+        assert!(app.handle_bifurcation_key(&Key::Character("v".into()), false));
+        assert!(app.handle_bifurcation_key(&Key::Character("g".into()), false));
+        assert!(app.handle_bifurcation_key(&Key::Character("c".into()), false));
+        assert!(status(&app).contains("x0=0.50"), "{}", status(&app));
+        assert_eq!(app.input_mode, InputMode::KeyboardMouse);
+    }
+
+    #[test]
+    fn bifurcation_keys_yield_to_modals_and_global_commands_and_other_rooms() {
+        let mut app = bifurcation_app("bifurcation-global");
+        for key in [
+            Key::Named(NamedKey::ArrowLeft),
+            Key::Named(NamedKey::ArrowRight),
+            Key::Named(NamedKey::ArrowUp),
+            Key::Named(NamedKey::ArrowDown),
+            Key::Named(NamedKey::Escape),
+            Key::Character("q".into()),
+            Key::Character("m".into()),
+            Key::Character("]".into()),
+            Key::Character("e".into()),
+            Key::Character("r".into()),
+            Key::Character("n".into()),
+            Key::Character("p".into()),
+            Key::Character("k".into()),
+            Key::Character("j".into()),
+            Key::Character("l".into()),
+            Key::Character("1".into()),
+        ] {
+            assert!(!app.handle_bifurcation_key(&key, false));
+        }
+
+        // Modal owner suppresses bifurcation key routing.
+        app.show_help = true;
+        assert!(!app.handle_bifurcation_key(&Key::Character("i".into()), false));
+        app.show_help = false;
+
+        // Switching to another room stops bifurcation key routing.
+        app.switch(1);
+        assert_ne!(app.rooms[app.current].meta().id, "bifurcation");
+        for text in ["i", "z", "t", "v", "c", "g", ",", "."] {
+            assert!(!app.handle_bifurcation_key(&Key::Character(text.into()), false));
+        }
     }
 }

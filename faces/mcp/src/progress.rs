@@ -486,8 +486,6 @@ pub(super) fn record_progress(request: &Value, result: &Value, path: &std::path:
             if let Some(list) = args.get("moves").and_then(Value::as_array)
                 && !list.is_empty()
             {
-                journey.play();
-                let seed = effective_seed(&args);
                 let moves: Vec<(usize, usize)> = list
                     .iter()
                     .filter_map(|m| {
@@ -498,9 +496,30 @@ pub(super) fn record_progress(request: &Value, result: &Value, path: &std::path:
                         ))
                     })
                     .collect();
-                if let Some((_, true, _, _)) = hackenbush_replay(seed, &moves) {
-                    journey.win();
-                    post_score(&scores_path(), &format!("hackenbush seed:{seed}"), 1);
+                let mode = args.get("mode").and_then(Value::as_str).unwrap_or("seeded");
+                if mode == "seeded" {
+                    journey.play();
+                    let seed = effective_seed(&args);
+                    if let Some(replay) = hackenbush_replay(seed, &moves)
+                        && replay.winner == Some(numinous_core::hackenbush::Color::Red)
+                    {
+                        journey.win();
+                        post_score(&scores_path(), &format!("hackenbush seed:{seed}"), 1);
+                    }
+                } else if let Some(stage) = numinous_core::hackenbush::BalanceStage::parse(mode) {
+                    let starter = args
+                        .get("starter")
+                        .and_then(Value::as_str)
+                        .and_then(numinous_core::hackenbush::Color::parse)
+                        .unwrap_or(numinous_core::hackenbush::Color::Red);
+                    if let Ok(replay) =
+                        numinous_core::hackenbush::replay_balance(stage, starter, &moves)
+                    {
+                        journey.play();
+                        if replay.winner == Some(numinous_core::hackenbush::Color::Red) {
+                            journey.win();
+                        }
+                    }
                 }
             }
         }

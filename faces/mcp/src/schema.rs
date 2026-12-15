@@ -155,11 +155,19 @@ pub(super) fn validate_schema_value(
         ));
     }
 
-    if let Some(text) = value.as_str()
-        && let Some(maximum) = schema.get("maxLength").and_then(Value::as_u64)
-    {
+    if let Some(text) = value.as_str() {
         let count = text.chars().count() as u64;
-        if count > maximum {
+        if let Some(minimum) = schema.get("minLength").and_then(Value::as_u64)
+            && count < minimum
+        {
+            return Err(format!(
+                "{} must be at least {minimum} characters.",
+                argument_subject(path)
+            ));
+        }
+        if let Some(maximum) = schema.get("maxLength").and_then(Value::as_u64)
+            && count > maximum
+        {
             return Err(format!(
                 "{} must be at most {maximum} characters.",
                 argument_subject(path)

@@ -217,6 +217,7 @@ pub fn is_reserved_name(name: &str) -> bool {
             | "sin"
             | "cos"
             | "tan"
+            | "tanh"
             | "exp"
             | "ln"
             | "log"
@@ -418,6 +419,7 @@ mod tests {
         assert!(!is_slider_name("a"));
         assert!(!is_slider_name("x"));
         assert!(!is_slider_name("sin"));
+        assert!(!is_slider_name("tanh"));
         assert!(!is_slider_name("euclid"));
         assert!(!is_slider_name("pat"));
         assert!(!is_slider_name("note"));

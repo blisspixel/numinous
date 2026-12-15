@@ -664,4 +664,189 @@ mod tests {
         );
         assert!(app.pokes.is_empty(), "listen must not plant spectrum pokes");
     }
+
+    #[test]
+    fn imported_local_wav_matches_saved_reference_in_vibe_listen_and_mute_pipeline() {
+        use std::path::PathBuf;
+
+        let dir = std::env::temp_dir().join(format!(
+            "numinous-local-soundtrack-e2e-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("create temp radio dir");
+
+        // 1. Render a cleared deterministic local WAV offline via Numinous's own chiptune engine
+        //    (same exact output as `numinous tune --seed 42 --bars 4`; zero paid calls, zero
+        //    network) and import it through the shared core atomic WAV import path.
+        let pattern = numinous_core::compose(42, 4);
+        let local_wav = numinous_core::wav_bytes(&pattern.render(44_100), 44_100);
+        let src_path = dir.join("source-local-render.wav");
+        std::fs::write(&src_path, &local_wav).expect("write deterministic local wav");
+
+        let (published_wav, validated) =
+            numinous_core::persistence::radio_tracks::import_wav(&dir, "chill", &src_path)
+                .expect("offline local WAV import");
+        assert!(published_wav.ends_with("chill-001.wav"));
+        assert_eq!(validated.sample_rate, 44_100);
+        assert_eq!(validated.channels, 1);
+        assert!((validated.duration_seconds() - f64::from(pattern.seconds())).abs() < 0.05);
+        assert_eq!(validated.sha256.len(), 64);
+
+        // 2. Pair with a saved bundled CC0 reference track in the same station rotation.
+        let bundled_ref = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("..")
+            .join("..")
+            .join("assets")
+            .join("radio")
+            .join("chill-001.mp3");
+        let staged_ref = dir.join("chill-002.mp3");
+        std::fs::copy(&bundled_ref, &staged_ref).expect("copy bundled reference track");
+
+        // 3. Discovery, duration, loop wrap, and seek + mono->stereo upmix parity.
+        let tracks = crate::radio_cache::station_tracks(&dir, "chill");
+        assert_eq!(tracks.len(), 2, "imported WAV + saved reference MP3");
+        assert!(tracks[0].ends_with("chill-001.wav"));
+        assert!(tracks[1].ends_with("chill-002.mp3"));
+
+        let dur_local = crate::radio_cache::duration_seconds(&tracks[0]).expect("local duration");
+        let dur_ref = crate::radio_cache::duration_seconds(&tracks[1]).expect("ref duration");
+        let total = dur_local + dur_ref;
+        assert!(dur_local >= 3.0);
+        assert!(dur_ref >= 10.0);
+
+        let (idx0, pos0) = crate::radio_cache::live_position(&tracks, 1.5).expect("pos 0");
+        assert_eq!(idx0, 0);
+        assert!((pos0 - 1.5).abs() < 1e-6);
+
+        let (idx1, pos1) =
+            crate::radio_cache::live_position(&tracks, dur_local + 2.0).expect("pos 1");
+        assert_eq!(idx1, 1);
+        assert!((pos1 - 2.0).abs() < 1e-4);
+
+        let (wrap_idx, wrap_pos) =
+            crate::radio_cache::live_position(&tracks, total + 0.75).expect("loop wrap");
+        assert_eq!(wrap_idx, 0, "loop wraps back to imported local WAV");
+        assert!((wrap_pos - 0.75).abs() < 1e-4);
+
+        let loaded_local =
+            crate::radio_cache::load_track(&tracks[0], 1.0, 44_100).expect("load local WAV");
+        let loaded_ref =
+            crate::radio_cache::load_track(&tracks[1], 1.0, 44_100).expect("load reference MP3");
+        assert_eq!(loaded_local.stereo.len() % 2, 0, "mono upmixed to stereo");
+        assert!(
+            loaded_local
+                .stereo
+                .as_chunks::<2>()
+                .0
+                .iter()
+                .all(|pair| (pair[0] - pair[1]).abs() < 1e-7),
+            "mono WAV upmix duplicates L == R"
+        );
+        assert!(loaded_local.stereo.iter().any(|s| s.abs() > 0.05));
+        assert!(loaded_ref.stereo.iter().any(|s| s.abs() > 0.01));
+
+        // 4. Same Vibe & Listen pipeline transitions, timing, visual reaction, and mute/silence.
+        //    Keep deadline-controlled transitions deterministic under parallel test load.
+        let mut app = headless("local-soundtrack-vibe");
+        app.motion = Motion::Full;
+        app.radio = Some(1); // chill
+        app.radio_paths = tracks.clone();
+        assert!(app.sync_radio_at(0.5), "sync onto imported local WAV");
+        assert_eq!(app.radio_index, 0);
+        assert_eq!(app.audio_program, crate::audio_state::Program::Radio);
+        assert!(!app.radio_track.is_empty());
+
+        app.start_vibe();
+        // Hold the current track on the air while verifying the phrase seam.
+        app.radio_until = Some(std::time::Instant::now() + std::time::Duration::from_secs(60));
+        let room_on_local = app.current;
+        let phrase = app.vibe_track_profile().unwrap().phrase_seconds;
+        app.advance_vibe(phrase * 1.1, phrase * 1.1);
+        assert_eq!(app.radio_index, 0, "still on imported local WAV");
+        assert_ne!(
+            app.current, room_on_local,
+            "phrase seam advances room during local WAV playback"
+        );
+
+        // Expire the local WAV deadline so Vibe rolls cleanly onto track 1 (saved reference MP3).
+        let room_before_ref = app.current;
+        app.radio_until = Some(std::time::Instant::now());
+        app.advance_vibe(0.016, 0.016);
+        assert_eq!(
+            app.radio_index, 1,
+            "deadline rollover advances from local WAV to saved reference MP3"
+        );
+        assert_ne!(
+            app.current, room_before_ref,
+            "track seam transitions cleanly to saved reference"
+        );
+        assert!(app.vibe_hud_title().is_some());
+
+        // 7-band spectrum visual reaction on BOTH tracks: sample live 2048-frame playback tap
+        // windows across the track (matching `output_mix_bands`) AND whole-track
+        // `spectral_fingerprint`.
+        fn peak_tap_bands(stereo: &[f32], sample_rate: u32) -> [f32; numinous_core::BAND_COUNT] {
+            let mut best = [0.0f32; numinous_core::BAND_COUNT];
+            let mut best_sum = 0.0f32;
+            for chunk in stereo.chunks(2_048 * 2).take(64) {
+                if chunk.len() < 64 {
+                    continue;
+                }
+                let bands = numinous_core::arrangement_spectrum(chunk, sample_rate);
+                let sum: f32 = bands.iter().sum();
+                if sum > best_sum {
+                    best_sum = sum;
+                    best = bands;
+                }
+            }
+            best
+        }
+        let local_bands = peak_tap_bands(&loaded_local.stereo, loaded_local.sample_rate);
+        let ref_bands = peak_tap_bands(&loaded_ref.stereo, loaded_ref.sample_rate);
+        let local_fp =
+            numinous_core::spectral_fingerprint(&loaded_local.stereo, 2, loaded_local.sample_rate);
+        let ref_fp =
+            numinous_core::spectral_fingerprint(&loaded_ref.stereo, 2, loaded_ref.sample_rate);
+        assert!(local_bands.iter().all(|b| b.is_finite() && *b >= 0.0));
+        assert!(ref_bands.iter().all(|b| b.is_finite() && *b >= 0.0));
+        assert!(
+            local_bands.iter().any(|&b| b > 0.1),
+            "local WAV drives visualizer: {local_bands:?}"
+        );
+        assert!(
+            ref_bands.iter().any(|&b| b > 0.1),
+            "ref MP3 drives visualizer: {ref_bands:?}"
+        );
+        assert!(
+            local_fp.iter().any(|&b| b > 0.1),
+            "local WAV fingerprint active: {local_fp:?}"
+        );
+        assert!(
+            ref_fp.iter().any(|&b| b > 0.1),
+            "ref MP3 fingerprint active: {ref_fp:?}"
+        );
+
+        // Listen display reacts to local WAV bands and settles calmly on mute/silence.
+        let mut listen = numinous_core::ListenDisplayState::new(numinous_core::ListenPreset::Bars);
+        listen.update(local_bands, 0.25, Motion::Full, false);
+        assert!(listen.smoothed_bands().iter().any(|&b| b > 0.05));
+        let mut raster = numinous_core::Raster::new(120, 60);
+        listen.render(&mut raster, Motion::Full, None);
+        assert!(raster.to_rgba().iter().any(|&px| px > 12));
+
+        // Mute / silence preserves playlist and settles calmly.
+        app.set_muted(true);
+        assert!(app.muted);
+        assert_eq!(app.radio_paths.len(), 2);
+        for _ in 0..40 {
+            listen.update([0.0; numinous_core::BAND_COUNT], 0.1, Motion::Full, true);
+        }
+        assert!(
+            listen.smoothed_bands().iter().all(|&b| b < 0.05),
+            "silence/mute settles bands calmly"
+        );
+
+        let _ = std::fs::remove_dir_all(dir);
+    }
 }

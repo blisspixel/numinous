@@ -5,7 +5,7 @@ The map of the docs. Use the reading paths to find your way in, and the
 doc that owns it, and every other doc links to that home rather than restating
 it. If you find yourself duplicating a concept, stop and link instead.
 
-**Status:** 0.5.0-alpha.17. The 0.1 Public Foundation, 0.2 Flagship Proof, and
+**Status:** 0.5.0-alpha.18. The 0.1 Public Foundation, 0.2 Flagship Proof, and
 0.3 Tactile Alpha agent-and-machine exits are met. Sensory Alpha is the
 active line, with its machine qualification still open. Understanding Alpha's
 qualifying study remains open independently. Human playtests are optional. The headless core, CLI, MCP
@@ -111,6 +111,9 @@ Designed, and Hypothesis have the meanings defined in [RESEARCH.md](RESEARCH.md)
 - [STUDIO.md](STUDIO.md) the shipped expression canvas, its readings (closure,
   tones, slope, partial), bundled experiment ids and guides, and the planned
   path toward a bounded room-authoring layer.
+- [SHARED_BIT_SPIKE.md](SHARED_BIT_SPIKE.md) the shared-bit Euclidean tensor
+  geometry mathematical oracle, musical-interval findings, and why no forced
+  Studio capsule or new Studio editor shipped in this slice.
 - Studio experiment guides, each with its bundled `.num` capsules in
   [experiments/](experiments/):
   [Returning home](experiments/returning-home.md) (full motion, near returns, a
@@ -239,6 +242,7 @@ in doubt, this table decides where a thing belongs.
 | Music engines, chiptune, pattern engine, the radio stations | [MUSIC.md](MUSIC.md) |
 | The bundled soundtrack's layout, license, and cache | [RADIO_ASSETS.md](RADIO_ASSETS.md) |
 | The Studio, its readings, and the authoring model | [STUDIO.md](STUDIO.md) |
+| Shared-bit Euclidean tensor geometry oracle and Studio playability spike decision | [SHARED_BIT_SPIKE.md](SHARED_BIT_SPIKE.md) |
 | Route Lab, its solvers, authoring, and route creations | [ROUTE_LAB.md](ROUTE_LAB.md) |
 | The creator platform, the remix loop, the gallery, community curation | [CREATOR.md](CREATOR.md) |
 | Lore, the Codex, easter eggs, the ARG | [LORE.md](LORE.md) |

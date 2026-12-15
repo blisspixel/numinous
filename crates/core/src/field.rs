@@ -636,7 +636,7 @@ pub fn is_real_valued(expression: &Expr) -> bool {
 /// leave the line cannot appear. They are still answered, with the whole line
 /// and no conclusion, because a total function is easier to trust than one with
 /// a promise attached.
-fn eval_enclosure(
+pub(crate) fn eval_enclosure(
     expression: &Expr,
     x: Enclosure,
     y: Enclosure,
@@ -687,6 +687,7 @@ fn eval_enclosure(
                 Func::Sin => value.sin(),
                 Func::Cos => value.cos(),
                 Func::Tan => value.tan(),
+                Func::Tanh => value.tanh(),
                 Func::Exp => value.exp(),
                 Func::Ln => value.ln(),
                 Func::Abs => value.abs(),

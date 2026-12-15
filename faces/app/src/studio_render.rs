@@ -109,10 +109,11 @@ fn paint_samples(
     top: f64,
     plot_height: f64,
     points: &[(usize, f64)],
-    ymin: f64,
-    ymax: f64,
+    breaks: &[bool],
+    y_bounds: (f64, f64),
     mark: char,
 ) {
+    let (ymin, ymax) = y_bounds;
     let mut previous = None;
     for (column, value) in points {
         let x = *column as i32;
@@ -120,6 +121,7 @@ fn paint_samples(
         let y = (top + (1.0 - norm) * plot_height) as i32;
         if let Some((previous_x, previous_y)) = previous
             && previous_x + 1 == x
+            && !breaks.get(previous_x as usize).copied().unwrap_or(false)
         {
             raster.line(previous_x, previous_y, x, y, mark);
         } else {
@@ -137,6 +139,19 @@ pub fn draw_curve(
     xmax: f64,
     value_at: impl FnMut(f64) -> Option<f64>,
 ) -> Option<(f64, f64)> {
+    draw_curve_with_breaks(raster, layout, xmin, xmax, &[], value_at)
+}
+
+/// Draws one auto-scaled deterministic curve while honoring a certified
+/// between-sample break mask produced by core.
+pub fn draw_curve_with_breaks(
+    raster: &mut Raster,
+    layout: CurveLayout,
+    xmin: f64,
+    xmax: f64,
+    breaks: &[bool],
+    value_at: impl FnMut(f64) -> Option<f64>,
+) -> Option<(f64, f64)> {
     let width = layout.width.min(raster.width());
     let samples = sample_curve(width, xmin, xmax, value_at)?;
     let plot_height = band_plot_height(raster, layout)?;
@@ -145,8 +160,8 @@ pub fn draw_curve(
         layout.top,
         plot_height,
         &samples.points,
-        samples.ymin,
-        samples.ymax,
+        breaks,
+        (samples.ymin, samples.ymax),
         '#',
     );
     Some((samples.ymin, samples.ymax))
@@ -164,6 +179,24 @@ pub fn draw_two_curves(
     layout: CurveLayout,
     xmin: f64,
     xmax: f64,
+    graph_at: impl FnMut(f64) -> Option<f64>,
+    slope_at: impl FnMut(f64) -> Option<f64>,
+) -> Option<(f64, f64)> {
+    draw_two_curves_with_breaks(raster, layout, xmin, xmax, &[], &[], graph_at, slope_at)
+}
+
+/// Draw two curves on one shared vertical axis with per-curve certified break masks.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "two curves share one raster, layout, domain, and per-curve certified break masks"
+)]
+pub fn draw_two_curves_with_breaks(
+    raster: &mut Raster,
+    layout: CurveLayout,
+    xmin: f64,
+    xmax: f64,
+    graph_breaks: &[bool],
+    slope_breaks: &[bool],
     graph_at: impl FnMut(f64) -> Option<f64>,
     slope_at: impl FnMut(f64) -> Option<f64>,
 ) -> Option<(f64, f64)> {
@@ -186,8 +219,8 @@ pub fn draw_two_curves(
             layout.top,
             plot_height,
             &graph_samples.points,
-            ymin,
-            ymax,
+            graph_breaks,
+            (ymin, ymax),
             '#',
         );
     }
@@ -197,8 +230,8 @@ pub fn draw_two_curves(
             layout.top,
             plot_height,
             &slope_samples.points,
-            ymin,
-            ymax,
+            slope_breaks,
+            (ymin, ymax),
             '+',
         );
     }
@@ -211,6 +244,19 @@ pub fn draw_overlay(
     layout: CurveLayout,
     xmin: f64,
     xmax: f64,
+    curves: &mut [impl FnMut(f64) -> Option<f64>],
+) -> Option<(f64, f64)> {
+    draw_overlay_with_breaks(raster, layout, xmin, xmax, &[], curves)
+}
+
+/// Draw several graphs over one shared vertical range while honoring per-curve
+/// certified between-sample break masks produced by core.
+pub fn draw_overlay_with_breaks(
+    raster: &mut Raster,
+    layout: CurveLayout,
+    xmin: f64,
+    xmax: f64,
+    breaks: &[Vec<bool>],
     curves: &mut [impl FnMut(f64) -> Option<f64>],
 ) -> Option<(f64, f64)> {
     let width = layout.width.min(raster.width());
@@ -236,13 +282,14 @@ pub fn draw_overlay(
     for (index, samples) in &sampled {
         let mark =
             numinous_core::PROGRAM_MARKS[(*index).min(numinous_core::PROGRAM_MARKS.len() - 1)];
+        let curve_breaks = breaks.get(*index).map(Vec::as_slice).unwrap_or(&[]);
         paint_samples(
             raster,
             layout.top,
             plot_height,
             &samples.points,
-            ymin,
-            ymax,
+            curve_breaks,
+            (ymin, ymax),
             mark,
         );
     }
@@ -1270,5 +1317,79 @@ mod tests {
         })
         .expect("reference");
         assert_eq!(fallback.to_rgba(), reference.to_rgba());
+    }
+
+    #[test]
+    fn certified_between_sample_pole_breaks_raster_while_steep_tanh_stays_connected() {
+        let width = 40usize;
+        let height = 40usize;
+        let xmin = -1.0;
+        let xmax = 1.0;
+        // Pole at a = 0.0 sits strictly halfway between column 19 and column 20.
+        let layout = CurveLayout {
+            width,
+            height,
+            top: 0.0,
+            bottom_margin: 1.0,
+        };
+        let pole = numinous_core::parse("1/(x-a)").expect("parse pole");
+        let pole_gaps = numinous_core::analyze_graph_gaps(&pole, xmin, xmax, width, 0.0, &[]);
+        assert_eq!(pole_gaps.pole_count(), 1);
+        assert!(pole_gaps.breaks_interval(19));
+
+        let mut pole_raster = Raster::new(width, height);
+        draw_curve_with_breaks(
+            &mut pole_raster,
+            layout,
+            xmin,
+            xmax,
+            &pole_gaps.break_mask(),
+            |x| {
+                let y = numinous_core::eval(&pole, x, 0.0);
+                y.is_finite().then_some(y)
+            },
+        )
+        .expect("pole draws");
+        let blank_rgba = Raster::new(width, height).to_rgba();
+        let pole_rgba = pole_raster.to_rgba();
+        let pixel_lit = |rgba: &[u8], x: usize, y: usize| -> bool {
+            let offset = (y * width + x) * 4;
+            rgba[offset..offset + 3] != blank_rgba[offset..offset + 3]
+        };
+        // Mid-band rows (16..24) in columns 19 and 20 must stay unlit across the pole break
+        // (left branch x_18 -> x_19 descends from y = -13 to -39 across rows 26..39;
+        // right branch x_20 -> x_21 descends from y = +39 to +13 across rows 0..13).
+        let pole_mid_lit: usize = (16..24)
+            .filter(|&row| pixel_lit(&pole_rgba, 19, row) || pixel_lit(&pole_rgba, 20, row))
+            .count();
+        assert_eq!(
+            pole_mid_lit, 0,
+            "certified pole must not bridge across columns 19..20"
+        );
+
+        let steep = numinous_core::parse("tanh(100*(x-a))").expect("parse tanh");
+        let steep_gaps = numinous_core::analyze_graph_gaps(&steep, xmin, xmax, width, 0.0, &[]);
+        assert!(!steep_gaps.has_findings());
+        let mut steep_raster = Raster::new(width, height);
+        draw_curve_with_breaks(
+            &mut steep_raster,
+            layout,
+            xmin,
+            xmax,
+            &steep_gaps.break_mask(),
+            |x| {
+                let y = numinous_core::eval(&steep, x, 0.0);
+                y.is_finite().then_some(y)
+            },
+        )
+        .expect("tanh draws");
+        let steep_rgba = steep_raster.to_rgba();
+        let steep_mid_lit: usize = (16..24)
+            .filter(|&row| pixel_lit(&steep_rgba, 19, row) || pixel_lit(&steep_rgba, 20, row))
+            .count();
+        assert!(
+            steep_mid_lit >= 6,
+            "steep continuous tanh must bridge mid-band rows, lit={steep_mid_lit}"
+        );
     }
 }

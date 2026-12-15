@@ -5,7 +5,7 @@ instrument and a shader toy. You type a little math, and it instantly *draws*
 and *sings*. This is the "Create" posture (see `DESIGN.md`), and it is a core
 part of the experience rather than a bonus feature.
 
-**Status (reviewed 2026-12-07).** Built: the current source includes a bounded
+**Status (reviewed 2026-12-15).** Built: the current source includes a bounded
 expression parser and evaluator, graph and paired parametric plots,
 deterministic continuous or scale-quantized melody mapping, an editable app
 panel, CLI and MCP operations, `.num` plus link round trips on all three faces,
@@ -63,14 +63,26 @@ face still owns transport parsing and presentation, but it does not resample or
 reinterpret the formula.
 
 Graph and overlay drawings preserve sampled undefined gaps in the App and text
-preview. A finite sample on its own is still drawn; two samples separated by an
-undefined column are not joined. This is a sampling guarantee, not analytic
-detection of every discontinuity between finite samples. The App puts the slope
+preview, and ordinary graph melodies keep original grid indices so skipped
+samples leave silent time in WAV, MIDI, and MusicXML rather than compressing
+the melody. A finite sample on its own is still drawn; two samples separated by
+an undefined column are not joined. In addition, core runs a bounded exact
+affine-denominator gap certifier over each open interval `(x_i, x_{i+1})`:
+quotients whose denominator reduces within the AST budget to `c1 * x + c0`
+(`c1 != 0`) with a certified root strictly inside `(x_i, x_{i+1})` are
+classified as either a certified pole (numerator certified nonzero) or a
+removable excluded point (numerator certified zero, such as `(x-a)/(x-a)`),
+breaking both plot segments and note connections across the gap while steep
+continuous curves such as `tanh(100*(x-a))` and logistic sigmoids remain
+connected with zero false breaks. Non-affine denominators whose interval
+enclosure contains zero, or expressions past the work budget, report
+unresolved intervals honestly without fabricating a proved pole. App, CLI, and
+MCP all read the same core gap report. The App puts the slope
 and partial [readings](#readings-closure-tones-slope-and-partial) before
 navigation context, and a long formula's editing row keeps its tail and
 insertion cursor visible without changing its source.
 
-**Alpha 18 correction:** fresh App formulas use the same default `a = 1` as
+**Parameter correction (from v0.4 alpha 18):** fresh App formulas use the same default `a = 1` as
 their melody. Up/Down change `a` by 0.25 per press; Home restores 1. Controller
 Up/Down and Reset use the same actions and honor the effective button bindings.
 The displayed parameter drives drawing, live melody, postcards, saved capsules,
@@ -117,7 +129,7 @@ The current expression language is deliberately small and total:
   and `z` for the sampled point and `i` for the imaginary unit.
 - Operators: `+`, `-`, `*`, `/`, and right-associative `^`, with parentheses
   and conventional unary minus.
-- One-argument functions: `sin`, `cos`, `tan`, `exp`, `ln` (also `log`), `abs`,
+- One-argument functions: `sin`, `cos`, `tan`, `tanh`, `exp`, `ln` (also `log`), `abs`,
   `sqrt`, and `floor`. A field adds `re`, `im`, `arg`, and `conj`.
 - Two-argument functions: `mod(left, divisor)`, `min(left, right)`,
   `max(left, right)`, and `euclid(hits, steps)`.
