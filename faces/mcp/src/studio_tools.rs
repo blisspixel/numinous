@@ -418,16 +418,17 @@ pub(super) fn plot_expression_tool(args: &Value) -> Value {
             }),
             creation.sliders(),
         ));
-        let mut summary = format!(
-            "y = {source}    x in [{xmin:.3}, {xmax:.3}]    y in [{:.3}, {:.3}]\nDiscovery: manual\n\n{}",
-            result.ymin, result.ymax, result.text
+        let mut header = format!(
+            "y = {source}    x in [{xmin:.3}, {xmax:.3}]    y in [{:.3}, {:.3}]\nDiscovery: manual",
+            result.ymin, result.ymax
         );
         if let Some(gaps) = &gaps
             && gaps.has_findings()
         {
-            summary.push_str("\n\n");
-            summary.push_str(&gaps.report_lines().join("\n"));
+            header.push('\n');
+            header.push_str(&gaps.report_lines().join("\n"));
         }
+        let summary = format!("{header}\n\n{}", result.text);
         return tool_structured(&summary, structured);
     }
 
@@ -480,9 +481,9 @@ pub(super) fn plot_expression_tool(args: &Value) -> Value {
             let xmin = request.xmin();
             let xmax = request.xmax();
             let a = request.parameter();
-            let mut summary = format!(
-                "y = {expr}    x in [{xmin:.3}, {xmax:.3}]    y in [{:.3}, {:.3}]\nDiscovery: {discovery}\n\n{}",
-                result.ymin, result.ymax, result.text
+            let mut header = format!(
+                "y = {expr}    x in [{xmin:.3}, {xmax:.3}]    y in [{:.3}, {:.3}]\nDiscovery: {discovery}",
+                result.ymin, result.ymax
             );
             let mut structured = json!({
                 "kind": "graph",
@@ -513,11 +514,12 @@ pub(super) fn plot_expression_tool(args: &Value) -> Value {
                 {
                     structured["gaps"] = gaps_json(&gaps);
                     if gaps.has_findings() {
-                        summary.push_str("\n\n");
-                        summary.push_str(&gaps.report_lines().join("\n"));
+                        header.push('\n');
+                        header.push_str(&gaps.report_lines().join("\n"));
                     }
                 }
             }
+            let summary = format!("{header}\n\n{}", result.text);
             structured["next"] = save_creation_next(with_slider_args(
                 json!({
                     "expr": expr,
