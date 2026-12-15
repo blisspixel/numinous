@@ -654,7 +654,7 @@ MCP_RESULT_FIELDS = {
         }
     ),
 }
-PLOT_OPTIONAL_FIELDS = frozenset({"grid", "pattern", "roll", "sliders"})
+PLOT_OPTIONAL_FIELDS = frozenset({"gaps", "grid", "pattern", "roll", "sliders"})
 MCP_PUBLIC_PROJECTION = {
     "play_room": (
         "action",
