@@ -588,6 +588,7 @@ fn canonical_gesture(event: RoomInput) -> Option<CanonicalGesture> {
         RoomInput::PointerMove { x, y, t } => Some(CanonicalGesture::Move { x, y, t }),
         RoomInput::PointerUp { x, y, t } => Some(CanonicalGesture::Up { x, y, t }),
         RoomInput::PointerCancel => Some(CanonicalGesture::Cancel),
+        RoomInput::Key { ch } => Some(CanonicalGesture::Key { ch }),
         _ => None,
     }
 }
@@ -889,6 +890,27 @@ fn parse_gesture(value: &Value) -> Result<CanonicalGesture, String> {
             reject_unknown_keys(object, &["kind"], "receipt.action.gesture")?;
             Ok(CanonicalGesture::Cancel)
         }
+        Some("key") => {
+            reject_unknown_keys(object, &["kind", "ch"], "receipt.action.gesture")?;
+            let text = object.get("ch").and_then(Value::as_str).ok_or_else(|| {
+                "A receipt key gesture event must name a single printable ASCII character 'ch'."
+                    .to_string()
+            })?;
+            let mut chars = text.chars();
+            let Some(ch) = chars.next() else {
+                return Err(
+                    "A receipt key gesture event must name a single printable ASCII character 'ch'."
+                        .to_string(),
+                );
+            };
+            if chars.next().is_some() || !(ch.is_ascii_graphic() || ch == ' ') {
+                return Err(
+                    "A receipt key gesture event must name a single printable ASCII character 'ch'."
+                        .to_string(),
+                );
+            }
+            Ok(CanonicalGesture::Key { ch })
+        }
         Some(kind @ ("down" | "move" | "up")) => {
             reject_unknown_keys(object, &["kind", "x", "y", "t"], "receipt.action.gesture")?;
             let x = object
@@ -909,7 +931,7 @@ fn parse_gesture(value: &Value) -> Result<CanonicalGesture, String> {
                 _ => CanonicalGesture::Up { x, y, t },
             })
         }
-        _ => Err("A receipt gesture kind must be down, move, up, or cancel.".to_string()),
+        _ => Err("A receipt gesture kind must be down, move, up, cancel, or key.".to_string()),
     }
 }
 
@@ -919,6 +941,7 @@ fn gesture_json(event: CanonicalGesture) -> Value {
         CanonicalGesture::Move { x, y, t } => json!({"kind": "move", "x": x, "y": y, "t": t}),
         CanonicalGesture::Up { x, y, t } => json!({"kind": "up", "x": x, "y": y, "t": t}),
         CanonicalGesture::Cancel => json!({"kind": "cancel"}),
+        CanonicalGesture::Key { ch } => json!({"kind": "key", "ch": ch.to_string()}),
     }
 }
 

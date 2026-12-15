@@ -1060,13 +1060,14 @@ fn tools_list_has_the_expected_tools() {
     let gesture_variants = play_properties["gesture"]["items"]["oneOf"]
         .as_array()
         .expect("gesture event variants");
-    assert_eq!(gesture_variants.len(), 4);
+    assert_eq!(gesture_variants.len(), 5);
     assert_eq!(
         gesture_variants[0]["required"],
         json!(["kind", "x", "y", "t"])
     );
     assert_eq!(gesture_variants[3]["required"], json!(["kind"]));
     assert!(gesture_variants[3]["properties"].get("x").is_none());
+    assert_eq!(gesture_variants[4]["required"], json!(["kind", "ch"]));
     let challenge = tools
         .iter()
         .find(|tool| tool["name"] == "challenge")
@@ -10756,4 +10757,307 @@ fn challenge_touch_and_parameter_share_kind_and_passed() {
     assert_eq!(structured["kind"], "parameter");
     assert_eq!(structured["passed"], structured["within"]);
     assert!(structured["passed"].is_boolean());
+}
+
+#[test]
+fn mcp_studio_tools_report_certified_gaps_and_match_core() {
+    let call = |name: &str, arguments: Value| {
+        handle_request(&json!({
+            "jsonrpc": "2.0",
+            "id": 920,
+            "method": "tools/call",
+            "params": {"name": name, "arguments": arguments}
+        }))
+        .expect("mcp response")
+    };
+
+    // Certified between-sample pole: even DEFAULT_PLOT_WIDTH puts x = 0 strictly
+    // halfway between columns (width/2 - 1) and (width/2) on [-1, 1].
+    let expected_interval = (numinous_core::DEFAULT_PLOT_WIDTH / 2) - 1;
+    let pole_plot = call(
+        "plot_expression",
+        json!({"expr": "1/(x-a)", "xmin": -1.0, "xmax": 1.0, "a": 0.0}),
+    );
+    assert_eq!(pole_plot["result"]["isError"], false, "{pole_plot}");
+    let gaps = &pole_plot["result"]["structuredContent"]["gaps"];
+    assert_eq!(gaps["poles"], 1);
+    assert_eq!(gaps["excludedPoints"], 0);
+    assert_eq!(gaps["unresolved"], 0);
+    assert_eq!(gaps["witnesses"][0]["kind"], "pole");
+    assert_eq!(gaps["witnesses"][0]["intervalIndex"], expected_interval);
+    assert!(
+        pole_plot["result"]["content"][0]["text"]
+            .as_str()
+            .unwrap()
+            .contains("gaps poles=1 excluded=0 unresolved=0")
+    );
+
+    // Removable excluded point stays explicitly distinct from a pole.
+    let hole_plot = call(
+        "plot_expression",
+        json!({"expr": "(x-a)/(x-a)", "xmin": -1.0, "xmax": 1.0, "a": 0.0}),
+    );
+    assert_eq!(hole_plot["result"]["isError"], false, "{hole_plot}");
+    let hole_gaps = &hole_plot["result"]["structuredContent"]["gaps"];
+    assert_eq!(hole_gaps["poles"], 0);
+    assert_eq!(hole_gaps["excludedPoints"], 1);
+    assert_eq!(hole_gaps["unresolved"], 0);
+    assert_eq!(hole_gaps["witnesses"][0]["kind"], "excluded_point");
+
+    // Non-affine denominator near zero reports unresolved without inventing a proved pole.
+    let quad_plot = call(
+        "plot_expression",
+        json!({"expr": "1/(x^2-0.1)", "xmin": -1.0, "xmax": 1.0, "a": 0.0}),
+    );
+    assert_eq!(quad_plot["result"]["isError"], false, "{quad_plot}");
+    let quad_gaps = &quad_plot["result"]["structuredContent"]["gaps"];
+    assert_eq!(quad_gaps["poles"], 0);
+    assert_eq!(quad_gaps["excludedPoints"], 0);
+    assert!(quad_gaps["unresolved"].as_u64().unwrap_or(0) >= 2);
+
+    // Steep continuous tanh produces zero gaps and no gap noise in text.
+    let steep_plot = call(
+        "plot_expression",
+        json!({"expr": "tanh(100*(x-a))", "xmin": -1.0, "xmax": 1.0, "a": 0.0}),
+    );
+    assert_eq!(steep_plot["result"]["isError"], false, "{steep_plot}");
+    let steep_gaps = &steep_plot["result"]["structuredContent"]["gaps"];
+    assert_eq!(steep_gaps["poles"], 0);
+    assert_eq!(steep_gaps["excludedPoints"], 0);
+    assert_eq!(steep_gaps["unresolved"], 0);
+    assert_eq!(steep_gaps["witnesses"].as_array().unwrap().len(), 0);
+    assert!(
+        !steep_plot["result"]["content"][0]["text"]
+            .as_str()
+            .unwrap()
+            .contains("gaps poles=")
+    );
+
+    // sing_expression preserves sampled gap timing and reports between-sample gaps.
+    let sampled_sing = call(
+        "sing_expression",
+        json!({"expr": "1/x", "xmin": -1.0, "xmax": 1.0, "notes": 3}),
+    );
+    assert_eq!(sampled_sing["result"]["isError"], false, "{sampled_sing}");
+    let notes = sampled_sing["result"]["structuredContent"]["notes"]
+        .as_array()
+        .expect("notes");
+    assert_eq!(notes.len(), 2);
+    assert!((notes[0]["start_seconds"].as_f64().unwrap() - 0.0).abs() < 1e-5);
+    assert!((notes[1]["start_seconds"].as_f64().unwrap() - 0.24).abs() < 1e-5);
+
+    let pole_sing = call(
+        "sing_expression",
+        json!({"expr": "1/(x-a)", "xmin": -1.0, "xmax": 1.0, "a": 0.0, "notes": 4}),
+    );
+    assert_eq!(pole_sing["result"]["isError"], false, "{pole_sing}");
+    assert_eq!(pole_sing["result"]["structuredContent"]["gaps"]["poles"], 1);
+    assert!(
+        (pole_sing["result"]["structuredContent"]["notes"][1]["duration_seconds"]
+            .as_f64()
+            .unwrap()
+            - 0.06)
+            .abs()
+            < 1e-5
+    );
+}
+
+#[test]
+fn mcp_play_room_supports_key_gestures_for_bifurcation_and_receipt_replay() {
+    let call = |name: &str, arguments: Value| {
+        handle_request(&json!({
+            "jsonrpc": "2.0",
+            "id": 930,
+            "method": "tools/call",
+            "params": {"name": name, "arguments": arguments}
+        }))
+        .expect("mcp response")
+    };
+
+    let p3 = call(
+        "play_room",
+        json!({
+            "id": "bifurcation",
+            "t": 0.5,
+            "gesture": [{"kind": "key", "ch": "i"}, {"kind": "key", "ch": "z"}, {"kind": "key", "ch": "t"}],
+            "receipt": true
+        }),
+    );
+    assert_eq!(p3["result"]["isError"], false, "{p3}");
+    let sc = &p3["result"]["structuredContent"];
+    let status = sc["status"].as_str().expect("status");
+    assert!(status.contains("r=3.830"), "{status}");
+    assert!(status.contains("x0=0.50"), "{status}");
+    assert!(status.contains("p3 island 0.505->0.957->0.156"), "{status}");
+    assert!(status.contains("FREEZE n=1 x=0.957"), "{status}");
+    assert!(
+        status.contains("vs r=3.90 no short cycle confirmed"),
+        "{status}"
+    );
+
+    // Encounter receipt parses and replays key gestures with matching digests.
+    let receipt = sc["encounter"].clone();
+    assert_eq!(
+        receipt["action"]["gesture"][0],
+        json!({"kind": "key", "ch": "i"})
+    );
+    let submitted =
+        super::encounter::parse_submitted_receipt(&receipt).expect("key gesture receipt parses");
+    let mut replay_args = submitted.replay_args;
+    replay_args["receipt"] = json!(true);
+    let replayed = call("play_room", replay_args);
+    assert_eq!(replayed["result"]["isError"], false, "{replayed}");
+    assert_eq!(
+        replayed["result"]["structuredContent"]["encounter"]["actionDigest"],
+        submitted.action_digest
+    );
+    assert_eq!(
+        replayed["result"]["structuredContent"]["encounter"]["resultDigest"],
+        submitted.result_digest
+    );
+
+    // Invalid key gestures are cleanly refused.
+    for bad in [
+        json!([{"kind": "key", "ch": ""}]),
+        json!([{"kind": "key", "ch": "ab"}]),
+        json!([{"kind": "key", "ch": "\n"}]),
+        json!([{"kind": "key", "ch": "i", "extra": 1}]),
+    ] {
+        let resp = call(
+            "play_room",
+            json!({"id": "bifurcation", "t": 0.5, "gesture": bad}),
+        );
+        assert_eq!(resp["result"]["isError"], true, "must reject {bad}: {resp}");
+    }
+}
+
+#[test]
+fn mcp_hackenbush_balance_encounter_and_verbatim_next_calls() {
+    let call = |arguments: Value| {
+        handle_request(&json!({
+            "jsonrpc": "2.0",
+            "id": 980,
+            "method": "tools/call",
+            "params": { "name": "hackenbush", "arguments": arguments }
+        }))
+        .expect("mcp response")
+    };
+
+    // Seeded mode refuses balance-only fields cleanly.
+    let mismatch = call(json!({"seed": 1, "starter": "blue"}));
+    assert_eq!(mismatch["result"]["isError"], true, "{mismatch}");
+
+    // Stage 1 open: no arithmetic reveal before play.
+    let open = call(json!({"mode": "balance", "prediction": "second"}));
+    assert_eq!(open["result"]["isError"], false, "{open}");
+    let open_sc = &open["result"]["structuredContent"];
+    assert_eq!(open_sc["mode"], "balance");
+    assert_eq!(open_sc["starter"], "red");
+    assert!(open_sc.get("reveal").is_none(), "no upfront reveal: {open}");
+    assert!(
+        !open["result"]["content"][0]["text"]
+            .as_str()
+            .unwrap()
+            .contains("+1/2"),
+        "prompt must not spoil dyadic arithmetic: {open}"
+    );
+
+    // Stage 1 Red-first: Red loses, reveal appears AFTER play, prediction graded, next works verbatim.
+    let s1_red = call(json!({
+        "mode": "balance",
+        "starter": "red",
+        "prediction": "second",
+        "moves": [[1, 1], [2, 1]]
+    }));
+    assert_eq!(s1_red["result"]["isError"], false, "{s1_red}");
+    let sc = &s1_red["result"]["structuredContent"];
+    assert_eq!(sc["winner"], "blue");
+    assert_eq!(sc["won"], false);
+    assert_eq!(sc["predictionCorrect"], true);
+    assert_eq!(sc["equation"], "+1/2 + 1/2 - 1 = 0");
+    assert!(
+        sc["reveal"]
+            .as_str()
+            .unwrap()
+            .contains("+1/2 + 1/2 - 1 = 0")
+    );
+    assert!(
+        sc["cuts"][0]["description"]
+            .as_str()
+            .unwrap()
+            .contains("1 segment above falls (Blue)")
+    );
+    let next1 = &sc["next"];
+    assert_eq!(next1["tool"], "hackenbush");
+    let follow1 = call(next1["arguments"].clone());
+    assert_eq!(
+        follow1["result"]["isError"], false,
+        "verbatim next1 failed: {follow1}"
+    );
+    assert_eq!(follow1["result"]["structuredContent"]["starter"], "blue");
+    assert_eq!(
+        follow1["result"]["structuredContent"]["cuts"]
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
+
+    // Stage 1 Blue-first: Red wins! Follow verbatim next -> stage 2.
+    let s1_blue = call(json!({
+        "mode": "balance",
+        "starter": "blue",
+        "prediction": "second",
+        "moves": [[2, 1], [1, 1]]
+    }));
+    assert_eq!(s1_blue["result"]["isError"], false, "{s1_blue}");
+    let sc_b = &s1_blue["result"]["structuredContent"];
+    assert_eq!(sc_b["winner"], "red");
+    assert_eq!(sc_b["won"], true);
+    assert_eq!(sc_b["predictionCorrect"], true);
+    let next2 = &sc_b["next"];
+    let follow2 = call(next2["arguments"].clone());
+    assert_eq!(
+        follow2["result"]["isError"], false,
+        "verbatim next2 failed: {follow2}"
+    );
+    assert_eq!(
+        follow2["result"]["structuredContent"]["mode"],
+        "balance_minus_half"
+    );
+
+    // Stage 2: Blue wins from BOTH red and blue starters; every emitted next works verbatim.
+    let s2_red = call(json!({
+        "mode": "balance_minus_half",
+        "starter": "red",
+        "prediction": "blue",
+        "moves": [[1, 1]]
+    }));
+    assert_eq!(s2_red["result"]["structuredContent"]["winner"], "blue");
+    assert_eq!(
+        s2_red["result"]["structuredContent"]["equation"],
+        "+1/2 - 1 = -1/2"
+    );
+    assert_eq!(
+        s2_red["result"]["structuredContent"]["predictionCorrect"],
+        true
+    );
+    let follow3 = call(s2_red["result"]["structuredContent"]["next"]["arguments"].clone());
+    assert_eq!(
+        follow3["result"]["isError"], false,
+        "verbatim next3 failed: {follow3}"
+    );
+
+    let s2_blue = call(json!({
+        "mode": "balance_minus_half",
+        "starter": "blue",
+        "moves": [[1, 1]]
+    }));
+    assert_eq!(s2_blue["result"]["structuredContent"]["winner"], "blue");
+    let follow4 = call(s2_blue["result"]["structuredContent"]["next"]["arguments"].clone());
+    assert_eq!(
+        follow4["result"]["isError"], false,
+        "verbatim next4 failed: {follow4}"
+    );
+    assert_eq!(follow4["result"]["structuredContent"]["seed"], 1);
 }

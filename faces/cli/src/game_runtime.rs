@@ -589,11 +589,15 @@ pub(super) fn hackenbush_with_input(
             println!("  Two numbers: which stalk, which height (both from 1).");
             continue;
         };
-        if stalk == 0 || height == 0 || !hb::cut(&mut stalks, stalk - 1, height - 1, hb::Color::Red)
-        {
+        let Some(red_report) = stalk
+            .checked_sub(1)
+            .zip(height.checked_sub(1))
+            .and_then(|(s, h)| hb::cut_with_report(&mut stalks, s, h, hb::Color::Red))
+        else {
             println!("  That is not a red segment you can reach.");
             continue;
-        }
+        };
+        println!("  {}", red_report.describe("You"));
         if !played {
             journey.play();
             played = true;
@@ -606,8 +610,233 @@ pub(super) fn hackenbush_with_input(
             return ExitCode::SUCCESS;
         }
         let (bi, bh) = hb::order_move(&stalks).expect("blue can move");
-        let _ = hb::cut(&mut stalks, bi, bh, hb::Color::Blue);
-        println!("  The Order cuts stalk {} at height {}.", bi + 1, bh + 1);
+        let blue_report =
+            hb::cut_with_report(&mut stalks, bi, bh, hb::Color::Blue).expect("order move is legal");
+        println!("  {}", blue_report.describe("The Order"));
+    }
+}
+
+/// The short "Balance the garden" Hackenbush cancellation encounter.
+pub(super) fn hackenbush_balance(journey: &mut Journey) -> ExitCode {
+    let stdin = std::io::stdin();
+    let mut input = stdin.lock();
+    let mut stdout = std::io::stdout();
+    hackenbush_balance_with_io(journey, &mut input, &mut stdout)
+}
+
+#[cfg(test)]
+pub(super) fn hackenbush_balance_with_input(
+    journey: &mut Journey,
+    input: &mut impl BufRead,
+) -> ExitCode {
+    let mut sink = std::io::sink();
+    hackenbush_balance_with_io(journey, input, &mut sink)
+}
+
+pub(super) fn hackenbush_balance_with_io(
+    journey: &mut Journey,
+    input: &mut impl BufRead,
+    out: &mut impl std::io::Write,
+) -> ExitCode {
+    use numinous_core::hackenbush::{BalancePrediction, BalanceStage, Color};
+
+    let color = color_allowed();
+    let _ = writeln!(
+        out,
+        "HACKENBUSH: BALANCE THE GARDEN. You cut RED; the Order cuts BLUE."
+    );
+    let _ = writeln!(
+        out,
+        "Everything above a cut falls. Whoever cannot cut loses. (? explains, q quits)\n"
+    );
+
+    for stage in [BalanceStage::Balanced, BalanceStage::MinusHalf] {
+        let _ = writeln!(out, "=== {} ===", stage.title());
+        let _ = writeln!(out, "{}", stage.prompt());
+        let _ = write!(out, "\n{}", garden_text(&stage.stalks(), color));
+
+        // Ask for prediction before play.
+        let prediction = loop {
+            let Some(line) = read_game_line(input, "Prediction (red / blue / second) > ") else {
+                return ExitCode::SUCCESS;
+            };
+            if asked_why(&line, "hackenbush") {
+                continue;
+            }
+            if matches!(line.trim().to_ascii_lowercase().as_str(), "q" | "quit") {
+                return ExitCode::SUCCESS;
+            }
+            if let Some(pred) = BalancePrediction::parse(&line) {
+                break pred;
+            }
+            let _ = writeln!(out, "  Enter red, blue, or second (or q to leave).");
+        };
+
+        // Let the player choose who moves first.
+        let mut starter = loop {
+            let Some(line) = read_game_line(input, "Who moves first? (red / blue) > ") else {
+                return ExitCode::SUCCESS;
+            };
+            if asked_why(&line, "hackenbush") {
+                continue;
+            }
+            if matches!(line.trim().to_ascii_lowercase().as_str(), "q" | "quit") {
+                return ExitCode::SUCCESS;
+            }
+            if let Some(side) = Color::parse(&line) {
+                break side;
+            }
+            let _ = writeln!(out, "  Enter red or blue (or q to leave).");
+        };
+
+        let mut tried_starters = [false, false];
+        loop {
+            let slot = usize::from(starter == Color::Blue);
+            tried_starters[slot] = true;
+            let Some(winner) = play_balance_round(stage, starter, color, journey, input, out)
+            else {
+                return ExitCode::SUCCESS;
+            };
+            match winner {
+                Color::Red => {
+                    let _ = writeln!(
+                        out,
+                        "\nThe Order has no blue left to cut. Red wins with {} moving first.",
+                        starter.name()
+                    );
+                }
+                Color::Blue => {
+                    let _ = writeln!(
+                        out,
+                        "\nNo red left to cut. Blue wins with {} moving first.",
+                        starter.name()
+                    );
+                }
+            }
+
+            let other = starter.other();
+            let other_slot = usize::from(other == Color::Blue);
+            if !tried_starters[other_slot] {
+                let prompt = format!(
+                    "Try {} moving first before the reveal? (other / reveal / quit) > ",
+                    other.name().to_lowercase()
+                );
+                let action = loop {
+                    let Some(line) = read_game_line(input, &prompt) else {
+                        return ExitCode::SUCCESS;
+                    };
+                    if asked_why(&line, "hackenbush") {
+                        continue;
+                    }
+                    match line.trim().to_ascii_lowercase().as_str() {
+                        "other" | "o" | "replay" | "r" | "y" | "yes" => break "other",
+                        "reveal" | "next" | "n" | "no" => break "reveal",
+                        "q" | "quit" => return ExitCode::SUCCESS,
+                        _ => {
+                            let _ = writeln!(out, "  Enter other, reveal, or quit.");
+                        }
+                    }
+                };
+                if action == "other" {
+                    starter = other;
+                    let _ = writeln!(
+                        out,
+                        "\nReplaying {} with {} moving first:",
+                        stage.title(),
+                        starter.name()
+                    );
+                    continue;
+                }
+            }
+
+            let verdict = if prediction == stage.truth_prediction() {
+                "Your prediction matched."
+            } else {
+                "The garden surprised your prediction."
+            };
+            let _ = writeln!(
+                out,
+                "\n{verdict} You predicted: {}. Optimal play: {}.",
+                prediction.label(),
+                stage.truth_prediction().label()
+            );
+            let _ = writeln!(out, "{}\n", stage.reveal());
+            break;
+        }
+    }
+
+    let _ = writeln!(
+        out,
+        "Encounter complete. Seeded gardens await: numinous hackenbush"
+    );
+    ExitCode::SUCCESS
+}
+
+fn play_balance_round(
+    stage: numinous_core::hackenbush::BalanceStage,
+    starter: numinous_core::hackenbush::Color,
+    color: bool,
+    journey: &mut Journey,
+    input: &mut impl BufRead,
+    out: &mut impl std::io::Write,
+) -> Option<numinous_core::hackenbush::Color> {
+    use numinous_core::hackenbush::{self as hb, Color};
+
+    let mut stalks = stage.stalks();
+    let mut played = false;
+    if starter == Color::Blue {
+        let (bi, bh) = hb::order_move(&stalks).expect("blue has opening move");
+        let blue_report =
+            hb::cut_with_report(&mut stalks, bi, bh, Color::Blue).expect("order move is legal");
+        let _ = writeln!(out, "  {}", blue_report.describe("The Order"));
+        if !hb::can_move(&stalks, Color::Red) {
+            return Some(Color::Blue);
+        }
+    }
+    loop {
+        let _ = write!(out, "\n{}", garden_text(&stalks, color));
+        if !hb::can_move(&stalks, Color::Red) {
+            return Some(Color::Blue);
+        }
+        let line = read_game_line(input, "stalk height > ")?;
+        if asked_why(&line, "hackenbush") {
+            continue;
+        }
+        if matches!(line.trim().to_ascii_lowercase().as_str(), "q" | "quit") {
+            return None;
+        }
+        let nums: Vec<usize> = line
+            .split_whitespace()
+            .filter_map(|w| w.parse().ok())
+            .collect();
+        let (Some(&stalk), Some(&height)) = (nums.first(), nums.get(1)) else {
+            let _ = writeln!(
+                out,
+                "  Two numbers: which stalk, which height (both from 1)."
+            );
+            continue;
+        };
+        let Some(red_report) = stalk
+            .checked_sub(1)
+            .zip(height.checked_sub(1))
+            .and_then(|(s, h)| hb::cut_with_report(&mut stalks, s, h, Color::Red))
+        else {
+            let _ = writeln!(out, "  That is not a red segment you can reach.");
+            continue;
+        };
+        let _ = writeln!(out, "  {}", red_report.describe("You"));
+        if !played {
+            journey.play();
+            played = true;
+        }
+        if !hb::can_move(&stalks, Color::Blue) {
+            journey.win();
+            return Some(Color::Red);
+        }
+        let (bi, bh) = hb::order_move(&stalks).expect("blue can move");
+        let blue_report =
+            hb::cut_with_report(&mut stalks, bi, bh, Color::Blue).expect("order move is legal");
+        let _ = writeln!(out, "  {}", blue_report.describe("The Order"));
     }
 }
 

@@ -15,11 +15,16 @@ use symphonia::core::{
     meta::MetadataOptions,
 };
 
+use numinous_core::persistence::radio_tracks::{
+    MAX_RADIO_DECODED_STEREO_BYTES, MAX_RADIO_SAMPLE_RATE, MAX_RADIO_SOURCE_SAMPLES,
+    MAX_RADIO_TRACK_SECONDS, MAX_RADIO_WAV_BYTES,
+};
+
 pub(crate) const MAX_TRACKS: usize = 64;
-pub(crate) const MAX_AUDIO_BYTES: u64 = 64 * 1024 * 1024;
-const MAX_SOURCE_SAMPLES: usize = MAX_AUDIO_BYTES as usize / 2;
-const MAX_OUTPUT_SECONDS: usize = 60 * 8;
-const MAX_DECODED_STEREO_BYTES: usize = 128 * 1024 * 1024;
+pub(crate) const MAX_AUDIO_BYTES: u64 = MAX_RADIO_WAV_BYTES;
+const MAX_SOURCE_SAMPLES: usize = MAX_RADIO_SOURCE_SAMPLES;
+const MAX_OUTPUT_SECONDS: usize = MAX_RADIO_TRACK_SECONDS;
+const MAX_DECODED_STEREO_BYTES: usize = MAX_RADIO_DECODED_STEREO_BYTES;
 const MAX_SCAN_ENTRIES: usize = 4096;
 const MAX_SCAN_METADATA_PROBES: usize = 256;
 const MAX_SCAN_AUDIO_BYTES: u64 = 256 * 1024 * 1024;
@@ -303,9 +308,8 @@ struct TrackInfo {
 
 impl TrackInfo {
     fn new(sample_rate: u32, channels: usize, frames: usize) -> Option<Self> {
-        const MAX_TRACK_SAMPLE_RATE: u32 = 384_000;
         if sample_rate == 0
-            || sample_rate > MAX_TRACK_SAMPLE_RATE
+            || sample_rate > MAX_RADIO_SAMPLE_RATE
             || !(1..=2).contains(&channels)
             || frames < 2
         {

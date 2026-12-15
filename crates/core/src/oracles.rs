@@ -12,6 +12,11 @@ use crate::cairn::{Bequest, encode as encode_cairn, read_at as read_cairn_at};
 use crate::fifteen::{deal as deal_fifteen, solvable as fifteen_solvable, why as fifteen_why};
 use crate::fractal::{MANDELBROT_PALETTE, MANDELBROT_STAGE, mandelbrot_color};
 use crate::graph_slope::{GraphSlope, central_slope};
+use crate::hackenbush::{BalanceStage, Color as HackenbushColor, value as hackenbush_value};
+use crate::hackenbush_oracle::{
+    OutcomeClass as HackenbushOutcome, mirror_garden, mirror_stalk,
+    outcome_class as hackenbush_outcome_class,
+};
 use crate::musicxml::MUSICXML_DIVISIONS;
 use crate::nim::{apply as nim_apply, order_move as nim_order_move};
 use crate::path_closure::PathClosure;
@@ -19,6 +24,11 @@ use crate::photosensitivity::{flashes_per_second, relative_luminance, within_bud
 use crate::registry::room_by_id;
 use crate::room::RoomInput;
 use crate::rooms::buffon_needle::BuffonNeedle;
+use crate::shared_bit::{
+    DEFAULT_TOLERANCE as SHARED_BIT_TOL, Point2 as SharedBitPoint, UNIT_A as SHARED_BIT_A,
+    UNIT_B as SHARED_BIT_B, cost_ratio as shared_bit_ratio, equilateral_apex,
+    is_distinct_zero_extra_point, is_duplicate_point, three_point_half_perimeter,
+};
 use crate::sound::{Note, SoundSpec};
 use crate::studio::{StudioCreation, eval as eval_studio};
 
@@ -58,6 +68,8 @@ pub fn run_all_oracles() -> Vec<OracleResult> {
         oracle_musicxml_measure_conservation(),
         oracle_wcag_strobe_budget(),
         oracle_cairn_semiprime_roundtrip(),
+        oracle_hackenbush_game_tree(),
+        oracle_shared_bit_half_perimeter(),
     ]
 }
 
@@ -428,6 +440,69 @@ fn oracle_cairn_semiprime_roundtrip() -> OracleResult {
     }
 }
 
+fn oracle_hackenbush_game_tree() -> OracleResult {
+    let balanced = BalanceStage::Balanced.stalks();
+    let minus_half = BalanceStage::MinusHalf.stalks();
+    let balanced_ok = hackenbush_value(&balanced) == 0
+        && hackenbush_outcome_class(&balanced) == HackenbushOutcome::SecondPlayer;
+    let minus_half_ok = hackenbush_value(&minus_half) < 0
+        && hackenbush_outcome_class(&minus_half) == HackenbushOutcome::BlueAlways;
+    let swapped = mirror_garden(&minus_half);
+    let swap_ok = hackenbush_value(&swapped) == -hackenbush_value(&minus_half)
+        && hackenbush_outcome_class(&swapped) == HackenbushOutcome::RedAlways;
+    let probe = vec![
+        HackenbushColor::Red,
+        HackenbushColor::Blue,
+        HackenbushColor::Red,
+    ];
+    let mut canceled = balanced.clone();
+    canceled.push(probe.clone());
+    canceled.push(mirror_stalk(&probe));
+    let cancel_ok = hackenbush_outcome_class(&canceled) == HackenbushOutcome::SecondPlayer;
+    let passed = balanced_ok && minus_half_ok && swap_ok && cancel_ok;
+    OracleResult {
+        id: "hackenbush-game-tree",
+        target: "hackenbush_oracle",
+        invariant: "Exhaustive game tree matches dyadic value on zero, negative, swap, and G+(-G)",
+        citation: "Berlekamp, Conway & Guy (1982), Winning Ways, Vol. 1, Ch. 1",
+        detail: format!(
+            "zero={balanced_ok}, -1/2={minus_half_ok}, swap={swap_ok}, G+(-G)={cancel_ok}"
+        ),
+        passed,
+    }
+}
+
+fn oracle_shared_bit_half_perimeter() -> OracleResult {
+    let mid = SharedBitPoint::new(0.4, 0.0);
+    let apex = equilateral_apex();
+    let interior_ok = is_distinct_zero_extra_point(SHARED_BIT_A, SHARED_BIT_B, mid, SHARED_BIT_TOL)
+        && is_duplicate_point(SHARED_BIT_A, SHARED_BIT_B, SHARED_BIT_A, SHARED_BIT_TOL);
+    let eq_ratio = shared_bit_ratio(SHARED_BIT_A, SHARED_BIT_B, apex).unwrap_or(0.0);
+    let eq_ok = (eq_ratio - 1.5).abs() <= SHARED_BIT_TOL;
+    let p = SharedBitPoint::new(0.2, 0.7);
+    let base_hp = three_point_half_perimeter(SHARED_BIT_A, SHARED_BIT_B, p);
+    let perm_ok = [
+        (SHARED_BIT_A, p, SHARED_BIT_B),
+        (SHARED_BIT_B, SHARED_BIT_A, p),
+        (SHARED_BIT_B, p, SHARED_BIT_A),
+        (p, SHARED_BIT_A, SHARED_BIT_B),
+        (p, SHARED_BIT_B, SHARED_BIT_A),
+    ]
+    .into_iter()
+    .all(|(x, y, z)| (three_point_half_perimeter(x, y, z) - base_hp).abs() <= SHARED_BIT_TOL);
+    let passed = interior_ok && eq_ok && perm_ok;
+    OracleResult {
+        id: "shared-bit-half-perimeter",
+        target: "shared_bit",
+        invariant: "Collinear interior keeps cost 1.0 (distinct point); equilateral hits 1.5 (3:2)",
+        citation: "Euclidean geometry in the asymptotic spectrum of tensors (Nov 24, 2026)",
+        detail: format!(
+            "interior_distinct={interior_ok}, eq_ratio={eq_ratio:.6}, perms_6={perm_ok}"
+        ),
+        passed,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::{RECEIPT_WIDTH, format_oracle_receipt, run_all_oracles};
@@ -435,7 +510,7 @@ mod tests {
     #[test]
     fn every_mathematical_oracle_passes() {
         let results = run_all_oracles();
-        assert_eq!(results.len(), 12);
+        assert_eq!(results.len(), 14);
         for item in &results {
             assert!(
                 item.passed,
@@ -451,7 +526,7 @@ mod tests {
         let results = run_all_oracles();
         let receipt = format_oracle_receipt(&results);
         assert!(receipt.contains("NUMINOUS MATHEMATICAL ORACLES RECEIPT"));
-        assert!(receipt.contains("SUMMARY: 12/12 oracles passed"));
+        assert!(receipt.contains("SUMMARY: 14/14 oracles passed"));
         assert!(!receipt.contains("[FAIL]"));
         for line in receipt.lines() {
             assert!(

@@ -255,6 +255,32 @@ impl Complex {
         self.sin() / self.cos()
     }
 
+    /// Hyperbolic tangent.
+    ///
+    /// Keeps the real axis exact and avoids overflow for large real parts where
+    /// `tanh(x + i*y)` saturates to `sign(x)`.
+    #[must_use]
+    pub fn tanh(self) -> Self {
+        if !self.is_finite() {
+            return Self::UNDEFINED;
+        }
+        if self.im == 0.0 {
+            return Self::real(self.re.tanh());
+        }
+        if self.re.abs() > 350.0 {
+            return Self::real(self.re.signum());
+        }
+        let sinh = Self::new(
+            self.re.sinh() * self.im.cos(),
+            self.re.cosh() * self.im.sin(),
+        );
+        let cosh = Self::new(
+            self.re.cosh() * self.im.cos(),
+            self.re.sinh() * self.im.sin(),
+        );
+        sinh / cosh
+    }
+
     /// Power.
     ///
     /// A whole exponent within the exact-power bound is repeated multiplication,
@@ -430,7 +456,14 @@ mod tests {
             let identity = value.sin() * value.sin() + value.cos() * value.cos();
             assert!(close(identity, Complex::ONE));
             assert!(close(value.tan(), value.sin() / value.cos()));
+            let via_tan = -Complex::I * (Complex::I * value).tan();
+            assert!(close(value.tanh(), via_tan));
         }
+        assert!((Complex::real(0.7).tanh().re - 0.7_f64.tanh()).abs() < 1e-15);
+        assert!(Complex::real(0.7).tanh().is_real());
+        assert_eq!(Complex::new(500.0, 1.0).tanh(), Complex::ONE);
+        assert_eq!(Complex::new(-500.0, 1.0).tanh(), Complex::real(-1.0));
+        assert!(Complex::UNDEFINED.tanh().is_nan());
     }
 
     #[test]

@@ -85,10 +85,11 @@ fn parse_room_gesture(args: &Value) -> Result<Vec<RoomInput>, String> {
             let kind = fields.get("kind").and_then(Value::as_str).unwrap_or("");
             let allowed: &[&str] = match kind {
                 "cancel" => &["kind"],
+                "key" => &["kind", "ch"],
                 "down" | "move" | "up" => &["kind", "x", "y", "t"],
                 other => {
                     return Err(format!(
-                        "Argument 'gesture[{i}].kind' must be down, move, up, or cancel; got '{other}'."
+                        "Argument 'gesture[{i}].kind' must be down, move, up, cancel, or key; got '{other}'."
                     ));
                 }
             };
@@ -99,6 +100,24 @@ fn parse_room_gesture(args: &Value) -> Result<Vec<RoomInput>, String> {
             }
             if kind == "cancel" {
                 return Ok(RoomInput::PointerCancel);
+            }
+            if kind == "key" {
+                let text = fields
+                    .get("ch")
+                    .and_then(Value::as_str)
+                    .ok_or_else(|| format!("Argument 'gesture[{i}].ch' must be a single printable ASCII character."))?;
+                let mut chars = text.chars();
+                let Some(ch) = chars.next() else {
+                    return Err(format!(
+                        "Argument 'gesture[{i}].ch' must be a single printable ASCII character."
+                    ));
+                };
+                if chars.next().is_some() || !(ch.is_ascii_graphic() || ch == ' ') {
+                    return Err(format!(
+                        "Argument 'gesture[{i}].ch' must be a single printable ASCII character."
+                    ));
+                }
+                return Ok(RoomInput::Key { ch });
             }
             let coord = |name: &str| -> Result<f64, String> {
                 let value = fields
@@ -148,6 +167,9 @@ pub(crate) fn gesture_json(gesture: &[RoomInput]) -> Value {
                 }
                 RoomInput::PointerUp { x, y, t } => {
                     json!({"kind": "up", "x": x, "y": y, "t": t})
+                }
+                RoomInput::Key { ch } => {
+                    json!({"kind": "key", "ch": ch.to_string()})
                 }
                 _ => json!({"kind": "cancel"}),
             })

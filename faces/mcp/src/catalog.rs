@@ -218,7 +218,7 @@ fn room_gesture_schema() -> Value {
     };
     json!({
         "type": "array",
-        "description": "A replayable pointer trail, for example [{\"kind\":\"down\",\"x\":0.5,\"y\":0.5,\"t\":0.25},{\"kind\":\"up\",\"x\":0.5,\"y\":0.5,\"t\":0.25}]. Events run oldest to newest; phase timestamps wrap from 1 back to 0 like the App clock. In held rooms (double-pendulum) a down pins the bob, an up releases it with the velocity of the approach, and a cancel lets go gently. In Life, a down earlier than the final t plants a glider early enough to show its later evolution; the newest 24 down events become launches. Everywhere else the trail's down and move points paint like pokes. Not combinable with 'pokes'.",
+        "description": "A replayable pointer or key trail, for example [{\"kind\":\"down\",\"x\":0.5,\"y\":0.5,\"t\":0.25},{\"kind\":\"up\",\"x\":0.5,\"y\":0.5,\"t\":0.25}] or [{\"kind\":\"key\",\"ch\":\"i\"}]. Events run oldest to newest; phase timestamps wrap from 1 back to 0 like the App clock. In held rooms (double-pendulum) a down pins the bob, an up releases it with the velocity of the approach, and a cancel lets go gently. In Life, a down earlier than the final t plants a glider early enough to show its later evolution; the newest 24 down events become launches. In key-capable rooms (such as bifurcation and route-lab), key events send single printable ASCII room commands. Everywhere else the trail's down and move points paint like pokes. Not combinable with 'pokes'.",
         "maxItems": numinous_core::MAX_ROOM_INPUTS,
         "items": {
             "oneOf": [
@@ -231,6 +231,15 @@ fn room_gesture_schema() -> Value {
                         "kind": { "type": "string", "enum": ["cancel"] }
                     },
                     "required": ["kind"],
+                    "additionalProperties": false
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "kind": { "type": "string", "enum": ["key"] },
+                        "ch": { "type": "string", "minLength": 1, "maxLength": 1 }
+                    },
+                    "required": ["kind", "ch"],
                     "additionalProperties": false
                 }
             ]
@@ -1101,12 +1110,28 @@ fn build_tools_catalog() -> Value {
             },
             {
                 "name": "hackenbush",
-                "description": "Hackenbush against the Order: red-blue stalks on a ground line; cut a RED segment (everything above falls), the Order cuts blue by computing Conway's surreal values. Whoever cannot cut loses. Stateless: pass your full move history as moves (pairs of [stalk, height], 1-based); gardens are seeded winnable. Beat it and it hands you the surreal numbers.",
+                "description": "Hackenbush against the Order: red-blue stalks on a ground line; cut a RED segment (everything above falls), the Order cuts blue by computing Conway's surreal values. Whoever cannot cut loses. Stateless: pass your full move history as moves (pairs of [stalk, height], 1-based). Default mode is seeded winnable gardens; beat it and it hands you the surreal numbers. Or pass mode 'balance' (two Red-Blue stalks plus one Blue stalk) or 'balance_minus_half' (one Red-Blue stalk plus one Blue stalk) with optional prediction ('red', 'blue', or 'second') and starter ('red' or 'blue') to explore cancellation with cut-and-fall narration and a post-play arithmetic reveal.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
-                        "seed": { "type": "integer", "description": "Seed; the same seed grows the same garden." },
-                        "daily": { "type": "boolean", "description": "Use today's shared seed instead." },
+                        "seed": { "type": "integer", "description": "Seed for seeded mode; the same seed grows the same garden." },
+                        "daily": { "type": "boolean", "description": "Use today's shared seed instead (seeded mode)." },
+                        "mode": {
+                            "type": "string",
+                            "enum": ["seeded", "balance", "balance_minus_half"],
+                            "default": "seeded",
+                            "description": "Game mode: 'seeded' (default winnable garden), 'balance' (stage 1 cancellation encounter), or 'balance_minus_half' (stage 2 encounter with one half-stalk removed)."
+                        },
+                        "starter": {
+                            "type": "string",
+                            "enum": ["red", "blue"],
+                            "description": "Balance encounter only: who moves first ('red' or 'blue', default 'red')."
+                        },
+                        "prediction": {
+                            "type": "string",
+                            "enum": ["red", "blue", "second"],
+                            "description": "Balance encounter only: your pre-play prediction of who wins under optimal play ('red', 'blue', or 'second' player). Graded only after play completes."
+                        },
                         "moves": {
                             "type": "array",
                             "maxItems": 64,
@@ -1116,7 +1141,7 @@ fn build_tools_catalog() -> Value {
                                 "minItems": 2,
                                 "maxItems": 2
                             },
-                            "description": "Your red cuts so far, in order: [[stalk, height], ...] (1-based). Omit to see the garden."
+                            "description": "Your red cuts so far, in order: [[stalk, height], ...] (1-based). Omit to see the opening garden."
                         }
                     },
                     "additionalProperties": false

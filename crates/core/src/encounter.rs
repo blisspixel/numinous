@@ -97,6 +97,11 @@ pub enum CanonicalGesture {
     },
     /// Gesture cancelled.
     Cancel,
+    /// Room-owned printable ASCII key press.
+    Key {
+        /// Key character.
+        ch: char,
+    },
 }
 
 /// Domain counts from a cell-level delta. No bounding box, no pixels.
@@ -523,6 +528,10 @@ impl CanonicalGesture {
                 push_f64(bytes, t);
             }
             Self::Cancel => bytes.push(3),
+            Self::Key { ch } => {
+                bytes.push(4);
+                bytes.extend_from_slice(&u32::from(ch).to_le_bytes());
+            }
         }
     }
 }

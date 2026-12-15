@@ -6762,3 +6762,286 @@ fn live_frames_are_synchronized_and_play_no_longer_clears_every_frame() {
     assert!(!live.contains("\x1b[2J"));
     assert_eq!(live.matches("\x1b[H").count(), 1);
 }
+
+#[test]
+fn cli_plot_and_open_studio_report_certified_gaps_and_keep_tanh_clean() {
+    let pole = super::plot_report_with("1/(x-a)", -1.0, 1.0, 0.0, 40, 12, &[]).expect("pole");
+    assert!(
+        pole.contains("gaps poles=1 excluded=0 unresolved=0"),
+        "CLI pole plot must report certified pole: {pole}"
+    );
+    assert!(
+        pole.contains("gap kind=pole x=0.000000 interval=19"),
+        "{pole}"
+    );
+
+    let hole = super::plot_report_with("(x-a)/(x-a)", -1.0, 1.0, 0.0, 40, 12, &[]).expect("hole");
+    assert!(
+        hole.contains("gaps poles=0 excluded=1 unresolved=0"),
+        "CLI hole plot must report excluded point: {hole}"
+    );
+    assert!(hole.contains("gap kind=excluded_point"), "{hole}");
+
+    let unresolved =
+        super::plot_report_with("1/(x^2-0.1)", -1.0, 1.0, 0.0, 40, 12, &[]).expect("unresolved");
+    assert!(
+        unresolved.contains("gaps poles=0 excluded=0 unresolved="),
+        "{unresolved}"
+    );
+    assert!(unresolved.contains("gap kind=unresolved"), "{unresolved}");
+
+    let steep =
+        super::plot_report_with("tanh(100*(x-a))", -1.0, 1.0, 0.0, 40, 12, &[]).expect("tanh");
+    assert!(
+        !steep.contains("gaps ") && !steep.contains("gap kind="),
+        "CLI steep tanh plot must stay quiet with zero false gaps: {steep}"
+    );
+
+    let creation = numinous_core::StudioCreation::new("1/(x-a)", -1.0, 1.0, 0.0).expect("creation");
+    let opened = super::open_studio_report(&creation.to_link(), 40, 12).expect("open");
+    assert!(
+        opened.contains("gaps poles=1 excluded=0 unresolved=0"),
+        "{opened}"
+    );
+}
+
+#[test]
+fn cli_hackenbush_balance_flag_parses_and_replays_both_stages_keyboard_only() {
+    let cli = Cli::try_parse_from(["numinous", "hackenbush", "--balance"]).expect("parse");
+    let Some(Command::Hackenbush { balance, .. }) = cli.command else {
+        panic!("expected hackenbush command");
+    };
+    assert!(balance);
+
+    // EOF exits cleanly without touching scores or Journey.
+    let mut empty_journey = numinous_core::Journey::default();
+    let mut eof = std::io::Cursor::new(Vec::<u8>::new());
+    let code = super::hackenbush_balance_with_input(&mut empty_journey, &mut eof);
+    assert_eq!(code, std::process::ExitCode::SUCCESS);
+    assert_eq!(empty_journey.plays, 0);
+
+    // Stage 1 (Balanced): predict second, play Red-first (loses), replay Blue-first (Red wins),
+    // then Stage 2 (MinusHalf): predict blue, play Red-first (Blue wins), reveal.
+    let script = concat!(
+        "second\n", // Stage 1 prediction
+        "red\n",    // Stage 1 starter: Red moves first
+        "1 1\n",    // Red cuts stalk 1 height 1 (Blue above falls)
+        "2 1\n",    // Red cuts stalk 2 height 1 -> Order cuts stalk 3 -> Blue wins
+        "other\n",  // Replay Stage 1 with Blue moving first
+        "2 1\n",    // After Order cuts stalk 1 height 2, Red cuts stalk 2 height 1
+        "1 1\n",    // After Order cuts stalk 3 height 1, Red cuts stalk 1 height 1 -> Red wins!
+        "blue\n",   // Stage 2 prediction
+        "red\n",    // Stage 2 starter: Red moves first
+        "1 1\n",    // Red cuts stalk 1 height 1 -> Order cuts stalk 2 -> Blue wins
+        "reveal\n", // Go straight to reveal
+    );
+    let mut journey = numinous_core::Journey::default();
+    let mut input = std::io::Cursor::new(script.as_bytes().to_vec());
+    let mut output = Vec::new();
+    let code = super::hackenbush_balance_with_io(&mut journey, &mut input, &mut output);
+    assert_eq!(code, std::process::ExitCode::SUCCESS);
+    let text = String::from_utf8(output).expect("utf8 output");
+
+    // Cut-and-fall narration appears for cuts with falling segments.
+    assert!(
+        text.contains("1 segment above falls (Blue)."),
+        "expected cut-and-fall description: {text}"
+    );
+    assert!(
+        text.contains("Blue wins with Red moving first."),
+        "Red-first loss in balanced garden: {text}"
+    );
+    assert!(
+        text.contains("Red wins with Blue moving first."),
+        "Blue-first Red win in balanced garden: {text}"
+    );
+    // Dyadic reveal appears only after Stage 1 play, and Stage 2 reveal after Stage 2 play.
+    let stage1_win_pos = text
+        .find("Red wins with Blue moving first.")
+        .expect("stage 1 win");
+    let stage1_reveal_pos = text.find("+1/2 + 1/2 - 1 = 0").expect("stage 1 reveal");
+    assert!(
+        stage1_reveal_pos > stage1_win_pos,
+        "arithmetic must reveal after play, not upfront: {text}"
+    );
+    assert!(
+        text.contains("+1/2 - 1 = -1/2"),
+        "stage 2 reveal missing: {text}"
+    );
+    assert!(text.contains("Your prediction matched."), "{text}");
+    assert!(journey.plays >= 2);
+    assert!(journey.wins >= 1);
+}
+
+#[test]
+fn local_soundtrack_import_and_zero_network_cancel_and_unavailable_provider_proofs() {
+    use std::io::Write as _;
+    use std::net::TcpListener;
+    use std::sync::{
+        Arc,
+        atomic::{AtomicBool, AtomicUsize, Ordering},
+    };
+
+    // 1. CLI parsing stays backwards-compatible for `numinous radio` and adds `radio import`.
+    let plain = Cli::try_parse_from(["numinous", "radio"]).expect("parse plain radio");
+    assert!(matches!(
+        plain.command,
+        Some(Command::Radio { action: None })
+    ));
+    let import_cli = Cli::try_parse_from([
+        "numinous",
+        "radio",
+        "import",
+        "chill",
+        "local.wav",
+        "--dir",
+        "custom-radio",
+    ])
+    .expect("parse radio import");
+    assert!(matches!(
+        import_cli.command,
+        Some(Command::Radio {
+            action: Some(super::RadioCommand::Import { .. })
+        })
+    ));
+
+    let root = super::TestStateRoot::new();
+    let radio_dir = root.path.join("radio");
+    let src_wav = root.path.join("chiptune-local.wav");
+
+    // 2. Render a deterministic local WAV offline via Numinous's own engine and import it.
+    let tune_out = super::tune_wav(42, 4, &src_wav).expect("offline chiptune wav");
+    assert!(tune_out.contains("seed 42"));
+    let original_bytes = std::fs::read(&src_wav).expect("read rendered wav");
+    let expected_sha256 =
+        numinous_core::persistence::radio_tracks::validate_wav_bytes(&original_bytes)
+            .expect("rendered wav validates cleanly")
+            .sha256;
+    assert_eq!(expected_sha256.len(), 64);
+
+    let report = super::radio_import_report("chill", &src_wav, &radio_dir)
+        .expect("offline local wav import succeeds");
+    assert!(report.contains("IMPORTED"), "{report}");
+    assert!(report.contains(&expected_sha256), "{report}");
+    let published = radio_dir.join("chill-001.wav");
+    assert_eq!(
+        std::fs::read(&published).expect("published wav"),
+        original_bytes
+    );
+
+    let status = super::radio_status_report_for(Some(&radio_dir), &radio_dir, None);
+    assert!(status.contains("NUMINOUS_RADIO"), "{status}");
+    assert!(status.contains("1 track on rotation"), "{status}");
+    assert!(status.contains("numinous radio import"), "{status}");
+
+    // Bad inputs are refused cleanly without touching existing assets.
+    let bad_wav = root.path.join("not-a-wav.wav");
+    std::fs::write(&bad_wav, b"not riff wave data").expect("write bad wav");
+    assert!(super::radio_import_report("chill", &bad_wav, &radio_dir).is_err());
+    assert!(super::radio_import_report("unknown-station", &src_wav, &radio_dir).is_err());
+
+    // 3. Spin up a real loopback TCP spy server to prove ZERO network requests when
+    //    credentials are missing or when --yes is omitted (cancel path).
+    let spy_listener = TcpListener::bind("127.0.0.1:0").expect("bind spy listener");
+    spy_listener
+        .set_nonblocking(true)
+        .expect("nonblocking spy listener");
+    let spy_addr = spy_listener.local_addr().expect("spy addr");
+    let spy_url = format!("http://{spy_addr}/v1/music");
+    let hits = Arc::new(AtomicUsize::new(0));
+    let stop = Arc::new(AtomicBool::new(false));
+    let hits_bg = Arc::clone(&hits);
+    let stop_bg = Arc::clone(&stop);
+    let spy_thread = std::thread::spawn(move || {
+        while !stop_bg.load(Ordering::Relaxed) {
+            if let Ok((mut stream, _)) = spy_listener.accept() {
+                hits_bg.fetch_add(1, Ordering::SeqCst);
+                let _ = stream.write_all(
+                    b"HTTP/1.1 503 Service Unavailable\r\nContent-Length: 11\r\nConnection: close\r\n\r\nunavailable",
+                );
+            } else {
+                std::thread::sleep(std::time::Duration::from_millis(5));
+            }
+        }
+    });
+
+    // Missing credentials with --yes: MUST fail before opening any socket (0 hits).
+    let missing_creds = super::radio_tune_with(
+        "chill",
+        Some(15),
+        1,
+        true,
+        None,
+        "music_v2",
+        &radio_dir,
+        &spy_url,
+    );
+    assert_eq!(missing_creds, std::process::ExitCode::FAILURE);
+    assert_eq!(
+        hits.load(Ordering::SeqCst),
+        0,
+        "missing credentials must make zero network requests"
+    );
+
+    // Cancel (no --yes) even with credentials present: MUST exit cleanly with 0 hits.
+    let canceled = super::radio_tune_with(
+        "chill",
+        Some(15),
+        1,
+        false,
+        Some(("test-key-never-sent", "test harness")),
+        "music_v2",
+        &radio_dir,
+        &spy_url,
+    );
+    assert_eq!(canceled, std::process::ExitCode::SUCCESS);
+    assert_eq!(
+        hits.load(Ordering::SeqCst),
+        0,
+        "cancel without --yes must make zero network requests"
+    );
+
+    // 4. Unavailable provider (HTTP 503): fails cleanly and leaves existing assets untouched.
+    let unavailable = super::radio_tune_with(
+        "chill",
+        Some(15),
+        1,
+        true,
+        Some(("test-key-loopback-only", "test harness")),
+        "music_v2",
+        &radio_dir,
+        &spy_url,
+    );
+    assert_eq!(unavailable, std::process::ExitCode::FAILURE);
+    assert_eq!(
+        hits.load(Ordering::SeqCst),
+        1,
+        "explicit --yes hit only our local loopback mock once"
+    );
+    stop.store(true, Ordering::Relaxed);
+    spy_thread.join().expect("join spy server");
+
+    // Unreachable provider (closed loopback port): also fails cleanly without mutating assets.
+    let closed_listener = TcpListener::bind("127.0.0.1:0").expect("bind ephemeral port");
+    let closed_addr = closed_listener.local_addr().expect("closed addr");
+    drop(closed_listener);
+    let closed_url = format!("http://{closed_addr}/v1/music");
+    let unreachable = super::radio_tune_with(
+        "chill",
+        Some(15),
+        1,
+        true,
+        Some(("test-key-loopback-only", "test harness")),
+        "music_v2",
+        &radio_dir,
+        &closed_url,
+    );
+    assert_eq!(unreachable, std::process::ExitCode::FAILURE);
+
+    // Existing local track is untouched and no partial second track was written.
+    assert_eq!(
+        std::fs::read(&published).expect("preserved wav"),
+        original_bytes
+    );
+    assert!(!radio_dir.join("chill-002.wav").exists());
+}

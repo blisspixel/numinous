@@ -7,35 +7,40 @@ use serde_json::{Value, json};
 
 use crate::{effective_seed, load_journey, post_score, tool_error, tool_structured};
 
-/// Replay a hackenbush move list; None on an illegal move, else the final
-/// garden, whether the player won, Order narration, and trailing ignored moves.
+/// Replay a seeded hackenbush move list via core; `None` on an illegal cut.
 pub(super) fn hackenbush_replay(
     seed: u64,
     moves: &[(usize, usize)],
-) -> Option<(numinous_core::hackenbush::Stalks, bool, Vec<String>, usize)> {
-    use numinous_core::hackenbush as hb;
-    let mut stalks = hb::new_garden(seed);
-    let mut narration = Vec::new();
-    for (index, &(stalk, height)) in moves.iter().enumerate() {
-        if stalk == 0 || height == 0 || !hb::cut(&mut stalks, stalk - 1, height - 1, hb::Color::Red)
-        {
-            return None;
-        }
-        if !hb::can_move(&stalks, hb::Color::Blue) {
-            return Some((stalks, true, narration, moves.len() - index - 1));
-        }
-        let (bi, bh) = hb::order_move(&stalks)?;
-        let _ = hb::cut(&mut stalks, bi, bh, hb::Color::Blue);
-        narration.push(format!(
-            "The Order cuts stalk {} at height {}.",
-            bi + 1,
-            bh + 1
-        ));
-        if !hb::can_move(&stalks, hb::Color::Red) {
-            return Some((stalks, false, narration, moves.len() - index - 1));
-        }
-    }
-    Some((stalks, false, narration, 0))
+) -> Option<numinous_core::hackenbush::SeededReplay> {
+    numinous_core::hackenbush::replay_seeded(seed, moves).ok()
+}
+
+fn parse_hackenbush_moves(args: &Value) -> Vec<(usize, usize)> {
+    args.get("moves")
+        .and_then(Value::as_array)
+        .map(|list| {
+            list.iter()
+                .filter_map(|m| {
+                    let pair = m.as_array()?;
+                    Some((
+                        pair.first()?.as_u64()? as usize,
+                        pair.get(1)?.as_u64()? as usize,
+                    ))
+                })
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+fn cut_json(cut: &numinous_core::hackenbush::ReplayCut) -> Value {
+    json!({
+        "stalk": cut.report.stalk + 1,
+        "height": cut.report.height + 1,
+        "color": cut.report.color.as_str(),
+        "fallen": cut.report.fallen.iter().map(|c| c.as_str()).collect::<Vec<_>>(),
+        "remainingHeight": cut.report.remaining_height,
+        "description": cut.description,
+    })
 }
 
 /// The garden as plain text rows for the tool reply.
@@ -63,57 +68,223 @@ fn garden_rows(stalks: &numinous_core::hackenbush::Stalks) -> String {
 /// The `hackenbush` tool.
 pub(super) fn hackenbush_tool(args: &Value) -> Value {
     use numinous_core::hackenbush as hb;
+
+    let mode = args.get("mode").and_then(Value::as_str).unwrap_or("seeded");
+    if mode != "seeded" {
+        return hackenbush_balance_tool(args, mode);
+    }
+    if args.get("starter").is_some() || args.get("prediction").is_some() {
+        return tool_error(
+            "starter and prediction apply only to mode 'balance' or 'balance_minus_half'.",
+        );
+    }
+
     let seed = effective_seed(args);
-    let moves: Vec<(usize, usize)> = args
-        .get("moves")
-        .and_then(Value::as_array)
-        .map(|list| {
-            list.iter()
-                .filter_map(|m| {
-                    let pair = m.as_array()?;
-                    Some((
-                        pair.first()?.as_u64()? as usize,
-                        pair.get(1)?.as_u64()? as usize,
-                    ))
-                })
-                .collect()
-        })
-        .unwrap_or_default();
-    let Some((stalks, won, narration, ignored)) = hackenbush_replay(seed, &moves) else {
+    let moves = parse_hackenbush_moves(args);
+    let Some(replay) = hackenbush_replay(seed, &moves) else {
         return tool_error("Illegal cut: pick a RED segment as [stalk, height], both 1-based.");
     };
-    if won {
+    let cuts_json: Vec<Value> = replay.cuts.iter().map(cut_json).collect();
+    let narration_lines: Vec<&str> = replay.cuts.iter().map(|c| c.description.as_str()).collect();
+
+    if replay.winner == Some(hb::Color::Red) {
         let secret = hb::the_secret();
-        let mut text = format!(
-            "The Order has nothing left to cut. It concedes, and keeps its word:\n\n{secret}"
-        );
-        let mut data = json!({ "game": "hackenbush", "seed": seed, "won": true, "secret": secret });
-        if ignored > 0 {
-            text.push_str(&format!("\nMoves skipped after the game ended: {ignored}."));
-            data["ignoredMoves"] = ignored.into();
+        let mut text = if narration_lines.is_empty() {
+            format!(
+                "The Order has nothing left to cut. It concedes, and keeps its word:\n\n{secret}"
+            )
+        } else {
+            format!(
+                "{}\n\nThe Order has nothing left to cut. It concedes, and keeps its word:\n\n{secret}",
+                narration_lines.join("\n")
+            )
+        };
+        let mut data = json!({
+            "game": "hackenbush",
+            "seed": seed,
+            "won": true,
+            "secret": secret,
+            "cuts": cuts_json,
+        });
+        if replay.ignored_moves > 0 {
+            text.push_str(&format!(
+                "\nMoves skipped after the game ended: {}.",
+                replay.ignored_moves
+            ));
+            data["ignoredMoves"] = replay.ignored_moves.into();
         }
         return tool_structured(&text, data);
     }
-    if !hb::can_move(&stalks, hb::Color::Red) {
-        let mut text =
-            "No red left to cut. The Order takes the garden. (It was arithmetic.)".to_string();
-        let mut data = json!({ "game": "hackenbush", "seed": seed, "won": false });
-        if ignored > 0 {
-            text.push_str(&format!("\nMoves skipped after the game ended: {ignored}."));
-            data["ignoredMoves"] = ignored.into();
+    if replay.winner == Some(hb::Color::Blue) || !hb::can_move(&replay.stalks, hb::Color::Red) {
+        let mut text = if narration_lines.is_empty() {
+            "No red left to cut. The Order takes the garden. (It was arithmetic.)".to_string()
+        } else {
+            format!(
+                "{}\n\nNo red left to cut. The Order takes the garden. (It was arithmetic.)",
+                narration_lines.join("\n")
+            )
+        };
+        let mut data = json!({
+            "game": "hackenbush",
+            "seed": seed,
+            "won": false,
+            "cuts": cuts_json,
+        });
+        if replay.ignored_moves > 0 {
+            text.push_str(&format!(
+                "\nMoves skipped after the game ended: {}.",
+                replay.ignored_moves
+            ));
+            data["ignoredMoves"] = replay.ignored_moves.into();
         }
         return tool_structured(&text, data);
     }
     tool_structured(
         &format!(
             "HACKENBUSH seed {seed}. Cut RED as [stalk, height] (1-based); whoever cannot cut loses. This garden is winnable.\n{}\n{}",
-            narration.join("\n"),
-            garden_rows(&stalks)
+            narration_lines.join("\n"),
+            garden_rows(&replay.stalks)
         ),
-        // The Order's replies ride in the structured payload, so a mind on a
-        // structured-content client can follow the game.
-        json!({ "game": "hackenbush", "seed": seed, "stalks": stalks.len(), "order": narration }),
+        // The Order's replies and full cut-and-fall log ride in the structured
+        // payload, so a mind on a structured-content client can follow the game.
+        json!({
+            "game": "hackenbush",
+            "seed": seed,
+            "stalks": replay.stalks.len(),
+            "order": replay.order_narration,
+            "cuts": cuts_json,
+        }),
     )
+}
+
+fn hackenbush_balance_tool(args: &Value, mode: &str) -> Value {
+    use numinous_core::hackenbush as hb;
+
+    let Some(stage) = hb::BalanceStage::parse(mode) else {
+        return tool_error("mode must be 'seeded', 'balance', or 'balance_minus_half'.");
+    };
+    let starter = match args.get("starter").and_then(Value::as_str) {
+        None => hb::Color::Red,
+        Some(raw) => match hb::Color::parse(raw) {
+            Some(color) => color,
+            None => return tool_error("starter must be 'red' or 'blue'."),
+        },
+    };
+    let prediction = match args.get("prediction").and_then(Value::as_str) {
+        None => None,
+        Some(raw) => match hb::BalancePrediction::parse(raw) {
+            Some(pred) => Some(pred),
+            None => return tool_error("prediction must be 'red', 'blue', or 'second'."),
+        },
+    };
+    let moves = parse_hackenbush_moves(args);
+    let Ok(replay) = hb::replay_balance(stage, starter, &moves) else {
+        return tool_error("Illegal cut: pick a RED segment as [stalk, height], both 1-based.");
+    };
+
+    let cuts_json: Vec<Value> = replay.cuts.iter().map(cut_json).collect();
+    let narration_lines: Vec<&str> = replay.cuts.iter().map(|c| c.description.as_str()).collect();
+    let board = garden_rows(&replay.stalks);
+
+    if let Some(winner) = replay.winner {
+        let reveal = replay.reveal().expect("finished balance game has reveal");
+        let won = winner == hb::Color::Red;
+        let next = match (stage, starter) {
+            (hb::BalanceStage::Balanced, hb::Color::Red) => json!({
+                "tool": "hackenbush",
+                "arguments": { "mode": "balance", "starter": "blue" }
+            }),
+            (hb::BalanceStage::Balanced, hb::Color::Blue) => json!({
+                "tool": "hackenbush",
+                "arguments": { "mode": "balance_minus_half", "starter": "red" }
+            }),
+            (hb::BalanceStage::MinusHalf, hb::Color::Red) => json!({
+                "tool": "hackenbush",
+                "arguments": { "mode": "balance_minus_half", "starter": "blue" }
+            }),
+            (hb::BalanceStage::MinusHalf, hb::Color::Blue) => json!({
+                "tool": "hackenbush",
+                "arguments": { "seed": 1 }
+            }),
+        };
+
+        let mut text = String::new();
+        if !narration_lines.is_empty() {
+            text.push_str(&narration_lines.join("\n"));
+            text.push_str("\n\n");
+        }
+        text.push_str(&format!(
+            "{} wins ({} moved first).\n",
+            winner.name(),
+            starter.name()
+        ));
+        if let Some(pred) = prediction {
+            let matched = replay.prediction_correct(pred).unwrap_or(false);
+            text.push_str(&format!(
+                "Prediction ({}): {}.\n",
+                pred.as_str(),
+                if matched {
+                    "matched optimal play"
+                } else {
+                    "missed optimal play"
+                }
+            ));
+        }
+        text.push_str(&format!("\n{reveal}"));
+
+        let mut data = json!({
+            "game": "hackenbush",
+            "mode": stage.id(),
+            "stage": stage.title(),
+            "starter": starter.as_str(),
+            "winner": winner.as_str(),
+            "won": won,
+            "truthOutcome": stage.truth_prediction().as_str(),
+            "equation": stage.equation(),
+            "reveal": reveal,
+            "cuts": cuts_json,
+            "next": next,
+        });
+        if let Some(pred) = prediction {
+            data["prediction"] = pred.as_str().into();
+            data["predictionCorrect"] = replay.prediction_correct(pred).unwrap_or(false).into();
+        }
+        if replay.ignored_moves > 0 {
+            text.push_str(&format!(
+                "\nMoves skipped after the game ended: {}.",
+                replay.ignored_moves
+            ));
+            data["ignoredMoves"] = replay.ignored_moves.into();
+        }
+        return tool_structured(&text, data);
+    }
+
+    let mut text = format!(
+        "HACKENBUSH: {} (starter: {}).\n{}\n",
+        stage.title(),
+        starter.as_str(),
+        stage.prompt()
+    );
+    if !narration_lines.is_empty() {
+        text.push_str(&narration_lines.join("\n"));
+        text.push('\n');
+    }
+    text.push_str(&board);
+    text.push_str("\nCut RED as [stalk, height] (1-based) by passing moves.");
+
+    let mut data = json!({
+        "game": "hackenbush",
+        "mode": stage.id(),
+        "stage": stage.title(),
+        "starter": starter.as_str(),
+        "stalks": replay.stalks.len(),
+        "board": board,
+        "cuts": cuts_json,
+    });
+    if let Some(pred) = prediction {
+        data["prediction"] = pred.as_str().into();
+    }
+    tool_structured(&text, data)
 }
 
 fn sunflower_response(request: &Value) -> Result<(String, Value), String> {

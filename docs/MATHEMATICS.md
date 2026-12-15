@@ -1328,7 +1328,7 @@ questions; a corrected circle does not close the Studio review.
 
 ## Verified mathematical oracles
 
-`crates/core/src/oracles.rs` gathers twelve primary-cited executable oracles
+`crates/core/src/oracles.rs` gathers fourteen primary-cited executable oracles
 that test live `numinous-core` rooms, games, Studio analyzers, score exports,
 photosensitivity checks, and Cairn framing on every CI run, with a plain
 80-column receipt (`format_oracle_receipt`):
@@ -1347,4 +1347,6 @@ photosensitivity checks, and Cairn framing on every CI run, with a plain
 | `musicxml-measure-conservation` | `musicxml` | Every 4/4 measure sums to 1,920 divisions with barline ties preserved |
 | `photosensitivity-wcag-budget` | `photosensitivity` | WCAG 2.3.1 detector rejects `> 3/s` strobe and accepts steady luminance |
 | `cairn-semiprime-roundtrip` | `cairn` | Grid dimensions are prime (`area = p * q`) and decode losslessly |
+| `hackenbush-game-tree` | `hackenbush_oracle` | Independent exhaustive game tree matches dyadic value on zero, negative, color swap, and `G + (-G)` |
+| `shared-bit-half-perimeter` | `shared_bit` | Collinear interior keeps cost `1.0` (distinct from duplicate point); equilateral hits `1.5` (`3:2`) with 6-way permutation invariance |
 

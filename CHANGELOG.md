@@ -5,6 +5,74 @@ project uses evidence-labeled milestones (see [ROADMAP.md](docs/ROADMAP.md)), no
 
 ## [Unreleased]
 
+## [0.5.0-alpha.18] - 2026-12-15
+
+### Added
+- **Certified between-sample Studio gaps (`#524`):**
+  `crates/core/src/studio_gaps.rs` adds a bounded exact affine-denominator
+  discontinuity certifier shared across core, App, CLI, and MCP. Quotients
+  whose denominator reduces within budget to `c1 * x + c0` (`c1 != 0`) with a
+  root strictly inside `(x_i, x_{i+1})` are separated into certified poles (such
+  as `1/(x-a)`) vs removable excluded points (such as `(x-a)/(x-a)`), breaking
+  plot segments and note connections across the gap while steep continuous
+  curves (`tanh(100*(x-a))`, logistic sigmoids) stay connected with zero false
+  breaks; non-affine or over-budget denominators report `unresolved` honestly
+  instead of fabricating a proved pole. Includes `crates/core/tests/studio_gaps_perf.rs`.
+- **Bifurcation period-three island and honest logistic orbit certification (`#527`):**
+  `crates/core/src/logistic.rs` and `crates/core/src/rooms/bifurcation.rs`
+  certify finite-budget logistic orbits into `AttractingFixed`,
+  `AttractingCycle`, `SpecialOrbit` (never mislabeling repelling or
+  non-hyperbolic orbits such as `r = 4.0, x0 = 0.5 -> 1.0 -> 0.0` as attracting),
+  and `NoShortCycleConfirmed`. Interactive keyboard zoom, pan, freeze, curated
+  reference stops (`2.9`, `3.5`, `3.83` period-3 island, `3.9` chaotic sea), and
+  side-by-side comparison work across App and MCP (`gesture` key events with
+  replay-verified encounter receipts).
+- **Hackenbush cancellation encounter and independent game-tree oracle (`#526`):**
+  `crates/core/src/hackenbush_oracle.rs` implements a pure recursive normal-play
+  minimax solver over disjoint stalks that never imports or calls `stalk_value`,
+  `value`, `order_move`, or `new_garden`, verified exhaustively across positive,
+  negative, and zero positions within fixed-point heights (`<= 16`) plus color-swap
+  and `G + S + (-S)` metamorphic controls. `crates/core/src/hackenbush.rs` adds
+  structured cut-and-fall narration (`CutReport`, `describe_cut`) and the
+  two-stage "Balance the garden" encounter (`+1/2 + 1/2 - 1 = 0` where the first
+  player loses, then `+1/2 - 1 = -1/2` where Blue wins regardless of starter)
+  with pre-play prediction and post-play arithmetic reveal across CLI
+  (`numinous hackenbush --balance`) and MCP (`hackenbush` `mode: "balance"` /
+  `"balance_minus_half"`, `starter`, `prediction`, structured `cuts`, and
+  verbatim-verified `next` calls).
+- **Offline local WAV soundtrack import and no-Pro workflow proof (`#523`):**
+  `crates/core/src/persistence/radio_tracks.rs` owns the shared bounded 16-bit
+  PCM WAV validator (`<= 64 MiB`, mono/stereo, `<= 480 s`, `<= 384 kHz`,
+  no-symlink regular-file read, SHA-256 provenance digest) and atomic
+  `import_wav` publication, shared with `faces/app/src/radio_cache.rs`. CLI
+  adds `numinous radio import <station> <path.wav> [--dir <dir>]` and updates
+  `numinous radio` to display the active radio directory, local cache, bundled
+  soundtrack, and offline workflow alongside the opt-in `numinous tune2 --yes`
+  path. App and CLI tests verify end-to-end local WAV vs bundled CC0 reference
+  playback in Vibe and Listen (loop wrap, seek/upmix, seam timing, seven-band
+  spectrum reaction, calm mute/silence), loopback zero-network proofs when
+  credentials or `--yes` are absent, and non-destructive HTTP 503 / unreachable
+  provider handling. Documented with provenance and the two-cycle no-Pro trial
+  classification in `docs/MUSIC.md` and `docs/RADIO_ASSETS.md`.
+- **Shared-bit Euclidean tensor geometry core oracle and spike decision (`#525`):**
+  `crates/core/src/shared_bit.rs` implements exact two-point distance and
+  three-point half-perimeter cost oracles, explicit "same cost" vs "same point"
+  distinction helpers (`same_cost_as_baseline`, `is_duplicate_point`,
+  `is_distinct_zero_extra_point`), `1:1 -> 3:2` `ParametricSound` interval
+  mapping, explicit hardware/contraction scope notice, and fixed-fixture tests
+  covering unit segment, collinear interior, duplicate endpoints, equilateral
+  `1.5`, all 6 permutations, and triangle inequality. Recorded honest Studio
+  playability evaluation in `docs/SHARED_BIT_SPIKE.md` (shipping no forced
+  Studio capsule or new Studio editor in this slice).
+- **Consolidated CI mathematical oracles (`crates/core/src/oracles.rs`):**
+  expanded from 12 to 14 live executable oracles with `hackenbush-game-tree`
+  and `shared-bit-half-perimeter`.
+
+### Changed
+- Updated `serde`, `serde_core`, and `serde_derive` from `1.0.229` to `1.0.230`.
+- Clarified the carried-forward v0.4 alpha 18 parameter note heading in
+  `docs/STUDIO.md` so it does not collide with `v0.5.0-alpha.18`.
+
 ## [0.5.0-alpha.17] - 2026-12-08
 
 ### Added

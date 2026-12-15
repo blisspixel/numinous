@@ -72,6 +72,7 @@ pub mod fractal;
 pub mod gauntlet;
 pub mod graph_slope;
 pub mod hackenbush;
+pub mod hackenbush_oracle;
 pub mod humor;
 pub mod insights;
 pub use insights::{INSIGHTS, insight};
@@ -83,6 +84,7 @@ pub mod journal_okf;
 pub mod journey;
 pub mod life_sound;
 pub mod listen;
+pub mod logistic;
 pub mod midi;
 pub mod motifs;
 pub mod motion;
@@ -122,6 +124,7 @@ pub mod session;
 pub mod seti;
 mod sha256;
 pub mod share;
+pub mod shared_bit;
 pub mod show;
 pub mod sim;
 pub mod sims;
@@ -130,6 +133,7 @@ pub mod sound;
 pub mod spectrum;
 pub mod spring;
 pub mod studio;
+pub mod studio_gaps;
 pub mod studio_request;
 pub mod study;
 pub mod surface;
@@ -196,6 +200,13 @@ pub use journey::{
     constellation, is_engineered_aha_room, level_lore, sky, star_glyph,
 };
 pub use listen::{LISTEN_LABEL_FADE_SECONDS, ListenDisplayState, ListenPreset};
+pub use logistic::{
+    BIFURCATION_REFERENCE_STOPS, BIFURCATION_ZOOM_SPANS, BifurcationCommand,
+    DEFAULT_LOGISTIC_BURN_IN, DEFAULT_LOGISTIC_MAX_PERIOD, DEFAULT_LOGISTIC_TOL,
+    LOGISTIC_STABILITY_MARGIN, LogisticVerdict, MAX_LOGISTIC_BURN_IN, MAX_LOGISTIC_PERIOD,
+    classify_logistic_orbit, logistic_derivative, logistic_initial_x0, logistic_step,
+    settled_orbit_steps,
+};
 pub use midi::{
     MIDI_PITCH_BEND_RANGE_SEMITONES, MIDI_TEMPO_MICROSECONDS, MIDI_TICKS_PER_QUARTER, midi_file,
 };
@@ -301,6 +312,17 @@ pub use share::{
     ShareBundleMeta, ShareKind, ShareMeta, StudioShareMeta, create_share_bundle_dir, sidecar_path,
     write_share_bundle_readme, write_share_sidecar, write_studio_share_readme,
 };
+pub use shared_bit::{
+    DEFAULT_TOLERANCE as SHARED_BIT_TOLERANCE, MODEL_SCOPE_NOTE as SHARED_BIT_SCOPE_NOTE,
+    Point2 as SharedBitPoint, UNIT_A as SHARED_BIT_UNIT_A, UNIT_B as SHARED_BIT_UNIT_B,
+    cost_ratio as shared_bit_cost_ratio, equilateral_apex as shared_bit_equilateral_apex,
+    extra_cost as shared_bit_extra_cost, interval_voice as shared_bit_interval_voice,
+    is_distinct_zero_extra_point as shared_bit_is_distinct_zero_extra_point,
+    is_duplicate_point as shared_bit_is_duplicate_point,
+    same_cost_as_baseline as shared_bit_same_cost_as_baseline,
+    three_point_half_perimeter as shared_bit_half_perimeter,
+    two_point_cost as shared_bit_two_point_cost,
+};
 pub use show::{
     DirectedShowCue, DirectedShowLook, DirectorCue, DirectorProfile, Ease, ExactRatio, LockStep,
     MINDS_SHOW, OCTAVE_LOCK, OVERTURE, OVERTURE_SHOW, Overture, OvertureBeat, OvertureDissolve,
@@ -336,6 +358,10 @@ pub use studio::{
     studio_construction_family, studio_experiment, studio_experiment_matching,
     studio_experiment_meta, studio_experiments_in, studio_recipe, studio_recipe_count, to_melody,
     to_melody_with_scale, to_melody_with_scale_named, uses_field_vocabulary,
+};
+pub use studio_gaps::{
+    GapAnalysis, IntervalDiscontinuity, MAX_GAP_AFFINE_NODES, MAX_GAP_AST_NODES, MAX_GAP_QUOTIENTS,
+    analyze_creation_gaps, analyze_graph_gaps, merge_overlay_gaps,
 };
 pub use studio_request::{
     DEFAULT_FIELD_MAX, DEFAULT_FIELD_MIN, DEFAULT_MELODY_NOTES, DEFAULT_PLOT_HEIGHT,
