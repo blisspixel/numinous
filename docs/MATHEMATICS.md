@@ -1163,6 +1163,19 @@ tours. The offline lookup lists those rooms, eras and speeds. The bounds of
 the measurement, including its treatment of black, remain the same.
 [Room-by-room investigation](https://github.com/blisspixel/numinous/issues/487)
 
+Rabinovich-Fabrikant was on that brightness list in Vector and Modern at 8x.
+The picture fitted each frame to that frame's own extrema, so an escaping
+orbit filled the raster. The flow is integrated with classical fourth-order
+Runge-Kutta, step 0.01, for 6000 steps. Past phase 0.55 of the parameter
+walk the orbit leaves any bounded window, and a step of 0.001 agrees. The
+automatic tour stops at that phase. Gamma there is about 0.89, in the
+classic gallery neighborhood near 0.87. The projection keeps one fixed
+window, x in [-2.05, -0.20] and y in [-0.45, 2.65], so a later hand that
+leaves the window is clipped instead of rescaling the picture. On the
+regional report the room measures zero general and red flashes in every era
+through 8x. The scripted drag still records a general overage, and the
+interaction lookup holds that measurement.
+
 To reproduce the comparison, run the following at each revision and keep
 the resulting `.agent/qol/regional-flash.csv` from each checkout. Match rows
 by room, era and speed. Each row reports both peak counts and their locations.

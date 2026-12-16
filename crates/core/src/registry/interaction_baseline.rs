@@ -60,7 +60,7 @@ pub const KNOWN_OVER_INTERACTION_FLASHES: &[(&str, [u8; 3], [u8; 3])] = &[
     ("polarization", [4, 0, 0], [0, 0, 0]),
     ("pursuit", [0, 0, 0], [5, 0, 0]),
     ("quadratic-map", [6, 0, 0], [0, 0, 0]),
-    ("rabinovich-fabrikant", [6, 0, 0], [0, 0, 0]),
+    ("rabinovich-fabrikant", [4, 0, 0], [0, 0, 0]),
     ("random-walk", [7, 0, 0], [0, 0, 0]),
     ("ripple", [5, 0, 0], [0, 0, 0]),
     ("rose", [0, 0, 0], [4, 0, 0]),
