@@ -1130,7 +1130,7 @@ fn build_tools_catalog() -> Value {
                         "prediction": {
                             "type": "string",
                             "enum": ["red", "blue", "second"],
-                            "description": "Balance encounter only: your pre-play prediction of who wins under optimal play ('red', 'blue', or 'second' player). Graded only after play completes."
+                            "description": "Balance encounter only: your pre-play prediction of who wins under optimal play: 'red' (Red wins regardless of starter), 'blue' (Blue wins regardless of starter), or 'second' (Second player wins regardless of who starts). Graded only after play completes."
                         },
                         "moves": {
                             "type": "array",

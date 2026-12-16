@@ -26,20 +26,31 @@ required.
 
 ## Playback and offline local import
 
-The app finds `assets/radio` automatically. In the app, Y tunes through the
-stations. `NUMINOUS_RADIO` can point to a different compatible MP3 or WAV pack
-for development or custom rotations.
+By default (when `NUMINOUS_RADIO` is unset), the app discovers both the bundled
+`assets/radio` (or `<bin>/radio`) soundtrack and the local user import folder
+(`~/.numinous-radio`). Imported WAV tracks join their station's rotation right
+beside the 42 bundled CC0 MP3 tracks without hiding or replacing the bundled
+soundtrack (for example, `chill-001.wav` in `~/.numinous-radio` plays alongside
+`chill-001.mp3` through `chill-014.mp3` on THE ATTRACTOR). In the app, press Y
+to tune through the stations.
 
-To add a cleared local 16-bit integer PCM WAV track without ElevenLabs or any
-network access:
+Setting `NUMINOUS_RADIO` acts as an explicit single-directory override,
+restricting discovery to only that directory for isolated custom packs or tests.
+
+To render a local track offline and add any cleared 16-bit integer PCM WAV
+without ElevenLabs or any network access:
 
 ```text
+numinous tune --seed 42 --bars 4 --out seed42.wav
 numinous radio import <station> <path.wav> [--dir <radio-dir>]
 ```
 
-The command validates the regular non-symlink file against the shared core
-bounds (`<= 64 MiB`, mono or stereo 16-bit PCM, `<= 480 s`, `<= 384 kHz`),
+The import command validates the regular non-symlink file against the shared
+core bounds (`<= 64 MiB`, mono or stereo 16-bit PCM, `<= 480 s`, `<= 384 kHz`),
 prints its SHA-256 digest, and publishes it atomically as the next numbered
-station WAV in `--dir`, `NUMINOUS_RADIO`, or `~/.numinous-radio`. See
-[MUSIC.md](MUSIC.md) for the offline soundtrack proof and two-cycle no-Pro
-trial classification.
+station WAV in `--dir`, `NUMINOUS_RADIO`, or `~/.numinous-radio`. When imported
+into the default `~/.numinous-radio` directory with `NUMINOUS_RADIO` unset, the
+track joins the station rotation automatically on the next open of
+`numinous-app`. Run `numinous radio` to view both bundled and imported track
+counts per station. See [MUSIC.md](MUSIC.md) for the offline soundtrack proof
+and two-cycle no-Pro trial classification.

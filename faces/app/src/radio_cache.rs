@@ -106,10 +106,7 @@ impl DiscoveryBudget {
     }
 }
 
-pub(crate) fn default_dir() -> PathBuf {
-    if let Ok(dir) = std::env::var("NUMINOUS_RADIO") {
-        return PathBuf::from(dir);
-    }
+fn bundled_dir() -> Option<PathBuf> {
     let mut candidates = Vec::new();
     if let Ok(exe) = std::env::current_exe()
         && let Some(parent) = exe.parent()
@@ -127,70 +124,148 @@ pub(crate) fn default_dir() -> PathBuf {
             .join("assets")
             .join("radio"),
     );
-    if let Some(dir) = candidates.into_iter().find(|path| path.is_dir()) {
-        return dir;
+    candidates.into_iter().find(|path| path.is_dir())
+}
+
+fn override_dir() -> Option<PathBuf> {
+    std::env::var_os("NUMINOUS_RADIO")
+        .filter(|value| !value.is_empty())
+        .map(PathBuf::from)
+}
+
+fn user_import_dir() -> PathBuf {
+    crate::local_state_paths().radio_cache
+}
+
+fn paths_match(a: &Path, b: &Path) -> bool {
+    if a == b {
+        return true;
     }
-    let home = std::env::var("HOME")
-        .or_else(|_| std::env::var("USERPROFILE"))
-        .unwrap_or_else(|_| ".".to_string());
-    PathBuf::from(home).join(".numinous-radio")
+    match (a.canonicalize(), b.canonicalize()) {
+        (Ok(ca), Ok(cb)) => ca == cb,
+        _ => false,
+    }
 }
 
+/// Resolve active radio directories in discovery order.
+///
+/// When `override_dir` (`NUMINOUS_RADIO`) is set, it acts as an explicit
+/// single-directory override so custom packs and isolated tests stay strictly
+/// isolated. Otherwise, both the bundled soundtrack directory (when present)
+/// and the local user import folder (`~/.numinous-radio`) are searched so
+/// imported WAV tracks join the station rotation alongside the bundled pack.
+pub(crate) fn resolve_dirs(
+    override_dir: Option<&Path>,
+    bundled_dir: Option<&Path>,
+    user_dir: &Path,
+) -> Vec<PathBuf> {
+    if let Some(dir) = override_dir {
+        return vec![dir.to_path_buf()];
+    }
+    let mut dirs = Vec::new();
+    if let Some(dir) = bundled_dir {
+        dirs.push(dir.to_path_buf());
+    }
+    let same_as_bundled = bundled_dir.is_some_and(|bundled| paths_match(bundled, user_dir));
+    if !same_as_bundled {
+        dirs.push(user_dir.to_path_buf());
+    }
+    dirs
+}
+
+pub(crate) fn default_dirs() -> Vec<PathBuf> {
+    let override_dir = override_dir();
+    let bundled = bundled_dir();
+    let user = user_import_dir();
+    resolve_dirs(override_dir.as_deref(), bundled.as_deref(), &user)
+}
+
+#[cfg(test)]
+pub(crate) fn default_dir() -> PathBuf {
+    default_dirs()
+        .into_iter()
+        .next()
+        .unwrap_or_else(user_import_dir)
+}
+
+#[cfg(test)]
 pub(crate) fn station_tracks(dir: &Path, station_id: &str) -> Vec<PathBuf> {
-    station_tracks_with_limits(dir, station_id, DISCOVERY_LIMITS)
+    station_tracks_from_dirs_with_limits(&[dir.to_path_buf()], station_id, DISCOVERY_LIMITS)
 }
 
+pub(crate) fn station_tracks_from_dirs(dirs: &[PathBuf], station_id: &str) -> Vec<PathBuf> {
+    station_tracks_from_dirs_with_limits(dirs, station_id, DISCOVERY_LIMITS)
+}
+
+#[cfg(test)]
 fn station_tracks_with_limits(
     dir: &Path,
     station_id: &str,
     limits: DiscoveryLimits,
 ) -> Vec<PathBuf> {
-    let Ok(entries) = std::fs::read_dir(dir) else {
-        return Vec::new();
-    };
+    station_tracks_from_dirs_with_limits(&[dir.to_path_buf()], station_id, limits)
+}
+
+fn station_tracks_from_dirs_with_limits(
+    dirs: &[PathBuf],
+    station_id: &str,
+    limits: DiscoveryLimits,
+) -> Vec<PathBuf> {
     let prefix = format!("{station_id}-");
     let legacy_wav = format!("{station_id}.wav");
     let legacy_mp3 = format!("{station_id}.mp3");
-    let mut candidates = BinaryHeap::new();
+    let mut candidates: BinaryHeap<(usize, PathBuf)> = BinaryHeap::new();
     let mut budget = DiscoveryBudget::new(limits);
-    for entry in entries {
-        if !budget.claim_entry() {
-            break;
-        }
-        let Ok(entry) = entry else {
+    'dirs: for (dir_index, dir) in dirs.iter().enumerate() {
+        let Ok(entries) = std::fs::read_dir(dir) else {
             continue;
         };
-        let path = entry.path();
-        let name = path.file_name().unwrap_or_default().to_string_lossy();
-        let supported = matches!(
-            path.extension().and_then(|extension| extension.to_str()),
-            Some("wav" | "mp3")
-        );
-        if !(name.starts_with(&prefix) || name == legacy_wav || name == legacy_mp3) || !supported {
-            continue;
-        }
-        if candidates.len() >= MAX_TRACKS
-            && candidates.peek().is_some_and(|largest| &path >= largest)
-        {
-            continue;
-        }
-        if !budget.claim_metadata_probe() {
-            break;
-        }
-        let Some(bytes) = bounded_audio_len(&path) else {
-            continue;
-        };
-        if !budget.claim_audio_bytes(bytes) {
-            break;
-        }
-        if playable_info(&path, &mut budget).is_some() {
-            if candidates.len() >= MAX_TRACKS {
-                let _ = candidates.pop();
+        for entry in entries {
+            if !budget.claim_entry() {
+                break 'dirs;
             }
-            candidates.push(path);
+            let Ok(entry) = entry else {
+                continue;
+            };
+            let path = entry.path();
+            let name = path.file_name().unwrap_or_default().to_string_lossy();
+            let supported = matches!(
+                path.extension().and_then(|extension| extension.to_str()),
+                Some("wav" | "mp3")
+            );
+            if !(name.starts_with(&prefix) || name == legacy_wav || name == legacy_mp3)
+                || !supported
+            {
+                continue;
+            }
+            let key = (dir_index, path);
+            if candidates.len() >= MAX_TRACKS
+                && candidates.peek().is_some_and(|largest| &key >= largest)
+            {
+                continue;
+            }
+            if !budget.claim_metadata_probe() {
+                break 'dirs;
+            }
+            let Some(bytes) = bounded_audio_len(&key.1) else {
+                continue;
+            };
+            if !budget.claim_audio_bytes(bytes) {
+                break 'dirs;
+            }
+            if playable_info(&key.1, &mut budget).is_some() {
+                if candidates.len() >= MAX_TRACKS {
+                    let _ = candidates.pop();
+                }
+                candidates.push(key);
+            }
         }
     }
-    candidates.into_sorted_vec()
+    candidates
+        .into_sorted_vec()
+        .into_iter()
+        .map(|(_, path)| path)
+        .collect()
 }
 
 pub(crate) fn live_position(paths: &[PathBuf], now_secs: f64) -> Option<(usize, f64)> {
@@ -618,6 +693,79 @@ mod tests {
             .canonicalize()
             .expect("bundled radio dir");
         assert_eq!(actual, expected);
+        let dirs = default_dirs();
+        assert_eq!(dirs.len(), 2, "default overlays bundled + user import dir");
+        assert_eq!(dirs[0].canonicalize().expect("bundled dir"), expected);
+        assert_eq!(dirs[1], user_import_dir());
+    }
+
+    #[test]
+    fn overlay_discovery_joins_imported_wav_beside_bundled_mp3_without_replacing_it() {
+        let bundled = isolated_path("overlay-bundled");
+        let user = isolated_path("overlay-user");
+        let _ = std::fs::remove_dir_all(&bundled);
+        let _ = std::fs::remove_dir_all(&user);
+        std::fs::create_dir_all(&bundled).expect("create bundled dir");
+        std::fs::create_dir_all(&user).expect("create user dir");
+
+        let real_mp3 = bundled_radio_dir().join("chill-001.mp3");
+        std::fs::copy(&real_mp3, bundled.join("chill-001.mp3")).expect("copy bundled mp3");
+        write_wav(&user.join("chill-001.wav"), 1, 2);
+
+        let dirs = resolve_dirs(None, Some(&bundled), &user);
+        assert_eq!(dirs, vec![bundled.clone(), user.clone()]);
+
+        let tracks = station_tracks_from_dirs(&dirs, "chill");
+        assert_eq!(
+            tracks.len(),
+            2,
+            "both bundled chill-001.mp3 and imported chill-001.wav must join rotation"
+        );
+        assert_eq!(tracks[0], bundled.join("chill-001.mp3"));
+        assert_eq!(tracks[1], user.join("chill-001.wav"));
+        assert!(load_track(&tracks[0], 0.0, 44_100).is_some());
+        assert!(load_track(&tracks[1], 0.0, 44_100).is_some());
+
+        // Also verify against the full 14-track bundled chill station.
+        let full_dirs = resolve_dirs(None, Some(&bundled_radio_dir()), &user);
+        let full_tracks = station_tracks_from_dirs(&full_dirs, "chill");
+        assert_eq!(
+            full_tracks.len(),
+            15,
+            "14 bundled chill MP3s plus 1 imported WAV"
+        );
+        assert!(full_tracks[0].ends_with("chill-001.mp3"));
+        assert_eq!(full_tracks[14], user.join("chill-001.wav"));
+
+        let _ = std::fs::remove_dir_all(bundled);
+        let _ = std::fs::remove_dir_all(user);
+    }
+
+    #[test]
+    fn explicit_override_dir_isolates_strictly_without_mixing_bundled_or_user_dirs() {
+        let bundled = isolated_path("iso-bundled");
+        let user = isolated_path("iso-user");
+        let custom = isolated_path("iso-custom");
+        for dir in [&bundled, &user, &custom] {
+            let _ = std::fs::remove_dir_all(dir);
+            std::fs::create_dir_all(dir).expect("create dir");
+        }
+        write_wav(&bundled.join("chill-001.wav"), 1, 1);
+        write_wav(&user.join("chill-002.wav"), 1, 1);
+        write_wav(&custom.join("chill-003.wav"), 1, 1);
+
+        let dirs = resolve_dirs(Some(&custom), Some(&bundled), &user);
+        assert_eq!(dirs, vec![custom.clone()]);
+        let tracks = station_tracks_from_dirs(&dirs, "chill");
+        assert_eq!(tracks, vec![custom.join("chill-003.wav")]);
+
+        // Deduplicates when bundled and user point to the same path, and falls back when unbundled.
+        assert_eq!(resolve_dirs(None, Some(&user), &user), vec![user.clone()]);
+        assert_eq!(resolve_dirs(None, None, &user), vec![user.clone()]);
+
+        for dir in [bundled, user, custom] {
+            let _ = std::fs::remove_dir_all(dir);
+        }
     }
 
     fn write_wav(path: &Path, channels: u16, seconds: u32) {

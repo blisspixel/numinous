@@ -5,6 +5,46 @@ project uses evidence-labeled milestones (see [ROADMAP.md](docs/ROADMAP.md)), no
 
 ## [Unreleased]
 
+## [0.5.0-alpha.19] - 2026-12-15
+
+### Fixed
+- **MCP and CLI Hackenbush balance verdict parity (`#529`):**
+  `crates/core/src/hackenbush.rs` now owns `BalanceStage::prediction_verdict`
+  and `BalanceReplay::prediction_verdict`, shared directly by CLI
+  (`faces/cli/src/game_runtime.rs`) and MCP (`faces/mcp/src/game_tools.rs`).
+  Both faces now emit the exact same verdict naming both the player's predicted
+  outcome label and the garden's true optimal-play outcome class on match and
+  miss while preserving all MCP `structuredContent` fields (`truthOutcome`,
+  `prediction`, `predictionCorrect`, `equation`, `reveal`, `cuts`, `next`).
+  Pre-play balance prompts and MCP tool schema descriptions clarify all three
+  choices (`'red'`, `'blue'`, `'second'`) upfront without revealing edge values.
+- **Imported local WAV tracks join the bundled radio rotation (`#530`):**
+  `faces/app/src/radio_cache.rs` (`resolve_dirs`, `default_dirs`,
+  `station_tracks_from_dirs`) and `faces/app/src/audio_runtime.rs` now overlay
+  the bundled soundtrack directory (`assets/radio` or `<bin>/radio`) with the
+  local user import folder (`~/.numinous-radio`) whenever `NUMINOUS_RADIO` is
+  unset, keeping deterministic ordering (bundled tracks first, local imports
+  appended) with no filename collisions between bundled `.mp3` and imported
+  `.wav` files. Setting `NUMINOUS_RADIO` remains an explicit single-directory
+  override for isolated custom packs and tests.
+- **CLI radio reporting and documentation (`#530`):**
+  `numinous radio` now displays both the bundled soundtrack and local import
+  directories with combined per-station counts (for example,
+  `15 tracks on rotation (14 bundled + 1 imported)`), `numinous radio import`
+  no longer tells default users to set `NUMINOUS_RADIO` and hide bundled
+  tracks, and `docs/RADIO_ASSETS.md`, `docs/MUSIC.md`, and
+  `docs/releases/v0.5.0-alpha.18.md` document the overlay behavior and the
+  exact `--out seed42.wav` render command.
+
+### Changed
+- Updated 94 compatible patch/minor crate entries in `Cargo.lock` (including
+  `rustls` `0.23.49`, `rustls-pki-types` `1.16.0`, `rustls-webpki` `0.103.17`,
+  `webpki-roots` `1.0.12`, `getrandom` `0.4.4`, `sha2` `0.11.3`, `clap`
+  `4.6.10`, `wgpu` / `naga` `30.0.2`, `zerocopy` `0.8.66`, `zeroize` `1.9.2`,
+  `libc` `0.2.191`, and `toml` `1.2.3`) while removing 4 obsolete/duplicate
+  transitive crates (`font-types 0.12.4`, `read-fonts 0.41.0`, `skrifa 0.44.0`,
+  `tinyvec_macros 0.1.1`).
+
 ## [0.5.0-alpha.18] - 2026-12-15
 
 ### Added

@@ -2835,8 +2835,17 @@ Or name a room to watch it as ASCII: numinous play lorenz"
                 ExitCode::SUCCESS
             }
             Some(RadioCommand::Import { station, wav, dir }) => {
-                let target = dir.unwrap_or_else(radio_import_target_dir);
-                emit(radio_import_report(&station, &wav, &target))
+                let env_override = std::env::var_os("NUMINOUS_RADIO")
+                    .filter(|value| !value.is_empty())
+                    .map(PathBuf::from);
+                let (target, explicit_override) =
+                    resolve_radio_import_target(dir, env_override, radio_dir());
+                emit(radio_import_report(
+                    &station,
+                    &wav,
+                    &target,
+                    explicit_override,
+                ))
             }
         },
         Command::Tune2 {
@@ -3080,18 +3089,39 @@ fn env_file_key_from(path: &Path) -> Result<String, std::env::VarError> {
     Err(std::env::VarError::NotPresent)
 }
 
-/// Where fetched radio tracks live in the managed local cache.
+/// Where fetched and locally imported radio tracks live in the managed local cache.
 fn radio_dir() -> PathBuf {
     local_state_paths().radio_cache
 }
 
-/// Target directory for `numinous radio import`: `NUMINOUS_RADIO` if set,
-/// otherwise the managed local radio cache (`~/.numinous-radio`).
-fn radio_import_target_dir() -> PathBuf {
-    std::env::var_os("NUMINOUS_RADIO")
-        .filter(|value| !value.is_empty())
-        .map(PathBuf::from)
-        .unwrap_or_else(radio_dir)
+fn paths_match(a: &Path, b: &Path) -> bool {
+    if a == b {
+        return true;
+    }
+    match (a.canonicalize(), b.canonicalize()) {
+        (Ok(ca), Ok(cb)) => ca == cb,
+        _ => false,
+    }
+}
+
+/// Resolve target directory for `numinous radio import` and whether the target
+/// requires an explicit `NUMINOUS_RADIO` override rather than joining the
+/// default bundled + `~/.numinous-radio` rotation automatically.
+fn resolve_radio_import_target(
+    cli_dir: Option<PathBuf>,
+    env_override: Option<PathBuf>,
+    default_cache: PathBuf,
+) -> (PathBuf, bool) {
+    match cli_dir {
+        Some(custom) => {
+            let explicit_override = !paths_match(&custom, &default_cache) || env_override.is_some();
+            (custom, explicit_override)
+        }
+        None => match env_override {
+            Some(custom) => (custom, true),
+            None => (default_cache, false),
+        },
+    }
 }
 
 /// Locate bundled `assets/radio` if present beside the binary, working tree,
@@ -3126,6 +3156,13 @@ fn count_station_tracks(dir: &Path, station_id: &str) -> usize {
             entries
                 .filter_map(Result::ok)
                 .filter(|entry| {
+                    let is_regular_file = entry
+                        .file_type()
+                        .map(|ft| !ft.is_symlink() && ft.is_file())
+                        .unwrap_or(false);
+                    if !is_regular_file {
+                        return false;
+                    }
                     let path = entry.path();
                     let name = path.file_name().unwrap_or_default().to_string_lossy();
                     let supported = matches!(
@@ -3157,33 +3194,82 @@ fn radio_status_report_for(
 ) -> String {
     use std::fmt::Write as _;
 
-    let (active_label, active_dir) = if let Some(dir) = override_dir {
-        ("NUMINOUS_RADIO", dir)
-    } else if let Some(dir) = bundled_dir {
-        ("bundled assets/radio", dir)
-    } else {
-        ("local cache (~/.numinous-radio)", cache_dir)
-    };
-
     let mut out = String::new();
     let _ = writeln!(
         out,
         "THE DIAL (Music Engine B). Import local WAVs offline: numinous radio import <station> <path.wav>"
     );
-    let _ = writeln!(
-        out,
-        "Active radio directory ({active_label}): {}\n",
-        terminal_safe_path(active_dir)
-    );
+
+    let same_as_bundled = bundled_dir.is_some_and(|dir| paths_match(dir, cache_dir));
+    if let Some(dir) = override_dir {
+        let _ = writeln!(
+            out,
+            "Active radio directory (NUMINOUS_RADIO override): {}\n",
+            terminal_safe_path(dir)
+        );
+    } else if let Some(bundled) = bundled_dir
+        && !same_as_bundled
+    {
+        let _ = writeln!(
+            out,
+            "Active radio directories (bundled soundtrack + local imports):"
+        );
+        let _ = writeln!(out, "  bundled: {}", terminal_safe_path(bundled));
+        let _ = writeln!(out, "  local:   {}\n", terminal_safe_path(cache_dir));
+    } else if let Some(bundled) = bundled_dir {
+        let _ = writeln!(
+            out,
+            "Active radio directory (bundled assets/radio): {}\n",
+            terminal_safe_path(bundled)
+        );
+    } else {
+        let _ = writeln!(
+            out,
+            "Active radio directory (local imports ~/.numinous-radio): {}\n",
+            terminal_safe_path(cache_dir)
+        );
+    }
+
     for st in numinous_core::STATIONS {
-        let tracks = count_station_tracks(active_dir, st.id);
-        let status = if tracks == 0 {
-            format!(
-                "no tracks yet: numinous radio import {} <track.wav> (free: numinous tune; paid API: numinous tune2 {})",
-                st.id, st.id
-            )
+        let status = if let Some(dir) = override_dir {
+            let tracks = count_station_tracks(dir, st.id);
+            if tracks == 0 {
+                format!(
+                    "no tracks yet: numinous radio import {} <track.wav> (free: numinous tune; paid API: numinous tune2 {})",
+                    st.id, st.id
+                )
+            } else {
+                format!("{} on rotation", numinous_core::counted(tracks, "track"))
+            }
         } else {
-            format!("{} on rotation", numinous_core::counted(tracks, "track"))
+            let bundled_count = bundled_dir.map_or(0, |dir| count_station_tracks(dir, st.id));
+            let local_count = if same_as_bundled {
+                0
+            } else {
+                count_station_tracks(cache_dir, st.id)
+            };
+            let total = bundled_count + local_count;
+            if total == 0 {
+                format!(
+                    "no tracks yet: numinous radio import {} <track.wav> (free: numinous tune; paid API: numinous tune2 {})",
+                    st.id, st.id
+                )
+            } else if bundled_count > 0 && local_count > 0 {
+                format!(
+                    "{} on rotation ({bundled_count} bundled + {local_count} imported)",
+                    numinous_core::counted(total, "track")
+                )
+            } else if bundled_count > 0 {
+                format!(
+                    "{} on rotation ({bundled_count} bundled)",
+                    numinous_core::counted(total, "track")
+                )
+            } else {
+                format!(
+                    "{} on rotation ({local_count} imported)",
+                    numinous_core::counted(total, "track")
+                )
+            }
         };
         let _ = writeln!(out, "  {:<8} {:<18} {status}", st.id, st.name);
         let preview: String = st.brief.chars().take(76).collect();
@@ -3191,15 +3277,21 @@ fn radio_status_report_for(
     }
     let _ = writeln!(
         out,
-        "Local cache directory: {}",
+        "Local import directory: {}",
         terminal_safe_path(cache_dir)
     );
     if let Some(dir) = bundled_dir {
-        let _ = writeln!(out, "Bundled soundtrack:    {}", terminal_safe_path(dir));
+        let _ = writeln!(out, "Bundled soundtrack:     {}", terminal_safe_path(dir));
+    }
+    if override_dir.is_some() {
+        let _ = writeln!(
+            out,
+            "Unset NUMINOUS_RADIO to play the bundled soundtrack and local imports together."
+        );
     }
     let _ = writeln!(
         out,
-        "Offline workflow: numinous tune --out track.wav && numinous radio import <station> track.wav"
+        "Offline workflow: numinous tune --seed 42 --bars 4 --out seed42.wav && numinous radio import chill seed42.wav"
     );
     let _ = writeln!(
         out,
@@ -3213,6 +3305,7 @@ fn radio_import_report(
     station_id: &str,
     source_wav: &Path,
     target_dir: &Path,
+    explicit_override: bool,
 ) -> Result<String, String> {
     let Some(station) = numinous_core::station(station_id) else {
         return Err(format!(
@@ -3230,8 +3323,20 @@ fn radio_import_report(
                 )
             })?;
     let layout = if info.channels == 1 { "mono" } else { "stereo" };
+    let play_hint = if explicit_override {
+        format!(
+            "set NUMINOUS_RADIO={} and open numinous-app (press Y for {}; overrides default rotation while set)",
+            terminal_safe_path(target_dir),
+            station.name
+        )
+    } else {
+        format!(
+            "open numinous-app and press Y for {} (joins the bundled station rotation automatically)",
+            station.name
+        )
+    };
     Ok(format!(
-        "IMPORTED {} -> {} ({})\n  audio:  {:.2}s, {} Hz, 16-bit PCM {layout}, {} bytes\n  sha256: {}\n  play:   set NUMINOUS_RADIO={} and open numinous-app (press Y for the dial)\n",
+        "IMPORTED {} -> {} ({})\n  audio:  {:.2}s, {} Hz, 16-bit PCM {layout}, {} bytes\n  sha256: {}\n  play:   {play_hint}\n",
         terminal_safe_path(source_wav),
         terminal_safe_path(&published),
         station.name,
@@ -3239,7 +3344,6 @@ fn radio_import_report(
         info.sample_rate,
         info.bytes,
         info.sha256,
-        terminal_safe_path(target_dir),
     ))
 }
 

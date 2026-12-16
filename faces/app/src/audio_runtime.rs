@@ -227,8 +227,8 @@ impl App {
             return;
         };
         let st = &numinous_core::STATIONS[i];
-        let dir = radio_cache::default_dir();
-        self.radio_paths = radio_cache::station_tracks(&dir, st.id);
+        let dirs = radio_cache::default_dirs();
+        self.radio_paths = radio_cache::station_tracks_from_dirs(&dirs, st.id);
         // Join the broadcast live: the wall clock decides which track is on.
         let _ = self.sync_radio_to_wall_clock();
         // The dial speaks on screen, especially when the station is silent.

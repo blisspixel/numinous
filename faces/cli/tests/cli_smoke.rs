@@ -1614,3 +1614,62 @@ fn munch_summary_uses_singular_for_one_bad_bite_and_plural_otherwise() {
         );
     }
 }
+
+#[test]
+fn radio_import_joins_bundled_rotation_by_default_and_override_isolates() {
+    let fixture = ProjectCliFixture::new("radio-overlay");
+    let wav = fixture.root.join("seed42.wav");
+    let wav_arg = wav.to_string_lossy().to_string();
+
+    let tune = fixture.run(&["tune", "--seed", "42", "--bars", "4", "--out", &wav_arg]);
+    assert!(
+        tune.status.success(),
+        "tune failed: {}",
+        String::from_utf8_lossy(&tune.stderr)
+    );
+
+    let import = fixture.run(&["radio", "import", "chill", &wav_arg]);
+    assert!(
+        import.status.success(),
+        "radio import failed: {}",
+        String::from_utf8_lossy(&import.stderr)
+    );
+    let import_out = String::from_utf8(import.stdout).expect("utf8 import output");
+    assert!(
+        import_out.contains("joins the bundled station rotation automatically"),
+        "{import_out}"
+    );
+    assert!(
+        !import_out.contains("set NUMINOUS_RADIO="),
+        "default import must not tell player to override NUMINOUS_RADIO:\n{import_out}"
+    );
+
+    let combined = fixture.run(&["radio"]);
+    assert!(combined.status.success());
+    let combined_out = String::from_utf8(combined.stdout).expect("utf8 combined output");
+    assert!(
+        combined_out.contains("15 tracks on rotation (14 bundled + 1 imported)"),
+        "{combined_out}"
+    );
+
+    let user_radio = fixture.root.join(".numinous-radio");
+    let isolated = fixture
+        .command(&["radio"])
+        .env("NUMINOUS_RADIO", &user_radio)
+        .output()
+        .expect("run radio with NUMINOUS_RADIO");
+    assert!(isolated.status.success());
+    let isolated_out = String::from_utf8(isolated.stdout).expect("utf8 isolated output");
+    assert!(
+        isolated_out.contains("NUMINOUS_RADIO override"),
+        "{isolated_out}"
+    );
+    assert!(
+        isolated_out.contains("1 track on rotation"),
+        "{isolated_out}"
+    );
+    assert!(
+        !isolated_out.contains("15 tracks on rotation"),
+        "{isolated_out}"
+    );
+}

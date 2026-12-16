@@ -15,7 +15,7 @@ in [history/ROADMAP_LEDGER.md](history/ROADMAP_LEDGER.md).
 
 Reviewed 2026-12-15.
 
-**Current release state: 0.5.0-alpha.18, Sensory Alpha active with its exit
+**Current release state: 0.5.0-alpha.19, Sensory Alpha active with its exit
 open.** The 0.1 Public Foundation, 0.2 Flagship Proof, and 0.3 Tactile Alpha
 agent-and-machine exits are met and stay CI-locked. The package minor names
 the active milestone, not the oldest open gate. Understanding Alpha's external
@@ -437,6 +437,22 @@ above without adding release gates or reordering **Next, in order**.
 
 One line per release; the release notes in `../CHANGELOG.md` carry the detail,
 and the owner doc carries the standing description.
+
+- **`v0.5.0-alpha.19` (2026-12-15):** MCP and CLI Hackenbush balance encounters
+  now share one core prediction verdict helper (`BalanceStage::prediction_verdict`,
+  `#529`) naming both the player's prediction label and the garden's true
+  optimal-play outcome class on match and miss while clarifying all three
+  pre-play prediction choices without revealing edge values. Radio discovery
+  (`#530`) now overlays the bundled `assets/radio` soundtrack with
+  `~/.numinous-radio` by default when `NUMINOUS_RADIO` is unset so locally
+  imported WAV tracks join their station rotation beside the 42 bundled CC0 MP3
+  tracks without replacing them (while explicit `NUMINOUS_RADIO` keeps strict
+  single-directory isolation), with updated `numinous radio` combined counts,
+  updated `numinous radio import` playback guidance, and current compatible
+  dependency patch updates (`rustls`, `wgpu`, `clap`, `sha2`, `getrandom`,
+  `zerocopy`, and transitive crates). Sensory Alpha's physical exit and
+  Understanding's qualifying study stay open.
+  See [release notes](releases/v0.5.0-alpha.19.md).
 
 - **`v0.5.0-alpha.18` (2026-12-15):** Studio gains bounded exact
   affine-denominator gap certification (`crates/core/src/studio_gaps.rs`, `#524`),
