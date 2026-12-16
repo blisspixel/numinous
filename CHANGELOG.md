@@ -5,6 +5,23 @@ project uses evidence-labeled milestones (see [ROADMAP.md](docs/ROADMAP.md)), no
 
 ## [Unreleased]
 
+## [0.5.0-alpha.21] - 2026-12-16
+
+### Fixed
+- **Rabinovich-Fabrikant stays inside the regional flash budget:**
+  the picture fitted each frame to that frame's own extrema, so an escaping
+  orbit filled the raster. Vector and Modern measured 6 general flashes per
+  second at 8x. `crates/core/src/rooms/rabinovich_fabrikant.rs` now integrates
+  the flow with classical fourth-order Runge-Kutta (step 0.01, 6000 steps)
+  and keeps one fixed window, x in [-2.05, -0.20] and y in [-0.45, 2.65].
+  The automatic tour stops at phase 0.55, where a step of 0.001 still stays
+  inside that window and gamma is about 0.89, in the classic gallery
+  neighborhood near 0.87. The regional report measures zero general and red
+  flashes in every era through 8x. The scripted drag remains a general
+  overage of 4. The previous recording was 6. A hand can still leave the
+  window, and the axes stay fixed so that escape is clipped. Core tests lock
+  both measurements.
+
 ## [0.5.0-alpha.20] - 2026-12-16
 
 ### Fixed

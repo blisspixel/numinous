@@ -387,6 +387,25 @@ fn bifurcation_drag_stays_inside_the_interaction_flash_budget() {
 }
 
 #[test]
+fn rabinovich_fabrikant_interaction_peaks_match_the_lowered_baseline() {
+    let room = crate::room_by_id("rabinovich-fabrikant").expect("room");
+    let mut general = [0usize; 3];
+    let mut red = [0usize; 3];
+    for trace in [Trace::Drag, Trace::DenseSpaced, Trace::MusicalSpaced] {
+        let col = trace.baseline_column().expect("column");
+        for speed in REGIONAL_FLASH_SPEEDS {
+            for row in measure_trace(room.as_ref(), FLASH_REFERENCE, trace, speed) {
+                general[col] =
+                    general[col].max(row.peaks.whole_general.max(row.peaks.general.rate));
+                red[col] = red[col].max(row.peaks.whole_red.max(row.peaks.red.rate));
+            }
+        }
+    }
+    assert_eq!(general.map(flash_overage), [4, 0, 0]);
+    assert_eq!(red.map(flash_overage), [0, 0, 0]);
+}
+
+#[test]
 fn scripted_sweeps_and_beats_span_real_time_at_every_playback_speed() {
     assert_eq!(drag_x(0), 0.0);
     assert_eq!(drag_x(FPS / 4), 1.0);

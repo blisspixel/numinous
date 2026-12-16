@@ -77,18 +77,6 @@ pub const KNOWN_OVER_FLASH_AREA: &[(&str, Era, [u8; 4], [u8; 4])] = &[
     ("multibrot", Era::Modern, [0, 0, 0, 5], [0, 0, 0, 0]),
     ("pickover", Era::Vector, [0, 0, 4, 6], [0, 0, 0, 0]),
     ("pickover", Era::Modern, [0, 0, 4, 6], [0, 0, 0, 0]),
-    (
-        "rabinovich-fabrikant",
-        Era::Vector,
-        [0, 0, 0, 6],
-        [0, 0, 0, 0],
-    ),
-    (
-        "rabinovich-fabrikant",
-        Era::Modern,
-        [0, 0, 0, 6],
-        [0, 0, 0, 0],
-    ),
     ("rossler", Era::Vector, [0, 0, 0, 8], [0, 0, 0, 0]),
     ("rossler", Era::Modern, [0, 0, 0, 5], [0, 0, 0, 0]),
     ("sandpile", Era::Phosphor, [0, 0, 0, 8], [0, 0, 0, 0]),

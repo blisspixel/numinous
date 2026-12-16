@@ -206,3 +206,40 @@ fn regional_baseline_tracks_each_era_speed_and_flash_type() {
     assert_eq!(baseline_changes(&[], &known).len(), 1);
     assert_eq!(baseline_changes(&known, &[]).len(), 1);
 }
+
+#[test]
+fn rabinovich_fabrikant_tour_stays_inside_the_regional_flash_budget() {
+    let room = room_by_id("rabinovich-fabrikant").expect("room");
+    let mut captures = Era::ALL.map(|era| {
+        (
+            era,
+            RegionalFlashCapture::new(FLASH_REFERENCE.0, FLASH_REFERENCE.1).expect("raster"),
+        )
+    });
+    super::visit_era_frames(
+        room.as_ref(),
+        FLASH_REFERENCE,
+        &mut captures,
+        |capture, frame| {
+            assert!(capture.push(frame), "raster size");
+        },
+    );
+    let mut failures = Vec::new();
+    for (era, capture) in captures {
+        for step in SPEEDS {
+            let measured = capture
+                .at_step(step, crate::APP_FRAMES_PER_SECOND as usize)
+                .expect("capture");
+            let general = super::flash_overage(measured.general.rate);
+            let red = super::flash_overage(measured.red.rate);
+            if general != 0 || red != 0 {
+                failures.push(format!("{era:?} at {step}x: general {general}, red {red}"));
+            }
+        }
+    }
+    assert!(
+        failures.is_empty(),
+        "rabinovich-fabrikant regional flashes:\n{}",
+        failures.join("\n")
+    );
+}

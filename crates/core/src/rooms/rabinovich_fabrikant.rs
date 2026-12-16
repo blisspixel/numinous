@@ -2,11 +2,24 @@
 //!
 //! Projected to xy. See `docs/ROOMS.md`.
 
+use super::phase_plane::PhasePlane;
 use crate::room::{MAX_ROOM_POKES, Room, RoomInput};
 use crate::surface::Surface;
 
+/// The automatic tour stops here. Past this phase the flow leaves any bounded
+/// window, and a step one tenth this size agrees. Fitting the escape used to
+/// fill the raster. At the end of this phase gamma is in the classic gallery
+/// neighborhood.
+const BOUNDED_PHASE: f64 = 0.55;
+
+/// Orbits on the bounded end of the tour stay inside this window.
+const VIEW_MIN: (f64, f64) = (-2.05, -0.45);
+const VIEW_MAX: (f64, f64) = (-0.20, 2.65);
+
 const STEPS: usize = 6_000;
 const DT: f64 = 0.01;
+/// A coordinate past this bound has left the attractor. Stop before it is drawn.
+const ESCAPE: f64 = 50.0;
 
 fn phase_unit(t: f64) -> f64 {
     if t.is_finite() {
@@ -40,7 +53,7 @@ fn params(t: f64, hand: Option<(f64, f64)>, seed: u64) -> (f64, f64) {
             (0.85 + y * 0.5).clamp(0.8, 1.4),
         )
     } else {
-        let u = phase_unit(t);
+        let u = phase_unit(t) * BOUNDED_PHASE;
         (
             (0.7 + u * 0.35 + s).clamp(0.65, 1.1),
             (1.05 + (1.0 - u) * 0.15).clamp(0.95, 1.25),
@@ -48,19 +61,27 @@ fn params(t: f64, hand: Option<(f64, f64)>, seed: u64) -> (f64, f64) {
     }
 }
 
+fn field([x, y, z]: [f64; 3], g: f64, alpha: f64) -> [f64; 3] {
+    [
+        y * (z - 1.0 + x * x) + g * x,
+        x * (3.0 * z + 1.0 - x * x) + g * y,
+        -2.0 * z * (alpha + x * y),
+    ]
+}
+
 fn integrate(g: f64, alpha: f64) -> Vec<(f64, f64, f64)> {
-    let mut x = -1.0;
-    let mut y = 0.0;
-    let mut z = 0.5;
+    let mut state = [-1.0, 0.0, 0.5];
     let mut out = Vec::with_capacity(STEPS);
     for _ in 0..STEPS {
-        let dx = y * (z - 1.0 + x * x) + g * x;
-        let dy = x * (3.0 * z + 1.0 - x * x) + g * y;
-        let dz = -2.0 * z * (alpha + x * y);
-        x += DT * dx;
-        y += DT * dy;
-        z += DT * dz;
-        if !x.is_finite() || !y.is_finite() || !z.is_finite() || x.abs() > 50.0 {
+        state = crate::numerics::rk4(state, DT, |sample| field(sample, g, alpha));
+        let [x, y, z] = state;
+        if !x.is_finite()
+            || !y.is_finite()
+            || !z.is_finite()
+            || x.abs() > ESCAPE
+            || y.abs() > ESCAPE
+            || z.abs() > ESCAPE
+        {
             break;
         }
         out.push((x, y, z));
@@ -73,24 +94,12 @@ fn draw(canvas: &mut dyn Surface, pts: &[(f64, f64, f64)]) {
     if width == 0 || height == 0 || pts.len() < 2 {
         return;
     }
-    let mut min_x = f64::MAX;
-    let mut max_x = f64::MIN;
-    let mut min_y = f64::MAX;
-    let mut max_y = f64::MIN;
-    for &(x, y, _) in pts {
-        min_x = min_x.min(x);
-        max_x = max_x.max(x);
-        min_y = min_y.min(y);
-        max_y = max_y.max(y);
-    }
-    let dx = (max_x - min_x).max(1e-6);
-    let dy = (max_y - min_y).max(1e-6);
+    let Some(plane) = PhasePlane::fit(canvas, [VIEW_MIN, VIEW_MAX].into_iter()) else {
+        return;
+    };
     let mut prev: Option<(i32, i32)> = None;
     for (i, &(x, y, z)) in pts.iter().enumerate() {
-        let u = 0.08 + 0.84 * (x - min_x) / dx;
-        let v = 0.08 + 0.84 * (y - min_y) / dy;
-        let px = (u * width.saturating_sub(1) as f64).round() as i32;
-        let py = ((1.0 - v) * height.saturating_sub(1) as f64).round() as i32;
+        let (px, py) = plane.point(x, y);
         if let Some(o) = prev {
             let ch = if z > 0.5 {
                 '#'
@@ -125,7 +134,6 @@ impl RabinovichFabrikant {
 }
 
 impl Room for RabinovichFabrikant {
-
     fn render(&self, canvas: &mut dyn Surface, t: f64) {
         let (g, a) = params(t, None, self.seed);
         draw(canvas, &integrate(g, a));
@@ -167,40 +175,16 @@ impl Room for RabinovichFabrikant {
             return self.status(t);
         }
         let (g, alpha) = params(t, hands.last().copied(), self.seed);
-        let mut x = -1.0_f64;
-        let mut y = 0.0_f64;
-        let mut z = 0.5_f64;
-        for _ in 0..200 {
-            let dx = y * (z - 1.0 + x * x) + g * x;
-            let dy = x * (3.0 * z + 1.0 - x * x) + g * y;
-            let dz = -2.0 * z * (alpha + x * y);
-            x += DT * dx;
-            y += DT * dy;
-            z += DT * dz;
-            if !x.is_finite() || !y.is_finite() || !z.is_finite() {
-                return Some(format!("g={g:.2}  span=0  div"));
-            }
-            if x.abs() > 100.0 || y.abs() > 100.0 || z.abs() > 100.0 {
-                return Some(format!("g={g:.2}  span=0  div"));
-            }
+        let pts = integrate(g, alpha);
+        if pts.len() < STEPS {
+            return Some(format!("g={g:.2}  span=0  div"));
         }
-        let mut min_x = x;
-        let mut max_x = x;
-        let mut min_y = y;
-        let mut max_y = y;
-        for _ in 0..800 {
-            let dx = y * (z - 1.0 + x * x) + g * x;
-            let dy = x * (3.0 * z + 1.0 - x * x) + g * y;
-            let dz = -2.0 * z * (alpha + x * y);
-            x += DT * dx;
-            y += DT * dy;
-            z += DT * dz;
-            if !x.is_finite() || !y.is_finite() || !z.is_finite() {
-                break;
-            }
-            if x.abs() > 100.0 || y.abs() > 100.0 || z.abs() > 100.0 {
-                break;
-            }
+        let settled = &pts[200..];
+        let mut min_x = f64::MAX;
+        let mut max_x = f64::MIN;
+        let mut min_y = f64::MAX;
+        let mut max_y = f64::MIN;
+        for &(x, y, _) in settled {
             min_x = min_x.min(x);
             max_x = max_x.max(x);
             min_y = min_y.min(y);
@@ -257,5 +241,58 @@ mod tests {
     #[test]
     fn motif_ok() {
         assert!(RabinovichFabrikant::new().motif().unwrap().line.len() >= 6);
+    }
+
+    #[test]
+    fn the_automatic_tour_stays_inside_the_fixed_window() {
+        let (end_gamma, _) = super::params(1.0, None, 0);
+        assert!(
+            end_gamma >= 0.87,
+            "the tour must reach the classic gamma neighborhood, got {end_gamma}"
+        );
+        for i in 0..=16 {
+            let t = i as f64 / 16.0;
+            let (g, alpha) = super::params(t, None, 0);
+            let pts = super::integrate(g, alpha);
+            assert!(
+                pts.len() >= 5_000,
+                "t={t} g={g:.3} alpha={alpha:.3} left the integrator early ({})",
+                pts.len()
+            );
+            for &(x, y, _) in &pts {
+                assert!(
+                    (super::VIEW_MIN.0..=super::VIEW_MAX.0).contains(&x)
+                        && (super::VIEW_MIN.1..=super::VIEW_MAX.1).contains(&y),
+                    "t={t} left the window at ({x}, {y})"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_finer_step_agrees_the_tour_stays_bounded() {
+        for t in [0.0, 1.0] {
+            let (g, alpha) = super::params(t, None, 0);
+            let mut state = [-1.0, 0.0, 0.5];
+            let dt = super::DT / 10.0;
+            for _ in 0..(super::STEPS * 10) {
+                state = crate::numerics::rk4(state, dt, |sample| super::field(sample, g, alpha));
+                let [x, y, z] = state;
+                assert!(
+                    x.is_finite()
+                        && y.is_finite()
+                        && z.is_finite()
+                        && x.abs() <= super::ESCAPE
+                        && y.abs() <= super::ESCAPE
+                        && z.abs() <= super::ESCAPE,
+                    "t={t} left on the finer step at ({x}, {y}, {z})"
+                );
+                assert!(
+                    (super::VIEW_MIN.0..=super::VIEW_MAX.0).contains(&x)
+                        && (super::VIEW_MIN.1..=super::VIEW_MAX.1).contains(&y),
+                    "t={t} finer step left the window at ({x}, {y})"
+                );
+            }
+        }
     }
 }
