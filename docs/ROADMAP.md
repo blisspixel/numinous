@@ -13,9 +13,9 @@ in [history/ROADMAP_LEDGER.md](history/ROADMAP_LEDGER.md).
 
 ## Now
 
-Reviewed 2026-12-15.
+Reviewed 2026-12-16.
 
-**Current release state: 0.5.0-alpha.19, Sensory Alpha active with its exit
+**Current release state: 0.5.0-alpha.20, Sensory Alpha active with its exit
 open.** The 0.1 Public Foundation, 0.2 Flagship Proof, and 0.3 Tactile Alpha
 agent-and-machine exits are met and stay CI-locked. The package minor names
 the active milestone, not the oldest open gate. Understanding Alpha's external
@@ -437,6 +437,14 @@ above without adding release gates or reordering **Next, in order**.
 
 One line per release; the release notes in `../CHANGELOG.md` carry the detail,
 and the owner doc carries the standing description.
+
+- **`v0.5.0-alpha.20` (2026-12-16):** the Bifurcation inspection cursor stays
+  off while a drag is still crossing aim buckets, so the saturated red column
+  no longer measures 6 red flashes per second (`#532`). The r window still
+  follows the hand, and the cursor, cycle marks, and comparison column return
+  when the hand rests or a key commits a stop. Sensory Alpha's physical exit
+  and Understanding's qualifying study stay open.
+  See [release notes](releases/v0.5.0-alpha.20.md).
 
 - **`v0.5.0-alpha.19` (2026-12-15):** MCP and CLI Hackenbush balance encounters
   now share one core prediction verdict helper (`BalanceStage::prediction_verdict`,

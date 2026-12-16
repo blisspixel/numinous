@@ -363,6 +363,30 @@ fn interaction_room_flash_report() {
 }
 
 #[test]
+fn bifurcation_drag_stays_inside_the_interaction_flash_budget() {
+    let room = crate::room_by_id("bifurcation").expect("bifurcation room");
+    let budget = crate::photosensitivity::MAX_FLASHES_PER_SECOND;
+    let mut failures = Vec::new();
+    for speed in REGIONAL_FLASH_SPEEDS {
+        for row in measure_trace(room.as_ref(), FLASH_REFERENCE, Trace::Drag, speed) {
+            let general = row.peaks.whole_general.max(row.peaks.general.rate);
+            let red = row.peaks.whole_red.max(row.peaks.red.rate);
+            if general as f64 > budget || red as f64 > budget {
+                failures.push(format!(
+                    "{:?} at {speed}x: general {general}, red {red}",
+                    row.era
+                ));
+            }
+        }
+    }
+    assert!(
+        failures.is_empty(),
+        "bifurcation drag left the flash budget:\n{}",
+        failures.join("\n")
+    );
+}
+
+#[test]
 fn scripted_sweeps_and_beats_span_real_time_at_every_playback_speed() {
     assert_eq!(drag_x(0), 0.0);
     assert_eq!(drag_x(FPS / 4), 1.0);

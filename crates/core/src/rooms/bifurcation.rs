@@ -3,6 +3,7 @@
 //! Distinct from logistic-map cobweb/orbit rooms: this is the full r-x weather,
 //! plus fixed-seed inspection of the period-3 island (`r = 3.83`) with honest
 //! bounded attracting-cycle certification and step-by-step frozen orbit playback.
+//! A moving hand retargets the r window without sweeping the inspection cursor.
 //! DRAG: R WINDOW  I:P3  Z:FREEZE  T:STEP. See `docs/ROOMS.md`.
 
 use crate::logistic::{
@@ -17,6 +18,32 @@ const R_MIN: f64 = 2.5;
 const R_MAX: f64 = 4.0;
 const PERIOD_THREE_R: f64 = 3.83;
 const CHAOTIC_COMPARE_R: f64 = 3.90;
+/// Samples that must share one aim before the inspection cursor is drawn.
+///
+/// The cursor is a column of this room's saturated red accent. A hand that is
+/// still crossing aim buckets must not sweep that column: the scripted drag
+/// measured 6 red flashes per second when it did. The diagram itself keeps
+/// following the hand.
+const POINTER_SETTLE_SAMPLES: usize = 8;
+const R_AIM_BUCKET: f64 = 0.05;
+const SPAN_AIM_BUCKET: f64 = 0.04;
+
+fn aim_bucket(value: f64, step: f64) -> i32 {
+    (value / step).round() as i32
+}
+
+/// A click or a hand that has rested in one aim bucket may show the cursor.
+/// A sweep whose recent samples disagree must not.
+fn pointer_motion_is_unsettled(buckets: &[(i32, i32)]) -> bool {
+    let Some(&latest) = buckets.last() else {
+        return false;
+    };
+    if buckets.len() < 2 {
+        return false;
+    }
+    let start = buckets.len().saturating_sub(POINTER_SETTLE_SAMPLES);
+    buckets[start..].iter().any(|bucket| *bucket != latest)
+}
 
 fn phase_unit(t: f64) -> f64 {
     if t.is_finite() {
@@ -54,6 +81,8 @@ struct InspectionState {
     compare: bool,
     frozen: bool,
     step_index: usize,
+    /// The hand is still moving between aim buckets, so the cursor stays off.
+    pointer_unsettled: bool,
 }
 
 impl InspectionState {
@@ -67,7 +96,9 @@ impl InspectionState {
             compare: false,
             frozen: false,
             step_index: 0,
+            pointer_unsettled: false,
         };
+        let mut pointer_buckets = Vec::new();
         let start = inputs.len().saturating_sub(MAX_ROOM_INPUTS);
         for &input in &inputs[start..] {
             match input {
@@ -80,8 +111,13 @@ impl InspectionState {
                     state.r_inspect = (R_MIN + ux * (R_MAX - R_MIN)).clamp(R_MIN, R_MAX);
                     state.half_span = (0.015 + uy * 0.385).clamp(0.015, 0.40);
                     state.step_index = 0;
+                    pointer_buckets.push((
+                        aim_bucket(state.r_inspect, R_AIM_BUCKET),
+                        aim_bucket(state.half_span, SPAN_AIM_BUCKET),
+                    ));
                 }
                 RoomInput::Key { ch } => {
+                    pointer_buckets.clear();
                     let Some(cmd) = BifurcationCommand::from_key(ch) else {
                         continue;
                     };
@@ -124,7 +160,8 @@ impl InspectionState {
                         }
                         BifurcationCommand::CycleZoom => {
                             state.touched = true;
-                            state.zoom_index = (state.zoom_index + 1) % BIFURCATION_ZOOM_SPANS.len();
+                            state.zoom_index =
+                                (state.zoom_index + 1) % BIFURCATION_ZOOM_SPANS.len();
                             state.half_span = BIFURCATION_ZOOM_SPANS[state.zoom_index];
                         }
                         BifurcationCommand::ToggleFreeze => {
@@ -150,6 +187,7 @@ impl InspectionState {
                 | RoomInput::Wheel { .. } => {}
             }
         }
+        state.pointer_unsettled = pointer_motion_is_unsettled(&pointer_buckets);
         state
     }
 
@@ -189,8 +227,7 @@ fn draw_diagram(canvas: &mut dyn Surface, r0: f64, r1: f64, seed: u64) {
             if !x.is_finite() {
                 break;
             }
-            let py =
-                ((1.0 - x.clamp(0.0, 1.0)) * height.saturating_sub(1) as f64).round() as i32;
+            let py = ((1.0 - x.clamp(0.0, 1.0)) * height.saturating_sub(1) as f64).round() as i32;
             let ch = if k + 5 > keep { '#' } else { '*' };
             canvas.plot(col as i32, py, ch);
         }
@@ -351,7 +388,11 @@ impl Room for Bifurcation {
         let (r0, r1) = state.r_window(t);
         // Keep x0 fixed for self.seed across all moves and keys.
         draw_diagram(canvas, r0, r1, self.seed);
-        draw_inspection_overlay(canvas, state, r0, r1, self.seed);
+        // The cursor is saturated red. Leave it off while the aim is still
+        // changing so a drag does not sweep that column across the diagram.
+        if !state.pointer_unsettled {
+            draw_inspection_overlay(canvas, state, r0, r1, self.seed);
+        }
     }
 
     fn status_input(&self, t: f64, inputs: &[RoomInput]) -> Option<String> {
@@ -415,7 +456,7 @@ impl Room for Bifurcation {
 
 #[cfg(test)]
 mod tests {
-    use super::Bifurcation;
+    use super::{Bifurcation, POINTER_SETTLE_SAMPLES};
     use crate::canvas::Canvas;
     use crate::room::{Room, RoomInput};
 
@@ -465,7 +506,12 @@ mod tests {
             y: 0.1,
             t: 0.0,
         }];
-        let multi_pokes = [
+        let arrived = RoomInput::PointerMove {
+            x: 0.886_666_666_7,
+            y: 0.1,
+            t: 0.2,
+        };
+        let mut multi_pokes = vec![
             RoomInput::PointerDown {
                 x: 0.2,
                 y: 0.3,
@@ -476,17 +522,21 @@ mod tests {
                 y: 0.2,
                 t: 0.1,
             },
-            RoomInput::PointerMove {
-                x: 0.886_666_666_7,
-                y: 0.1,
-                t: 0.2,
-            },
+            arrived,
         ];
+        // Repeat the arrival so the gesture counts as rested, matching a click.
+        for _ in 1..POINTER_SETTLE_SAMPLES {
+            multi_pokes.push(arrived);
+        }
         let mut a = Canvas::new(60, 24);
         let mut b = Canvas::new(60, 24);
         room.render_input(&mut a, 0.5, &one_poke);
         room.render_input(&mut b, 0.5, &multi_pokes);
-        assert_eq!(a.to_text(), b.to_text(), "moving controls must not change x0");
+        assert_eq!(
+            a.to_text(),
+            b.to_text(),
+            "moving controls must not change x0"
+        );
         assert_eq!(
             room.status_input(0.5, &one_poke),
             room.status_input(0.5, &multi_pokes)
@@ -495,6 +545,42 @@ mod tests {
             room.status_input(0.5, &multi_pokes)
                 .unwrap()
                 .contains("x0=0.50")
+        );
+    }
+
+    #[test]
+    fn a_moving_hand_keeps_the_window_and_holds_the_inspection_cursor() {
+        let room = Bifurcation::new();
+        let mut sweeping = Vec::new();
+        for step in 0..12 {
+            sweeping.push(RoomInput::PointerMove {
+                x: step as f64 / 11.0,
+                y: 0.5,
+                t: 0.2,
+            });
+        }
+        let mut moving = Canvas::new(72, 28);
+        room.render_input(&mut moving, 0.4, &sweeping);
+        let moving_text = moving.to_text();
+        assert!(
+            moving_text.contains('*') || moving_text.contains('#'),
+            "the r window still draws while the hand moves:\n{moving_text}"
+        );
+        assert!(
+            !moving_text.contains('|'),
+            "the saturated cursor must not sweep with the hand:\n{moving_text}"
+        );
+
+        let mut rested = sweeping.clone();
+        let arrived = *sweeping.last().expect("sweep");
+        for _ in 1..POINTER_SETTLE_SAMPLES {
+            rested.push(arrived);
+        }
+        let mut settled = Canvas::new(72, 28);
+        room.render_input(&mut settled, 0.4, &rested);
+        assert!(
+            settled.to_text().contains('|'),
+            "a hand that rests in one aim bucket shows the cursor"
         );
     }
 
@@ -519,14 +605,20 @@ mod tests {
         room.render_input(&mut p3_canvas, 0.5, &p3_inputs);
         let p3_text = p3_canvas.to_text();
         assert!(
-            p3_text.contains('o') && p3_text.contains('1') && p3_text.contains('2') && p3_text.contains('3'),
+            p3_text.contains('o')
+                && p3_text.contains('1')
+                && p3_text.contains('2')
+                && p3_text.contains('3'),
             "NO_COLOR ASCII must mark the 3 island points explicitly:\n{p3_text}"
         );
         assert!(p3_text.contains('|') && p3_text.contains('^'));
 
         // Freeze ('z') and step ('t') walks 0.505 -> 0.957 -> 0.156 -> 0.505.
         let step0 = room
-            .status_input(0.5, &[RoomInput::Key { ch: 'i' }, RoomInput::Key { ch: 'z' }])
+            .status_input(
+                0.5,
+                &[RoomInput::Key { ch: 'i' }, RoomInput::Key { ch: 'z' }],
+            )
             .unwrap();
         let step1 = room
             .status_input(
@@ -575,7 +667,10 @@ mod tests {
         ];
         let chaos_status = room.status_input(0.5, &chaos_inputs).unwrap();
         assert!(chaos_status.contains("r=3.900"), "{chaos_status}");
-        assert!(chaos_status.contains("no short cycle confirmed"), "{chaos_status}");
+        assert!(
+            chaos_status.contains("no short cycle confirmed"),
+            "{chaos_status}"
+        );
         assert!(!chaos_status.contains("p3 island"), "{chaos_status}");
     }
 
