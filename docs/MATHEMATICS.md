@@ -1191,6 +1191,15 @@ era through 8x. The scripted drag and both beat patterns also stay inside
 the budget. A hand can still leave the window. The axes stay fixed, so that
 escape is clipped.
 
+Function Painter was on that brightness list in every era at 8x, at 5 general
+flashes per second. The automatic tour stepped through the rack of maps and
+swung the constant's imaginary part through a full turn. The tour now holds
+one map, `z^2+c` on the default seed, and walks the constant one way, real
+part from -0.4 to -0.1 and imaginary part from -0.6 to 0.6. The regional
+report measures zero general and red flashes in every era through 8x. The
+scripted drag still switches maps as the hand moves, and the interaction
+lookup keeps that general overage of 8.
+
 To reproduce the comparison, run the following at each revision and keep
 the resulting `.agent/qol/regional-flash.csv` from each checkout. Match rows
 by room, era and speed. Each row reports both peak counts and their locations.

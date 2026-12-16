@@ -5,6 +5,20 @@ project uses evidence-labeled milestones (see [ROADMAP.md](docs/ROADMAP.md)), no
 
 ## [Unreleased]
 
+## [0.5.0-alpha.23] - 2026-12-16
+
+### Fixed
+- **Function Painter stays inside the regional flash budget:**
+  the automatic tour stepped through its rack of maps and swung the
+  constant's imaginary part through a full turn. Every era measured 5
+  general flashes per second at 8x. `crates/core/src/rooms/function_painter.rs`
+  now holds one map on the automatic tour (`z^2+c` on the default seed) and
+  walks the constant one way, real part from -0.4 to -0.1 and imaginary part
+  from -0.6 to 0.6. The regional report measures zero general and red flashes
+  in every era through 8x. The hand still picks every map. The scripted drag
+  still switches maps as it moves, and that general overage stays 8. Core
+  tests lock both measurements.
+
 ## [0.5.0-alpha.22] - 2026-12-16
 
 ### Fixed
@@ -15,8 +29,8 @@ project uses evidence-labeled milestones (see [ROADMAP.md](docs/ROADMAP.md)), no
   flashes per second at normal speed, and the scripted drag measured 8.
   A fixed window on the whole walk still alternated a large orbit with that
   island, and Linux measured 4 general flashes per second at 4x in Vector and
-  Modern. Walking only the
-  compact half still measured 6 general flashes per second at 8x in every era.
+  Modern. Walking only the compact half still measured 6 general flashes per
+  second at 8x in every era.
   `crates/core/src/rooms/ikeda.rs` keeps one fixed window, x in [-1.80, 6.80]
   and y in [-2.95, 7.45], and the automatic tour stays in the classic
   neighborhood, from a=1, b=0.9 to a=1.01, b=0.895. The regional report

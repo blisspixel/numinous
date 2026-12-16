@@ -387,6 +387,25 @@ fn bifurcation_drag_stays_inside_the_interaction_flash_budget() {
 }
 
 #[test]
+fn function_painter_interaction_peaks_match_the_baseline() {
+    let room = crate::room_by_id("function-painter").expect("room");
+    let mut general = [0usize; 3];
+    let mut red = [0usize; 3];
+    for trace in [Trace::Drag, Trace::DenseSpaced, Trace::MusicalSpaced] {
+        let col = trace.baseline_column().expect("column");
+        for speed in REGIONAL_FLASH_SPEEDS {
+            for row in measure_trace(room.as_ref(), FLASH_REFERENCE, trace, speed) {
+                general[col] =
+                    general[col].max(row.peaks.whole_general.max(row.peaks.general.rate));
+                red[col] = red[col].max(row.peaks.whole_red.max(row.peaks.red.rate));
+            }
+        }
+    }
+    assert_eq!(general.map(flash_overage), [8, 0, 0]);
+    assert_eq!(red.map(flash_overage), [0, 0, 0]);
+}
+
+#[test]
 fn ikeda_interaction_stays_inside_the_flash_budget() {
     let room = crate::room_by_id("ikeda").expect("room");
     let mut general = [0usize; 3];
