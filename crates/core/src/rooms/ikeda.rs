@@ -3,10 +3,16 @@
 //! z_{n+1} = a + b z_n exp(i (c - d/(1+|z|^2))).
 //! See `docs/ROOMS.md`.
 
+use super::phase_plane::PhasePlane;
 use crate::room::{MAX_ROOM_POKES, Room, RoomInput};
 use crate::surface::Surface;
 
 const ITERS: usize = 7_000;
+
+/// Automatic orbits stay inside this window. Fitting each frame to its own
+/// extrema magnified the compact islands until they filled the raster.
+const VIEW_MIN: (f64, f64) = (-1.80, -2.95);
+const VIEW_MAX: (f64, f64) = (6.80, 7.45);
 
 fn phase_unit(t: f64) -> f64 {
     if t.is_finite() {
@@ -50,10 +56,6 @@ fn draw(canvas: &mut dyn Surface, a: f64, b: f64) {
     let d = 6.0;
     let mut x: f64 = 0.1;
     let mut y: f64 = 0.1;
-    let mut min_x = f64::MAX;
-    let mut max_x = f64::MIN;
-    let mut min_y = f64::MAX;
-    let mut max_y = f64::MIN;
     let mut pts = Vec::with_capacity(ITERS);
     for _ in 0..40 {
         let r2 = x * x + y * y;
@@ -75,19 +77,13 @@ fn draw(canvas: &mut dyn Surface, a: f64, b: f64) {
         if !x.is_finite() || !y.is_finite() {
             break;
         }
-        min_x = min_x.min(x);
-        max_x = max_x.max(x);
-        min_y = min_y.min(y);
-        max_y = max_y.max(y);
         pts.push((x, y));
     }
-    let dx = (max_x - min_x).max(1e-6);
-    let dy = (max_y - min_y).max(1e-6);
+    let Some(plane) = PhasePlane::fit(canvas, [VIEW_MIN, VIEW_MAX].into_iter()) else {
+        return;
+    };
     for (i, &(px, py)) in pts.iter().enumerate() {
-        let u = ((px - min_x) / dx).clamp(0.0, 1.0);
-        let v = ((py - min_y) / dy).clamp(0.0, 1.0);
-        let ix = (u * width.saturating_sub(1) as f64).round() as i32;
-        let iy = ((1.0 - v) * height.saturating_sub(1) as f64).round() as i32;
+        let (ix, iy) = plane.point(px, py);
         let ch = if i % 11 == 0 { '#' } else { '*' };
         canvas.plot(ix, iy, ch);
     }
@@ -242,5 +238,40 @@ mod tests {
     #[test]
     fn motif_ok() {
         assert!(Ikeda::new().motif().unwrap().line.len() >= 6);
+    }
+
+    #[test]
+    fn the_automatic_tour_stays_inside_the_fixed_window() {
+        for i in 0..=32 {
+            let t = i as f64 / 32.0;
+            let (a, b) = super::params(t, None, 0);
+            let mut x = 0.1_f64;
+            let mut y = 0.1_f64;
+            let c = 0.4_f64;
+            let d = 6.0_f64;
+            for _ in 0..40 {
+                let r2 = x * x + y * y;
+                let phase = c - d / (1.0 + r2);
+                let (st, ct) = phase.sin_cos();
+                x = a + b * (x * ct - y * st);
+                y = b * (x * st + y * ct);
+            }
+            for _ in 0..super::ITERS {
+                let r2 = x * x + y * y;
+                let phase = c - d / (1.0 + r2);
+                let (st, ct) = phase.sin_cos();
+                x = a + b * (x * ct - y * st);
+                y = b * (x * st + y * ct);
+                assert!(
+                    x.is_finite() && y.is_finite(),
+                    "t={t} left the map at ({x}, {y})"
+                );
+                assert!(
+                    (super::VIEW_MIN.0..=super::VIEW_MAX.0).contains(&x)
+                        && (super::VIEW_MIN.1..=super::VIEW_MAX.1).contains(&y),
+                    "t={t} a={a:.3} b={b:.3} left the window at ({x}, {y})"
+                );
+            }
+        }
     }
 }
