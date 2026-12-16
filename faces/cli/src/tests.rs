@@ -6868,9 +6868,62 @@ fn cli_hackenbush_balance_flag_parses_and_replays_both_stages_keyboard_only() {
         text.contains("+1/2 - 1 = -1/2"),
         "stage 2 reveal missing: {text}"
     );
-    assert!(text.contains("Your prediction matched."), "{text}");
+    assert!(
+        text.contains("Your prediction matched."),
+        "match verdict missing: {text}"
+    );
+    assert!(
+        text.contains(
+            "Prediction: Second player wins (first player loses). Optimal play: Second player wins (first player loses)."
+        ),
+        "stage 1 match must name both labels: {text}"
+    );
+    assert!(
+        text.contains(
+            "Prediction: Blue wins regardless of starter. Optimal play: Blue wins regardless of starter."
+        ),
+        "stage 2 match must name both labels: {text}"
+    );
+    assert!(
+        text.contains("'red' (Red wins regardless of starter)")
+            && text.contains("'blue' (Blue wins regardless of starter)")
+            && text.contains("'second' (Second player wins regardless of who starts)"),
+        "pre-play prompt must clarify all three choices: {text}"
+    );
     assert!(journey.plays >= 2);
     assert!(journey.wins >= 1);
+
+    // Miss path on BOTH stages: CLI names both the predicted label and the true optimal-play class.
+    let miss_script = concat!(
+        "red\n",    // Stage 1 miss (truth is second)
+        "red\n",    // Red starts
+        "1 1\n",    // Red cuts stalk 1
+        "2 1\n",    // Red cuts stalk 2 -> Blue wins
+        "reveal\n", // Reveal after one starter
+        "second\n", // Stage 2 miss (truth is blue)
+        "red\n",    // Red starts
+        "1 1\n",    // Red cuts stalk 1 -> Blue wins
+        "reveal\n", // Reveal
+    );
+    let mut miss_journey = numinous_core::Journey::default();
+    let mut miss_input = std::io::Cursor::new(miss_script.as_bytes().to_vec());
+    let mut miss_output = Vec::new();
+    let miss_code =
+        super::hackenbush_balance_with_io(&mut miss_journey, &mut miss_input, &mut miss_output);
+    assert_eq!(miss_code, std::process::ExitCode::SUCCESS);
+    let miss_text = String::from_utf8(miss_output).expect("utf8 miss output");
+    assert!(
+        miss_text.contains(
+            "The garden surprised your prediction. Prediction: Red wins regardless of starter. Optimal play: Second player wins (first player loses)."
+        ),
+        "stage 1 miss must name both labels: {miss_text}"
+    );
+    assert!(
+        miss_text.contains(
+            "The garden surprised your prediction. Prediction: Second player wins (first player loses). Optimal play: Blue wins regardless of starter."
+        ),
+        "stage 2 miss must name both labels: {miss_text}"
+    );
 }
 
 #[test]
@@ -6919,26 +6972,88 @@ fn local_soundtrack_import_and_zero_network_cancel_and_unavailable_provider_proo
             .sha256;
     assert_eq!(expected_sha256.len(), 64);
 
-    let report = super::radio_import_report("chill", &src_wav, &radio_dir)
+    let report = super::radio_import_report("chill", &src_wav, &radio_dir, false)
         .expect("offline local wav import succeeds");
     assert!(report.contains("IMPORTED"), "{report}");
     assert!(report.contains(&expected_sha256), "{report}");
+    assert!(
+        report.contains("joins the bundled station rotation automatically"),
+        "default import hint must explain automatic overlay: {report}"
+    );
+    assert!(
+        !report.contains("set NUMINOUS_RADIO="),
+        "default import must not tell users to set NUMINOUS_RADIO and hide bundled tracks: {report}"
+    );
     let published = radio_dir.join("chill-001.wav");
     assert_eq!(
         std::fs::read(&published).expect("published wav"),
         original_bytes
     );
 
-    let status = super::radio_status_report_for(Some(&radio_dir), &radio_dir, None);
-    assert!(status.contains("NUMINOUS_RADIO"), "{status}");
+    // Explicit --dir / NUMINOUS_RADIO override reports the isolated override path honestly.
+    let custom_dir = root.path.join("custom-pack");
+    let override_report = super::radio_import_report("chill", &src_wav, &custom_dir, true)
+        .expect("override import succeeds");
+    assert!(
+        override_report.contains("set NUMINOUS_RADIO="),
+        "{override_report}"
+    );
+    assert!(
+        override_report.contains("overrides default rotation while set"),
+        "{override_report}"
+    );
+    assert_eq!(
+        super::resolve_radio_import_target(None, None, radio_dir.clone()),
+        (radio_dir.clone(), false)
+    );
+    assert_eq!(
+        super::resolve_radio_import_target(Some(radio_dir.clone()), None, radio_dir.clone()),
+        (radio_dir.clone(), false)
+    );
+    assert_eq!(
+        super::resolve_radio_import_target(Some(custom_dir.clone()), None, radio_dir.clone()),
+        (custom_dir.clone(), true)
+    );
+    assert_eq!(
+        super::resolve_radio_import_target(None, Some(custom_dir.clone()), radio_dir.clone()),
+        (custom_dir.clone(), true)
+    );
+
+    // Default `numinous radio` overlays bundled soundtrack + local import dir with combined counts.
+    let bundled_dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("..")
+        .join("..")
+        .join("assets")
+        .join("radio");
+    let combined_status = super::radio_status_report_for(None, &radio_dir, Some(&bundled_dir));
+    assert!(
+        combined_status.contains("bundled soundtrack + local imports"),
+        "{combined_status}"
+    );
+    assert!(
+        combined_status.contains("15 tracks on rotation (14 bundled + 1 imported)"),
+        "{combined_status}"
+    );
+    assert!(
+        combined_status.contains("14 tracks on rotation (14 bundled)"),
+        "{combined_status}"
+    );
+
+    // Explicit NUMINOUS_RADIO isolates strictly to the override directory.
+    let status = super::radio_status_report_for(Some(&radio_dir), &radio_dir, Some(&bundled_dir));
+    assert!(status.contains("NUMINOUS_RADIO override"), "{status}");
     assert!(status.contains("1 track on rotation"), "{status}");
+    assert!(
+        !status.contains("15 tracks on rotation"),
+        "override must isolate from bundled pack: {status}"
+    );
     assert!(status.contains("numinous radio import"), "{status}");
 
     // Bad inputs are refused cleanly without touching existing assets.
     let bad_wav = root.path.join("not-a-wav.wav");
     std::fs::write(&bad_wav, b"not riff wave data").expect("write bad wav");
-    assert!(super::radio_import_report("chill", &bad_wav, &radio_dir).is_err());
-    assert!(super::radio_import_report("unknown-station", &src_wav, &radio_dir).is_err());
+    assert!(super::radio_import_report("chill", &bad_wav, &radio_dir, false).is_err());
+    assert!(super::radio_import_report("unknown-station", &src_wav, &radio_dir, false).is_err());
 
     // 3. Spin up a real loopback TCP spy server to prove ZERO network requests when
     //    credentials are missing or when --yes is omitted (cancel path).

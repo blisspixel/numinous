@@ -677,7 +677,7 @@ mod tests {
         std::fs::create_dir_all(&dir).expect("create temp radio dir");
 
         // 1. Render a cleared deterministic local WAV offline via Numinous's own chiptune engine
-        //    (same exact output as `numinous tune --seed 42 --bars 4`; zero paid calls, zero
+        //    (same exact output as `numinous tune --seed 42 --bars 4 --out seed42.wav`; zero paid calls, zero
         //    network) and import it through the shared core atomic WAV import path.
         let pattern = numinous_core::compose(42, 4);
         let local_wav = numinous_core::wav_bytes(&pattern.render(44_100), 44_100);

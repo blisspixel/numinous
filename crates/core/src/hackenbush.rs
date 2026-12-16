@@ -311,13 +311,15 @@ impl BalanceStage {
         match self {
             Self::Balanced => {
                 "Two Red-Blue stalks and one Blue stalk stand on the ground. Both sides have \
-                 legal cuts. Predict who wins under best play (red, blue, or second player), \
-                 then choose who moves first and cut."
+                 legal cuts. Predict who wins under optimal play: 'red' (Red wins regardless of \
+                 starter), 'blue' (Blue wins regardless of starter), or 'second' (Second player \
+                 wins regardless of who starts). Then choose who moves first and cut."
             }
             Self::MinusHalf => {
                 "One of the Red-Blue stalks is gone, leaving one Red-Blue stalk and one Blue \
-                 stalk. Predict who wins under best play now (red, blue, or second player), \
-                 then choose who moves first and cut."
+                 stalk. Predict who wins under optimal play now: 'red' (Red wins regardless of \
+                 starter), 'blue' (Blue wins regardless of starter), or 'second' (Second player \
+                 wins regardless of who starts). Then choose who moves first and cut."
             }
         }
     }
@@ -329,6 +331,23 @@ impl BalanceStage {
             Self::Balanced => BalancePrediction::SecondPlayerWins,
             Self::MinusHalf => BalancePrediction::BlueWins,
         }
+    }
+
+    /// Plain-English verdict comparing a player's prediction against this
+    /// stage's true optimal-play outcome class, shared across CLI and MCP.
+    #[must_use]
+    pub fn prediction_verdict(self, prediction: BalancePrediction) -> String {
+        let truth = self.truth_prediction();
+        let lead = if prediction == truth {
+            "Your prediction matched."
+        } else {
+            "The garden surprised your prediction."
+        };
+        format!(
+            "{lead} Prediction: {}. Optimal play: {}.",
+            prediction.label(),
+            truth.label()
+        )
     }
 
     /// Post-play dyadic arithmetic reveal, shown only after play finishes.
@@ -465,6 +484,14 @@ impl BalanceReplay {
     pub fn prediction_correct(&self, prediction: BalancePrediction) -> Option<bool> {
         self.winner
             .map(|_| prediction == self.stage.truth_prediction())
+    }
+
+    /// Plain-English verdict comparing `prediction` against this stage's true
+    /// optimal-play outcome class, available once the game has ended.
+    #[must_use]
+    pub fn prediction_verdict(&self, prediction: BalancePrediction) -> Option<String> {
+        self.winner
+            .map(|_| self.stage.prediction_verdict(prediction))
     }
 }
 
@@ -851,6 +878,54 @@ mod tests {
         assert_eq!(
             BalancePrediction::parse("2"),
             Some(BalancePrediction::SecondPlayerWins)
+        );
+    }
+
+    #[test]
+    fn balance_prompts_clarify_choices_without_spoiling_and_verdict_names_both_labels() {
+        use super::{BalancePrediction, BalanceStage, replay_balance};
+
+        for stage in [BalanceStage::Balanced, BalanceStage::MinusHalf] {
+            let prompt = stage.prompt();
+            assert!(prompt.contains("'red' (Red wins regardless of starter)"));
+            assert!(prompt.contains("'blue' (Blue wins regardless of starter)"));
+            assert!(prompt.contains("'second' (Second player wins regardless of who starts)"));
+            assert!(!prompt.contains("+1/2"));
+            assert!(!prompt.contains("-1/2"));
+            assert!(!prompt.contains("= 0"));
+            assert!(!prompt.contains("-1"));
+        }
+
+        let in_progress = replay_balance(BalanceStage::Balanced, Red, &[]).expect("open");
+        assert_eq!(
+            in_progress.prediction_verdict(BalancePrediction::SecondPlayerWins),
+            None,
+            "verdict stays withheld until play completes"
+        );
+
+        let finished =
+            replay_balance(BalanceStage::Balanced, Red, &[(1, 1), (2, 1)]).expect("finish");
+        let matched = finished
+            .prediction_verdict(BalancePrediction::SecondPlayerWins)
+            .expect("matched verdict");
+        assert_eq!(
+            matched,
+            "Your prediction matched. Prediction: Second player wins (first player loses). Optimal play: Second player wins (first player loses)."
+        );
+
+        let missed = finished
+            .prediction_verdict(BalancePrediction::RedWins)
+            .expect("missed verdict");
+        assert_eq!(
+            missed,
+            "The garden surprised your prediction. Prediction: Red wins regardless of starter. Optimal play: Second player wins (first player loses)."
+        );
+
+        let stage2_miss =
+            BalanceStage::MinusHalf.prediction_verdict(BalancePrediction::SecondPlayerWins);
+        assert_eq!(
+            stage2_miss,
+            "The garden surprised your prediction. Prediction: Second player wins (first player loses). Optimal play: Blue wins regardless of starter."
         );
     }
 }

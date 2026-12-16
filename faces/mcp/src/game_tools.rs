@@ -218,17 +218,10 @@ fn hackenbush_balance_tool(args: &Value, mode: &str) -> Value {
             winner.name(),
             starter.name()
         ));
-        if let Some(pred) = prediction {
-            let matched = replay.prediction_correct(pred).unwrap_or(false);
-            text.push_str(&format!(
-                "Prediction ({}): {}.\n",
-                pred.as_str(),
-                if matched {
-                    "matched optimal play"
-                } else {
-                    "missed optimal play"
-                }
-            ));
+        if let Some(pred) = prediction
+            && let Some(verdict) = replay.prediction_verdict(pred)
+        {
+            text.push_str(&format!("{verdict}\n"));
         }
         text.push_str(&format!("\n{reveal}"));
 

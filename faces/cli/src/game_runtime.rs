@@ -669,7 +669,10 @@ pub(super) fn hackenbush_balance_with_io(
             if let Some(pred) = BalancePrediction::parse(&line) {
                 break pred;
             }
-            let _ = writeln!(out, "  Enter red, blue, or second (or q to leave).");
+            let _ = writeln!(
+                out,
+                "  Enter red (Red wins regardless of starter), blue (Blue wins regardless of starter), or second (Second player wins regardless of who starts), or q to leave."
+            );
         };
 
         // Let the player choose who moves first.
@@ -749,17 +752,7 @@ pub(super) fn hackenbush_balance_with_io(
                 }
             }
 
-            let verdict = if prediction == stage.truth_prediction() {
-                "Your prediction matched."
-            } else {
-                "The garden surprised your prediction."
-            };
-            let _ = writeln!(
-                out,
-                "\n{verdict} You predicted: {}. Optimal play: {}.",
-                prediction.label(),
-                stage.truth_prediction().label()
-            );
+            let _ = writeln!(out, "\n{}", stage.prediction_verdict(prediction));
             let _ = writeln!(out, "{}\n", stage.reveal());
             break;
         }

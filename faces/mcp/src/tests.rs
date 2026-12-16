@@ -10961,6 +10961,13 @@ fn mcp_hackenbush_balance_encounter_and_verbatim_next_calls() {
             .contains("+1/2"),
         "prompt must not spoil dyadic arithmetic: {open}"
     );
+    let open_text = open["result"]["content"][0]["text"].as_str().unwrap();
+    assert!(
+        open_text.contains("'red' (Red wins regardless of starter)")
+            && open_text.contains("'blue' (Blue wins regardless of starter)")
+            && open_text.contains("'second' (Second player wins regardless of who starts)"),
+        "opening balance prompt must clarify all three choices: {open_text}"
+    );
 
     // Stage 1 Red-first: Red loses, reveal appears AFTER play, prediction graded, next works verbatim.
     let s1_red = call(json!({
@@ -10971,9 +10978,18 @@ fn mcp_hackenbush_balance_encounter_and_verbatim_next_calls() {
     }));
     assert_eq!(s1_red["result"]["isError"], false, "{s1_red}");
     let sc = &s1_red["result"]["structuredContent"];
+    let s1_red_text = s1_red["result"]["content"][0]["text"].as_str().unwrap();
     assert_eq!(sc["winner"], "blue");
     assert_eq!(sc["won"], false);
+    assert_eq!(sc["truthOutcome"], "second");
+    assert_eq!(sc["prediction"], "second");
     assert_eq!(sc["predictionCorrect"], true);
+    assert!(
+        s1_red_text.contains(
+            "Your prediction matched. Prediction: Second player wins (first player loses). Optimal play: Second player wins (first player loses)."
+        ),
+        "MCP match verdict must name both labels identically to CLI: {s1_red_text}"
+    );
     assert_eq!(sc["equation"], "+1/2 + 1/2 - 1 = 0");
     assert!(
         sc["reveal"]
@@ -11001,6 +11017,26 @@ fn mcp_hackenbush_balance_encounter_and_verbatim_next_calls() {
             .unwrap()
             .len(),
         1
+    );
+
+    // Stage 1 miss verdict names BOTH predicted label and true optimal-play class while preserving structuredContent.
+    let s1_miss = call(json!({
+        "mode": "balance",
+        "starter": "red",
+        "prediction": "red",
+        "moves": [[1, 1], [2, 1]]
+    }));
+    assert_eq!(s1_miss["result"]["isError"], false, "{s1_miss}");
+    let s1_miss_sc = &s1_miss["result"]["structuredContent"];
+    let s1_miss_text = s1_miss["result"]["content"][0]["text"].as_str().unwrap();
+    assert_eq!(s1_miss_sc["truthOutcome"], "second");
+    assert_eq!(s1_miss_sc["prediction"], "red");
+    assert_eq!(s1_miss_sc["predictionCorrect"], false);
+    assert!(
+        s1_miss_text.contains(
+            "The garden surprised your prediction. Prediction: Red wins regardless of starter. Optimal play: Second player wins (first player loses)."
+        ),
+        "MCP stage 1 miss verdict must name both labels identically to CLI: {s1_miss_text}"
     );
 
     // Stage 1 Blue-first: Red wins! Follow verbatim next -> stage 2.
@@ -11039,8 +11075,47 @@ fn mcp_hackenbush_balance_encounter_and_verbatim_next_calls() {
         "+1/2 - 1 = -1/2"
     );
     assert_eq!(
+        s2_red["result"]["structuredContent"]["truthOutcome"],
+        "blue"
+    );
+    assert_eq!(
         s2_red["result"]["structuredContent"]["predictionCorrect"],
         true
+    );
+    let s2_red_text = s2_red["result"]["content"][0]["text"].as_str().unwrap();
+    assert!(
+        s2_red_text.contains(
+            "Your prediction matched. Prediction: Blue wins regardless of starter. Optimal play: Blue wins regardless of starter."
+        ),
+        "MCP stage 2 match verdict must name both labels: {s2_red_text}"
+    );
+
+    // Stage 2 miss verdict also names BOTH labels and keeps structuredContent intact.
+    let s2_miss = call(json!({
+        "mode": "balance_minus_half",
+        "starter": "red",
+        "prediction": "second",
+        "moves": [[1, 1]]
+    }));
+    assert_eq!(s2_miss["result"]["isError"], false, "{s2_miss}");
+    assert_eq!(
+        s2_miss["result"]["structuredContent"]["truthOutcome"],
+        "blue"
+    );
+    assert_eq!(
+        s2_miss["result"]["structuredContent"]["prediction"],
+        "second"
+    );
+    assert_eq!(
+        s2_miss["result"]["structuredContent"]["predictionCorrect"],
+        false
+    );
+    let s2_miss_text = s2_miss["result"]["content"][0]["text"].as_str().unwrap();
+    assert!(
+        s2_miss_text.contains(
+            "The garden surprised your prediction. Prediction: Second player wins (first player loses). Optimal play: Blue wins regardless of starter."
+        ),
+        "MCP stage 2 miss verdict must name both labels: {s2_miss_text}"
     );
     let follow3 = call(s2_red["result"]["structuredContent"]["next"]["arguments"].clone());
     assert_eq!(
