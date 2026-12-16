@@ -5,6 +5,20 @@ project uses evidence-labeled milestones (see [ROADMAP.md](docs/ROADMAP.md)), no
 
 ## [Unreleased]
 
+## [0.5.0-alpha.20] - 2026-12-16
+
+### Fixed
+- **Bifurcation drag stays inside the flash budget (`#532`):**
+  the inspection cursor is a column of the room's saturated red accent
+  (`[200, 40, 80]`). Sweeping it with the scripted drag measured 6 red flashes
+  per second against a recorded 0, which turned the 2026-12-16 nightly
+  agent-and-machine QA red. `crates/core/src/rooms/bifurcation.rs` still
+  retargets the r window while the hand moves, and it draws the cursor, cycle
+  marks, and comparison column only after the hand rests in one aim bucket or
+  a key commits a stop. A core regression locks that drag at or under 3 flashes
+  per second for both general and red peaks, across every era and playback
+  speed, on the same measurement the nightly report runs.
+
 ## [0.5.0-alpha.19] - 2026-12-15
 
 ### Fixed
