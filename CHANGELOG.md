@@ -5,6 +5,17 @@ project uses evidence-labeled milestones (see [ROADMAP.md](docs/ROADMAP.md)), no
 
 ## [Unreleased]
 
+### Fixed
+- **Logistic Map stays inside the regional flash budget:**
+  the automatic tour glided the left edge from r = 2.5 to r = 3.5. The
+  8-bit era measured 5 general flashes per second at 8x.
+  `crates/core/src/rooms/logistic_map.rs` now holds the full cascade, then
+  takes one step into the zoomed chaos, r from 3.5 to 4. The regional
+  report measures at most 2 general flashes per second at 8x in every era,
+  and zero red flashes. The scripted drag remains a general overage of 4.
+  Dense beats and the red reading on that drag fall inside the budget. The
+  hand still seeds the population. Core tests lock both measurements.
+
 ## [0.5.0-alpha.23] - 2026-12-16
 
 ### Fixed

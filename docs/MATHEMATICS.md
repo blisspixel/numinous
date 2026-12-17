@@ -1200,6 +1200,15 @@ report measures zero general and red flashes in every era through 8x. The
 scripted drag still switches maps as the hand moves, and the interaction
 lookup keeps that general overage of 8.
 
+Logistic Map was on that brightness list in the 8-bit era at 8x, at 5 general
+flashes per second. The automatic tour glided the left edge from r = 2.5 to
+r = 3.5, and 8-bit posterization of that glide strobed. The tour now holds
+the full cascade, then takes one step into the zoomed chaos, r from 3.5 to 4.
+On the regional report every era measures at most 2 general flashes per
+second at 8x, and zero red flashes. The scripted drag remains a general
+overage of 4. Dense beats and the red reading on that drag fall inside the
+budget. The hand still seeds the population.
+
 To reproduce the comparison, run the following at each revision and keep
 the resulting `.agent/qol/regional-flash.csv` from each checkout. Match rows
 by room, era and speed. Each row reports both peak counts and their locations.

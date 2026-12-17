@@ -37,7 +37,7 @@ pub const KNOWN_OVER_INTERACTION_FLASHES: &[(&str, [u8; 3], [u8; 3])] = &[
     ("lambda-map", [4, 0, 0], [0, 0, 0]),
     ("langtons-ant", [8, 0, 0], [0, 0, 0]),
     ("logistic-cobweb", [10, 0, 0], [0, 0, 0]),
-    ("logistic-map", [5, 4, 0], [4, 0, 0]),
+    ("logistic-map", [4, 0, 0], [0, 0, 0]),
     ("lorenz", [7, 15, 14], [0, 0, 0]),
     ("lucky-numbers", [6, 0, 0], [0, 0, 0]),
     ("mackey-glass", [4, 0, 0], [0, 0, 0]),
