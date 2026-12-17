@@ -41,7 +41,6 @@ pub const KNOWN_OVER_FLASH_AREA: &[(&str, Era, [u8; 4], [u8; 4])] = &[
     ("hopalong", Era::EightBit, [10, 7, 6, 8], [0, 0, 0, 0]),
     ("hopalong", Era::Vector, [13, 9, 9, 9], [0, 0, 0, 0]),
     ("hopalong", Era::Modern, [13, 9, 9, 9], [0, 0, 0, 0]),
-    ("logistic-map", Era::EightBit, [0, 0, 0, 5], [0, 0, 0, 0]),
     ("lorenz", Era::Phosphor, [6, 6, 7, 10], [0, 0, 0, 0]),
     ("lorenz", Era::EightBit, [14, 13, 12, 15], [0, 0, 0, 0]),
     ("lorenz", Era::Vector, [13, 15, 14, 15], [0, 0, 0, 0]),

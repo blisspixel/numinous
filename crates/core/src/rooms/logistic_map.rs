@@ -3,7 +3,8 @@
 //! The rule `x -> r*x*(1-x)` models a population that grows and competes. Sweep
 //! the growth rate `r` across the screen and, for each, plot where the population
 //! settles: one value, then two, then four, then a chaotic smear, the famous
-//! bifurcation diagram. `t` zooms the left edge into the chaos. See `docs/ROOMS.md`.
+//! bifurcation diagram. The automatic tour holds that full cascade, then takes
+//! one step into the zoomed chaos. See `docs/ROOMS.md`.
 
 use super::variation_unit;
 use crate::room::{MAX_ROOM_POKES, Room, RoomInput};
@@ -35,10 +36,18 @@ impl LogisticMap {
         Self { seed }
     }
 
-    /// The `[r_min, r_max]` window shown at phase `t` (zooming into the chaos).
+    /// The `[r_min, r_max]` window shown at phase `t`.
+    ///
+    /// The first half of the cycle holds the cascade from `r = 2.5`. The second
+    /// half holds the zoom into chaos, `r` from 3.5 to 4. A continuous glide of
+    /// the left edge posterizes into extra flashes in the 8-bit era.
     fn r_window(t: f64) -> (f64, f64) {
         let t = finite_phase(t);
-        (2.5 + t * 1.0, 4.0)
+        if t >= 0.5 {
+            (3.5, 4.0)
+        } else {
+            (2.5, 4.0)
+        }
     }
 
     fn r_window_for(&self, t: f64) -> (f64, f64) {
@@ -130,9 +139,9 @@ impl Room for LogisticMap {
 
     fn status(&self, t: f64) -> Option<String> {
         // Read the middle of the visible band. At t = 0 the whole cascade is on
-        // screen and the midpoint sits in the ordered, cycling regime; as the
-        // sweep zooms the left edge deeper into chaos, that midpoint crosses the
-        // onset and the exponent turns positive. So the readout narrates order
+        // screen and the midpoint sits in the ordered, cycling regime; when the
+        // tour steps into the zoomed chaos, that midpoint crosses the onset and
+        // the exponent turns positive. So the readout narrates order
         // becoming chaos as one number changing sign, and because it moves the
         // Logistic Map now poses predictions and challenges too.
         let (r_min, r_max) = self.r_window_for(t);
@@ -427,5 +436,24 @@ mod tests {
         room.render_poked(&mut nonfinite, f64::NAN, &[(0.7, 0.3)]);
 
         assert_eq!(finite.to_text(), nonfinite.to_text());
+    }
+
+    #[test]
+    fn automatic_tour_holds_the_wide_cascade_then_steps_into_chaos() {
+        let room = LogisticMap::new();
+        let mut wide = Canvas::new(60, 30);
+        let mut later = Canvas::new(60, 30);
+        let mut zoomed = Canvas::new(60, 30);
+        room.render(&mut wide, 0.0);
+        room.render(&mut later, 0.49);
+        room.render(&mut zoomed, 0.5);
+        assert_eq!(wide.to_text(), later.to_text());
+        assert_ne!(wide.to_text(), zoomed.to_text());
+        let start = room.status(0.0).expect("status");
+        let end = room.status(0.75).expect("status");
+        assert!(start.contains("ORDER"), "{start}");
+        assert!(start.contains("R3.25"), "{start}");
+        assert!(end.contains("CHAOS"), "{end}");
+        assert!(end.contains("R3.75"), "{end}");
     }
 }
