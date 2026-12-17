@@ -3,10 +3,26 @@
 //! z_{n+1} = a + b z_n exp(i (c - d/(1+|z|^2))).
 //! See `docs/ROOMS.md`.
 
+use super::phase_plane::PhasePlane;
 use crate::room::{MAX_ROOM_POKES, Room, RoomInput};
 use crate::surface::Surface;
 
 const ITERS: usize = 7_000;
+
+/// One window for the classic island and the large orbits a hand can reach.
+/// Fitting each frame to its own extrema magnified the compact island until
+/// it filled the raster.
+const VIEW_MIN: (f64, f64) = (-1.80, -2.95);
+const VIEW_MAX: (f64, f64) = (6.80, 7.45);
+
+/// The first half of the full walk alternates a large orbit with a compact
+/// island. Linux measured 4 general flashes per second at 4x in Vector and
+/// Modern from that alternation. Walking the compact half through u=1 still
+/// measured 6 general flashes per second at 8x in every era, and a walk that
+/// reached u=0.58 still measured a raw rate of 3 at 8x. The automatic tour
+/// stays in the classic neighborhood, where those rates are zero.
+const STABLE_PHASE_START: f64 = 0.5;
+const STABLE_PHASE_END: f64 = 0.55;
 
 fn phase_unit(t: f64) -> f64 {
     if t.is_finite() {
@@ -36,9 +52,44 @@ fn params(t: f64, hand: Option<(f64, f64)>, seed: u64) -> (f64, f64) {
     if let Some((x, y)) = hand {
         (0.6 + x * 0.6 + s, 0.7 + y * 0.25)
     } else {
-        let u = phase_unit(t);
+        let u = STABLE_PHASE_START
+            + phase_unit(t) * (STABLE_PHASE_END - STABLE_PHASE_START);
         (0.9 + u * 0.2 + s, 0.85 + (1.0 - u) * 0.1)
     }
+}
+
+fn orbit(a: f64, b: f64) -> Vec<(f64, f64)> {
+    let c = 0.4;
+    let d = 6.0;
+    let mut x: f64 = 0.1;
+    let mut y: f64 = 0.1;
+    for _ in 0..40 {
+        let r2 = x * x + y * y;
+        let phase = c - d / (1.0 + r2);
+        let (st, ct) = phase.sin_cos();
+        let nx = a + b * (x * ct - y * st);
+        let ny = b * (x * st + y * ct);
+        if !nx.is_finite() || !ny.is_finite() {
+            return Vec::new();
+        }
+        x = nx;
+        y = ny;
+    }
+    let mut pts = Vec::with_capacity(ITERS);
+    for _ in 0..ITERS {
+        let r2 = x * x + y * y;
+        let phase = c - d / (1.0 + r2);
+        let (st, ct) = phase.sin_cos();
+        let nx = a + b * (x * ct - y * st);
+        let ny = b * (x * st + y * ct);
+        if !nx.is_finite() || !ny.is_finite() {
+            break;
+        }
+        x = nx;
+        y = ny;
+        pts.push((x, y));
+    }
+    pts
 }
 
 fn draw(canvas: &mut dyn Surface, a: f64, b: f64) {
@@ -46,48 +97,12 @@ fn draw(canvas: &mut dyn Surface, a: f64, b: f64) {
     if width == 0 || height == 0 {
         return;
     }
-    let c = 0.4;
-    let d = 6.0;
-    let mut x: f64 = 0.1;
-    let mut y: f64 = 0.1;
-    let mut min_x = f64::MAX;
-    let mut max_x = f64::MIN;
-    let mut min_y = f64::MAX;
-    let mut max_y = f64::MIN;
-    let mut pts = Vec::with_capacity(ITERS);
-    for _ in 0..40 {
-        let r2 = x * x + y * y;
-        let phase = c - d / (1.0 + r2);
-        let (st, ct) = phase.sin_cos();
-        let nx = a + b * (x * ct - y * st);
-        let ny = b * (x * st + y * ct);
-        x = nx;
-        y = ny;
-    }
-    for _ in 0..ITERS {
-        let r2 = x * x + y * y;
-        let phase = c - d / (1.0 + r2);
-        let (st, ct) = phase.sin_cos();
-        let nx = a + b * (x * ct - y * st);
-        let ny = b * (x * st + y * ct);
-        x = nx;
-        y = ny;
-        if !x.is_finite() || !y.is_finite() {
-            break;
-        }
-        min_x = min_x.min(x);
-        max_x = max_x.max(x);
-        min_y = min_y.min(y);
-        max_y = max_y.max(y);
-        pts.push((x, y));
-    }
-    let dx = (max_x - min_x).max(1e-6);
-    let dy = (max_y - min_y).max(1e-6);
+    let pts = orbit(a, b);
+    let Some(plane) = PhasePlane::fit(canvas, [VIEW_MIN, VIEW_MAX].into_iter()) else {
+        return;
+    };
     for (i, &(px, py)) in pts.iter().enumerate() {
-        let u = ((px - min_x) / dx).clamp(0.0, 1.0);
-        let v = ((py - min_y) / dy).clamp(0.0, 1.0);
-        let ix = (u * width.saturating_sub(1) as f64).round() as i32;
-        let iy = ((1.0 - v) * height.saturating_sub(1) as f64).round() as i32;
+        let (ix, iy) = plane.point(px, py);
         let ch = if i % 11 == 0 { '#' } else { '*' };
         canvas.plot(ix, iy, ch);
     }
@@ -242,5 +257,26 @@ mod tests {
     #[test]
     fn motif_ok() {
         assert!(Ikeda::new().motif().unwrap().line.len() >= 6);
+    }
+
+    #[test]
+    fn the_automatic_tour_stays_inside_the_fixed_window() {
+        for i in 0..=32 {
+            let t = i as f64 / 32.0;
+            let (a, b) = super::params(t, None, 0);
+            let pts = super::orbit(a, b);
+            assert_eq!(
+                pts.len(),
+                super::ITERS,
+                "t={t} a={a:.3} b={b:.3} left the map"
+            );
+            for (x, y) in pts {
+                assert!(
+                    (super::VIEW_MIN.0..=super::VIEW_MAX.0).contains(&x)
+                        && (super::VIEW_MIN.1..=super::VIEW_MAX.1).contains(&y),
+                    "t={t} a={a:.3} b={b:.3} left the window at ({x}, {y})"
+                );
+            }
+        }
     }
 }

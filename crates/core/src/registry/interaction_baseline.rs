@@ -32,7 +32,6 @@ pub const KNOWN_OVER_INTERACTION_FLASHES: &[(&str, [u8; 3], [u8; 3])] = &[
     ("hippopede", [0, 0, 0], [4, 0, 0]),
     ("hofstadter-q", [10, 0, 0], [0, 0, 0]),
     ("hopalong", [12, 0, 0], [0, 0, 0]),
-    ("ikeda", [8, 0, 0], [0, 0, 0]),
     ("julia", [0, 4, 0], [0, 0, 0]),
     ("julia-filled", [4, 0, 0], [0, 0, 0]),
     ("lambda-map", [4, 0, 0], [0, 0, 0]),

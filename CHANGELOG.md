@@ -5,6 +5,26 @@ project uses evidence-labeled milestones (see [ROADMAP.md](docs/ROADMAP.md)), no
 
 ## [Unreleased]
 
+## [0.5.0-alpha.22] - 2026-12-16
+
+### Fixed
+- **Ikeda stays inside the regional and interaction flash budgets:**
+  the picture fitted each frame to that frame's own extrema. The attractor
+  changes scale by about a factor of seven along the automatic tour, so a
+  compact island filled the raster. Vector and Modern measured 13 general
+  flashes per second at normal speed, and the scripted drag measured 8.
+  A fixed window on the whole walk still alternated a large orbit with that
+  island, and Linux measured 4 general flashes per second at 4x in Vector and
+  Modern. Walking only the
+  compact half still measured 6 general flashes per second at 8x in every era.
+  `crates/core/src/rooms/ikeda.rs` keeps one fixed window, x in [-1.80, 6.80]
+  and y in [-2.95, 7.45], and the automatic tour stays in the classic
+  neighborhood, from a=1, b=0.9 to a=1.01, b=0.895. The regional report
+  measures zero general and red flashes in every era through 8x. The scripted
+  drag and both beat patterns also stay inside the budget. A hand can still
+  leave the window, and the axes stay fixed so that escape is clipped. Core
+  tests lock both measurements.
+
 ## [0.5.0-alpha.21] - 2026-12-16
 
 ### Fixed
