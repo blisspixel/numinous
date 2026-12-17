@@ -2,9 +2,10 @@
 //!
 //! A square plate is driven in two mode numbers (n, m). Displacement follows
 //! Chladni's free-plate formula, cos(n pi x) cos(m pi y) - cos(m pi x) cos(n pi y).
-//! Sand settles where the plate does not move (the nodal curves). `t` walks a
-//! gallery of mode pairs; DRAG tunes n and m under the hand, and the drive tone
-//! is the same number as the figure. See `docs/ROOMS.md`.
+//! Sand settles where the plate does not move (the nodal curves). The automatic
+//! tour takes one step along the gallery of mode pairs each cycle. DRAG tunes
+//! n and m under the hand, and the drive tone is the same number as the figure.
+//! See `docs/ROOMS.md`.
 
 use std::f64::consts::PI;
 
@@ -54,6 +55,10 @@ fn displacement(x: f64, y: f64, n: u32, m: u32) -> f64 {
 }
 
 /// Ambient gallery pair selected by phase and variation.
+///
+/// The automatic tour takes one step per cycle. Walking every pair cut the
+/// plate on each step, and the wrap back to the first pair cut it again. The
+/// hand still tunes every mode.
 fn gallery_modes(t: f64, seed: u64) -> (u32, u32) {
     let len = MODE_GALLERY.len();
     let offset = if seed == 0 {
@@ -61,9 +66,8 @@ fn gallery_modes(t: f64, seed: u64) -> (u32, u32) {
     } else {
         ((seed ^ VARIATION_SALT) as usize) % len
     };
-    let u = phase_unit(t);
-    let idx = ((u * len as f64) as usize + offset) % len;
-    MODE_GALLERY[idx]
+    let step = usize::from(phase_unit(t) >= 0.5);
+    MODE_GALLERY[(offset + step) % len]
 }
 
 /// Hand-tuned integer modes. Equal indices step m up so the figure never goes blank.

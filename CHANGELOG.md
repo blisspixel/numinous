@@ -5,6 +5,8 @@ project uses evidence-labeled milestones (see [ROADMAP.md](docs/ROADMAP.md)), no
 
 ## [Unreleased]
 
+## [0.5.0-alpha.25] - 2026-12-16
+
 ### Fixed
 - **Logistic Map stays inside the regional flash budget:**
   the automatic tour glided the left edge from r = 2.5 to r = 3.5. The
@@ -15,6 +17,19 @@ project uses evidence-labeled milestones (see [ROADMAP.md](docs/ROADMAP.md)), no
   and zero red flashes. The scripted drag remains a general overage of 4.
   Dense beats and the red reading on that drag fall inside the budget. The
   hand still seeds the population. Core tests lock both measurements.
+
+## [0.5.0-alpha.24] - 2026-12-16
+
+### Fixed
+- **Chladni stays inside the regional and interaction flash budgets:**
+  the automatic tour stepped through all twelve mode pairs inside one cycle.
+  Phosphor measured 5 general flashes per second at 8x, and EightBit, Vector,
+  and Modern measured 4 at 4x and 8 at 8x. `crates/core/src/rooms/chladni.rs`
+  now takes one step per cycle, from the variation's pair to the next. On the
+  default seed that is (1, 2) then (1, 3). The regional report measures zero
+  general and red flashes in every era through 8x. The hand still tunes every
+  mode. The scripted drag and both beat patterns also stay inside the budget.
+  Core tests lock both measurements.
 
 ## [0.5.0-alpha.23] - 2026-12-16
 

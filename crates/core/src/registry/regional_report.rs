@@ -208,6 +208,46 @@ fn regional_baseline_tracks_each_era_speed_and_flash_type() {
 }
 
 #[test]
+fn chladni_tour_stays_inside_the_regional_flash_budget() {
+    let room = room_by_id("chladni").expect("room");
+    let mut captures = Era::ALL.map(|era| {
+        (
+            era,
+            RegionalFlashCapture::new(FLASH_REFERENCE.0, FLASH_REFERENCE.1).expect("raster"),
+        )
+    });
+    super::visit_era_frames(
+        room.as_ref(),
+        FLASH_REFERENCE,
+        &mut captures,
+        |capture, frame| {
+            assert!(capture.push(frame), "raster size");
+        },
+    );
+    let mut failures = Vec::new();
+    for (era, capture) in captures {
+        for step in SPEEDS {
+            let measured = capture
+                .at_step(step, crate::APP_FRAMES_PER_SECOND as usize)
+                .expect("capture");
+            let general = super::flash_overage(measured.general.rate);
+            let red = super::flash_overage(measured.red.rate);
+            if general != 0 || red != 0 {
+                failures.push(format!(
+                    "{era:?} at {step}x: general {general} (raw {}), red {red} (raw {})",
+                    measured.general.rate, measured.red.rate
+                ));
+            }
+        }
+    }
+    assert!(
+        failures.is_empty(),
+        "chladni regional flashes:\n{}",
+        failures.join("\n")
+    );
+}
+
+#[test]
 fn logistic_map_tour_stays_inside_the_regional_flash_budget() {
     let room = room_by_id("logistic-map").expect("room");
     let mut captures = Era::ALL.map(|era| {
