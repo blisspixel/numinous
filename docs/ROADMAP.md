@@ -13,9 +13,9 @@ in [history/ROADMAP_LEDGER.md](history/ROADMAP_LEDGER.md).
 
 ## Now
 
-Reviewed 2026-12-16.
+Reviewed 2026-12-17.
 
-**Current release state: 0.5.0-alpha.25, Sensory Alpha active with its exit
+**Current release state: 0.5.0-alpha.26, Sensory Alpha active with its exit
 open.** The 0.1 Public Foundation, 0.2 Flagship Proof, and 0.3 Tactile Alpha
 agent-and-machine exits are met and stay CI-locked. The package minor names
 the active milestone, not the oldest open gate. Understanding Alpha's external
@@ -232,6 +232,24 @@ Chladni left this list: the automatic tour takes one step of the mode gallery
 per cycle, from the variation's pair to the next, instead of cutting through
 every pair. The hand still tunes every mode. The regional report and the
 scripted drag and beat patterns measure zero.
+Two different facts sit inside the rooms that remain. A room already above
+3 general flashes per second at normal speed, in any listed era, is flashing
+in the picture. Holding that automatic tour still would clear the counter
+and erase the motion the room is for. Those rooms wait on a product
+decision before any further tour edit: `aizawa` (Vector and Modern),
+`duffing` (Vector and Modern), `gingerbread`, `gumowski-mira` (Vector and
+Modern), `henon-heiles` (Vector and Modern), `hopalong`, `lorenz`,
+`sinai-billiard` (Vector and Modern), `sprott`, `the-magnet` (Phosphor,
+Vector, and Modern), and `thomas` (EightBit, Vector, and Modern). Lorenz
+measures 6 in Phosphor and 13 to 14 in the other listed eras at normal
+speed. The other remaining rows are quiet at normal speed and over only on
+a faster tour: `clifford`, `dejong`, `henon`, `hofstadter-q`, `menagerie`,
+`multibrot`, `pickover`, `rossler`, `sandpile`, `sieve`, `times-tables`,
+`whispering-table`, and `zeckendorf`. Sandpile and Sieve are already over
+at 2x in some eras. Times Tables is Vector only, general rate 6 at 8x, and
+its sweep still runs from the two-times table through the four-lobe target
+at k = 5. The scripted input lookup is a separate list of 77 rooms. An
+automatic-tour change leaves those drag and beat warnings where they are.
 The [regional red room review](https://github.com/blisspixel/numinous/issues/487)
 records the earlier rates and the changes to each tour or palette.
 The [hand-input review](https://github.com/blisspixel/numinous/issues/494)
@@ -455,6 +473,15 @@ above without adding release gates or reordering **Next, in order**.
 
 One line per release; the release notes in `../CHANGELOG.md` carry the detail,
 and the owner doc carries the standing description.
+
+- **`v0.5.0-alpha.26` (2026-12-17):** Same Song Twice sings `sin(x)` and
+  `sin(9*x)`. Nine notes share every pitch. Seventeen notes split at the
+  fourth sample, where the signs are opposite. The ordinary 32-note melody
+  already differs. The roadmap names which remaining regional rooms flash
+  in the picture at normal speed, and which flash only on a faster tour.
+  The scripted input lookup stays a separate list of 77 rooms. Sensory
+  Alpha's physical exit and Understanding's qualifying study stay open.
+  See [release notes](releases/v0.5.0-alpha.26.md).
 
 - **`v0.5.0-alpha.25` (2026-12-16):** Logistic Map's automatic tour holds the
   full cascade, then takes one step into the zoomed chaos, r from 3.5 to 4.

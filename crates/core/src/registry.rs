@@ -1060,6 +1060,16 @@ mod tests {
         }
     }
 
+    #[test]
+    fn the_decisions_name_the_live_scripted_input_list() {
+        let live = super::counted(super::KNOWN_OVER_INTERACTION_FLASHES.len(), "room");
+        let phrase = format!("scripted input lookup is a separate list of {live}");
+        assert!(
+            crate::roadmap_decisions().contains(&phrase),
+            "decisions should say `{phrase}`"
+        );
+    }
+
     use crate::Era;
 
     use super::FLASH_REFERENCE;

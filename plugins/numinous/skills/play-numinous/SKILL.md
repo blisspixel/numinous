@@ -233,7 +233,8 @@ no host file is read. `family` selects `returning-home` (`full-return`,
 `a-pole`, `the-circle`, `the-bowl`), `named-sliders` (`extra-knob`,
 `live-ratio`), `overlay` (`the-parts`, `the-sum`), `euclidean` (`tresillo`,
 `three-against-five`), `two-voices` (`closing-voices`, `shorter-window`,
-`wandering-voices`), or `notes` (`major-triad`, `octave-climb`).
+`wandering-voices`), `notes` (`major-triad`, `octave-climb`), or
+`sampling` (`same-song`).
 `open_creation` also accepts those ids directly.
 
 A formula may name extra knobs besides `a`; each is a slider with a value and a

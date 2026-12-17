@@ -261,6 +261,8 @@ fn packaged_player_docs_name_creation_next() {
                 && flattened.contains("notes")
                 && flattened.contains("major-triad")
                 && flattened.contains("octave-climb")
+                && flattened.contains("sampling")
+                && flattened.contains("same-song")
                 && flattened.contains("note(")
                 && flattened.contains("pattern")
                 && flattened.contains("grid")
@@ -3395,6 +3397,83 @@ fn named_pitches_plot_save_and_follow_next() {
         forked["result"]["structuredContent"]["expression"],
         "note(\"c e g\")"
     );
+}
+
+#[test]
+fn same_song_lists_and_opens_by_id() {
+    let listed = call(
+        "plot_expression",
+        json!({"list_experiments": true, "family": "sampling"}),
+    );
+    assert_eq!(listed["result"]["isError"], false, "{listed}");
+    let listed = &listed["result"]["structuredContent"];
+    assert_eq!(listed["family"], "sampling");
+    assert_eq!(listed["experimentCount"], 1);
+    assert!(
+        listed["experiments"][0]["invitation"]
+            .as_str()
+            .expect("invitation")
+            .contains("nine")
+    );
+    let opened = call(
+        "open_creation",
+        listed["experiments"][0]["next"]["arguments"].clone(),
+    );
+    assert_eq!(opened["result"]["isError"], false, "{opened}");
+    assert_eq!(
+        opened["result"]["structuredContent"]["title"],
+        "Same song twice"
+    );
+    assert_eq!(
+        opened["result"]["structuredContent"]["expression"],
+        "sin(x) & sin(9*x)"
+    );
+    assert_eq!(
+        opened["result"]["structuredContent"]["next"]["tool"],
+        "fork_creation"
+    );
+}
+
+#[test]
+fn open_creation_names_every_bundled_experiment() {
+    let listed = handle_request(&json!({"jsonrpc":"2.0","id":2,"method":"tools/list"}))
+        .expect("tools/list must respond");
+    let tools = listed["result"]["tools"].as_array().expect("tools");
+    let open = tools
+        .iter()
+        .find(|tool| tool["name"] == "open_creation")
+        .expect("open_creation");
+    let description = open["description"].as_str().expect("description");
+    for experiment in numinous_core::STUDIO_EXPERIMENTS {
+        assert!(
+            description.contains(experiment.id),
+            "open_creation omits {}",
+            experiment.id
+        );
+    }
+    let plot = tools
+        .iter()
+        .find(|tool| tool["name"] == "plot_expression")
+        .expect("plot_expression");
+    let families = plot["inputSchema"]["properties"]["family"]["enum"]
+        .as_array()
+        .expect("family enum");
+    let names: Vec<&str> = families.iter().filter_map(|value| value.as_str()).collect();
+    for experiment in numinous_core::STUDIO_EXPERIMENTS {
+        assert!(
+            names.contains(&experiment.family),
+            "family enum omits {}",
+            experiment.family
+        );
+    }
+    for name in &names {
+        assert!(
+            numinous_core::STUDIO_EXPERIMENTS
+                .iter()
+                .any(|experiment| experiment.family == *name),
+            "family enum names unknown {name}"
+        );
+    }
 }
 
 #[test]

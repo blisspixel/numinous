@@ -5,6 +5,33 @@ project uses evidence-labeled milestones (see [ROADMAP.md](docs/ROADMAP.md)), no
 
 ## [Unreleased]
 
+## [0.5.0-alpha.26] - 2026-12-17
+
+### Added
+- **Same Song Twice:** Studio family `sampling`, capsule `same-song`.
+  `sin(x)` and `sin(9*x)` share every sample on nine notes from 0 through
+  one full turn. Seventeen notes put the fourth sample at `3*pi/8`, where
+  the readings have equal size and opposite sign. The ordinary 32-note
+  melody already differs. Sing nine, then seventeen. The sample list is
+  the agreement. The formulas stay different curves. Core tests lock the
+  analytic samples and the sung pitches. WAV mixes both graphs. MIDI keeps
+  the first curve. Each voice still uses its own height map. CLI
+  `numinous sing same-song --notes 9` uses that capsule's window.
+
+### Changed
+- **The flash decision names two remaining facts:** rooms already above 3
+  general flashes per second at normal speed, in any listed era, wait on a
+  product decision before any further tour edit. The other remaining
+  regional rows are quiet at normal speed and over only on a faster tour.
+  The scripted input lookup stays a separate list of 77 rooms. An
+  automatic-tour change leaves those drag and beat warnings where they are.
+- **Quality and build job budgets are 45 minutes:** the alpha.25 pull
+  request finished those jobs in 29 minutes. The next run cancelled the
+  quality job during the last MCP listen projection, after the core tests
+  had passed, and cancelled the macOS build during the locked build after
+  its workspace tests had passed. The 80 percent coverage gate and the
+  30 minute package cap are unchanged.
+
 ## [0.5.0-alpha.25] - 2026-12-16
 
 ### Fixed

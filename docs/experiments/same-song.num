@@ -1,0 +1,9 @@
+NUMINOUS_STUDIO 7
+kind=program
+expr=sin(x)
+expr=sin(9*x)
+xmin=0
+xmax=6.283185307179586
+a=1
+scale=continuous
+title=Same song twice

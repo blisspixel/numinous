@@ -118,6 +118,7 @@ and suggested changes.
 | [Euclidean rhythms](experiments/euclidean.md) | `euclidean` | `tresillo`, `three-against-five` |
 | [Two voices](experiments/two-voices.md) | `two-voices` | `closing-voices`, `shorter-window`, `wandering-voices` |
 | [Named pitches](experiments/notes.md) | `notes` | `major-triad`, `octave-climb` |
+| [Sampling](experiments/sampling.md) | `sampling` | `same-song` |
 
 ## Shipped formula vocabulary
 

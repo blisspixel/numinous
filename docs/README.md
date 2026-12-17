@@ -5,7 +5,7 @@ The map of the docs. Use the reading paths to find your way in, and the
 doc that owns it, and every other doc links to that home rather than restating
 it. If you find yourself duplicating a concept, stop and link instead.
 
-**Status:** 0.5.0-alpha.25. The 0.1 Public Foundation, 0.2 Flagship Proof, and
+**Status:** 0.5.0-alpha.26. The 0.1 Public Foundation, 0.2 Flagship Proof, and
 0.3 Tactile Alpha agent-and-machine exits are met. Sensory Alpha is the
 active line, with its machine qualification still open. Understanding Alpha's
 qualifying study remains open independently. Human playtests are optional. The headless core, CLI, MCP
@@ -125,9 +125,10 @@ Designed, and Hypothesis have the meanings defined in [RESEARCH.md](RESEARCH.md)
   Lissajous ratio), [Overlay](experiments/overlay.md) (two graphs, then their
   sum), [Euclidean rhythms](experiments/euclidean.md) (three onsets on eight
   steps, then three against five), [Two voices](experiments/two-voices.md) (the
-  oscillators of a closing path and a wandering one), and
+  oscillators of a closing path and a wandering one),
   [Named pitches](experiments/notes.md) (a major triad and a climb to the
-  octave).
+  octave), and [Sampling](experiments/sampling.md) (`sin(x)` and `sin(9*x)`
+  share nine notes, then split when you sing seventeen).
 - [ROUTE_LAB.md](ROUTE_LAB.md) the playable delivery experiment: random maps,
   start/end search, shared shortest-path and exact-tour solvers, native
   network authoring, portable route creations, and kept questions, with
