@@ -1200,6 +1200,15 @@ report measures zero general and red flashes in every era through 8x. The
 scripted drag still switches maps as the hand moves, and the interaction
 lookup keeps that general overage of 8.
 
+Chladni was on that brightness list in every era. Phosphor measured 5 general
+flashes per second at 8x, and EightBit, Vector, and Modern measured 4 at 4x
+and 8 at 8x. The automatic tour stepped through all twelve mode pairs inside
+one cycle. It now takes one step per cycle, from the variation's pair to the
+next pair. On the default seed that is (1, 2) then (1, 3). The regional
+report measures zero general and red flashes in every era through 8x. The
+scripted drag and both beat patterns also stay inside the budget. The hand
+still tunes every mode.
+
 To reproduce the comparison, run the following at each revision and keep
 the resulting `.agent/qol/regional-flash.csv` from each checkout. Match rows
 by room, era and speed. Each row reports both peak counts and their locations.

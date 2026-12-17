@@ -5,6 +5,19 @@ project uses evidence-labeled milestones (see [ROADMAP.md](docs/ROADMAP.md)), no
 
 ## [Unreleased]
 
+## [0.5.0-alpha.24] - 2026-12-16
+
+### Fixed
+- **Chladni stays inside the regional and interaction flash budgets:**
+  the automatic tour stepped through all twelve mode pairs inside one cycle.
+  Phosphor measured 5 general flashes per second at 8x, and EightBit, Vector,
+  and Modern measured 4 at 4x and 8 at 8x. `crates/core/src/rooms/chladni.rs`
+  now takes one step per cycle, from the variation's pair to the next. On the
+  default seed that is (1, 2) then (1, 3). The regional report measures zero
+  general and red flashes in every era through 8x. The hand still tunes every
+  mode. The scripted drag and both beat patterns also stay inside the budget.
+  Core tests lock both measurements.
+
 ## [0.5.0-alpha.23] - 2026-12-16
 
 ### Fixed
