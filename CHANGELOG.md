@@ -5,6 +5,17 @@ project uses evidence-labeled milestones (see [ROADMAP.md](docs/ROADMAP.md)), no
 
 ## [Unreleased]
 
+### Added
+- **Same Song Twice:** Studio family `sampling`, capsule `same-song`.
+  `sin(x)` and `sin(9*x)` share every sample on nine notes from 0 through
+  one full turn. Seventeen notes put the fourth sample at `3*pi/8`, where
+  the readings have equal size and opposite sign. The ordinary 32-note
+  melody already differs. Sing nine, then seventeen. The sample list is
+  the agreement. The formulas stay different curves. Core tests lock the
+  analytic samples and the sung pitches. WAV mixes both graphs. MIDI keeps
+  the first curve. Each voice still uses its own height map. CLI
+  `numinous sing same-song --notes 9` uses that capsule's window.
+
 ## [0.5.0-alpha.25] - 2026-12-16
 
 ### Fixed

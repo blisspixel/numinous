@@ -271,6 +271,7 @@ Pass a `family` with `list_experiments: true` to narrow the list:
 | `euclidean` | `tresillo`, `three-against-five` |
 | `two-voices` | `closing-voices`, `shorter-window`, `wandering-voices` |
 | `notes` | `major-triad`, `octave-climb` |
+| `sampling` | `same-song` |
 
 Try `euclid(3,8)`, `pat(x..x..x.)`, or `note("c e g")`. An integer 0/1 window
 reports `pattern` as tracker text and `grid` as a numbered step grid:

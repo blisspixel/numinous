@@ -125,9 +125,10 @@ Designed, and Hypothesis have the meanings defined in [RESEARCH.md](RESEARCH.md)
   Lissajous ratio), [Overlay](experiments/overlay.md) (two graphs, then their
   sum), [Euclidean rhythms](experiments/euclidean.md) (three onsets on eight
   steps, then three against five), [Two voices](experiments/two-voices.md) (the
-  oscillators of a closing path and a wandering one), and
+  oscillators of a closing path and a wandering one),
   [Named pitches](experiments/notes.md) (a major triad and a climb to the
-  octave).
+  octave), and [Sampling](experiments/sampling.md) (`sin(x)` and `sin(9*x)`
+  share nine notes, then split when you sing seventeen).
 - [ROUTE_LAB.md](ROUTE_LAB.md) the playable delivery experiment: random maps,
   start/end search, shared shortest-path and exact-tour solvers, native
   network authoring, portable route creations, and kept questions, with

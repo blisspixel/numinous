@@ -668,7 +668,8 @@ enum Command {
         /// another-ratio, circle-to-ellipse, uniform-circle, simple-zero,
         /// a-pole, the-circle, the-bowl, extra-knob, live-ratio, the-parts,
         /// the-sum, tresillo, three-against-five, closing-voices,
-        /// shorter-window, wandering-voices).
+        /// shorter-window, wandering-voices, major-triad, octave-climb,
+        /// same-song).
         input: String,
         /// Plot width in columns.
         #[arg(long, default_value_t = 72)]
@@ -726,7 +727,7 @@ enum Command {
     /// Sing a function: turn y = f(x) into a melody and write WAV, MIDI, or MusicXML.
     /// Height and phase fields sing along the real axis; zero stays silent.
     Sing {
-        /// The same Studio expression grammar, a .num file path, or a numinous:// link.
+        /// Studio expression, .num path, numinous:// link, or bundled experiment id.
         expr: String,
         /// Left edge of the x range (default -tau; a Studio input supplies its own).
         #[arg(long)]

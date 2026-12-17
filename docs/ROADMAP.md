@@ -232,6 +232,24 @@ Chladni left this list: the automatic tour takes one step of the mode gallery
 per cycle, from the variation's pair to the next, instead of cutting through
 every pair. The hand still tunes every mode. The regional report and the
 scripted drag and beat patterns measure zero.
+Two different facts sit inside the rooms that remain. A room already above
+3 general flashes per second at normal speed, in any listed era, is flashing
+in the picture. Holding that automatic tour still would clear the counter
+and erase the motion the room is for. Those rooms wait on a product
+decision before any further tour edit: `aizawa` (Vector and Modern),
+`duffing` (Vector and Modern), `gingerbread`, `gumowski-mira` (Vector and
+Modern), `henon-heiles` (Vector and Modern), `hopalong`, `lorenz`,
+`sinai-billiard` (Vector and Modern), `sprott`, `the-magnet` (Phosphor,
+Vector, and Modern), and `thomas` (EightBit, Vector, and Modern). Lorenz
+measures 6 in Phosphor and 13 to 14 in the other listed eras at normal
+speed. The other remaining rows are quiet at normal speed and over only on
+a faster tour: `clifford`, `dejong`, `henon`, `hofstadter-q`, `menagerie`,
+`multibrot`, `pickover`, `rossler`, `sandpile`, `sieve`, `times-tables`,
+`whispering-table`, and `zeckendorf`. Sandpile and Sieve are already over
+at 2x in some eras. Times Tables is Vector only, general rate 6 at 8x, and
+its sweep still runs from the two-times table through the four-lobe target
+at k = 5. The scripted input lookup is a separate list of 77 rooms. An
+automatic-tour change leaves those drag and beat warnings where they are.
 The [regional red room review](https://github.com/blisspixel/numinous/issues/487)
 records the earlier rates and the changes to each tour or palette.
 The [hand-input review](https://github.com/blisspixel/numinous/issues/494)

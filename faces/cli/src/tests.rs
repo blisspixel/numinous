@@ -4951,7 +4951,26 @@ fn named_pitches_plot_save_and_open() {
     assert!(listed.contains("title=A major triad"), "{listed}");
     let climb = super::open_studio_report("octave-climb", 32, 10).expect("climb");
     assert!(climb.contains("title=An octave climb"), "{climb}");
+    let same_song = super::open_studio_report("same-song", 32, 10).expect("same-song");
+    assert!(same_song.contains("title=Same song twice"), "{same_song}");
+    assert!(same_song.contains("sin(x)"), "{same_song}");
+    assert!(same_song.contains("sin(9*x)"), "{same_song}");
     let _ = std::fs::remove_file(&path);
+    let (source, xmin, xmax, a, scale, sliders, reading) =
+        super::resolve_sing_input("same-song", None, None, None).expect("sing id");
+    assert_eq!(source, "sin(x) & sin(9*x)");
+    assert_eq!(xmin, 0.0);
+    assert!((xmax - std::f64::consts::TAU).abs() < 1e-12);
+    let (wav, midi) =
+        super::overlay_or_graph_melody(&source, xmin, xmax, 9, a, scale, &sliders, reading)
+            .expect("nine notes");
+    assert_eq!(wav.notes.len(), 18);
+    assert!(
+        wav.notes
+            .chunks(2)
+            .all(|pair| { pair.len() == 2 && (pair[0].freq - pair[1].freq).abs() < 1e-3 })
+    );
+    assert_eq!(midi.notes.len(), 9);
 }
 
 #[test]

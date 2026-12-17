@@ -272,6 +272,13 @@ pub const STUDIO_EXPERIMENTS: &[StudioExperiment] = &[
         invitation: "The last pitch is an octave above the first. Does the climb feel like a return?",
         num_file: include_str!("../../../docs/experiments/octave-climb.num"),
     },
+    StudioExperiment {
+        id: "same-song",
+        family: "sampling",
+        title: "Same song twice",
+        invitation: "Sing nine notes: both curves share every one. Then sing seventeen. Which curve is the fourth note?",
+        num_file: include_str!("../../../docs/experiments/same-song.num"),
+    },
 ];
 
 /// Look up a bundled experiment by id, or by `experiment:<id>`.
@@ -4844,7 +4851,7 @@ mod tests {
 
     #[test]
     fn bundled_studio_experiments_parse_keep_lineage_and_open_by_id() {
-        assert_eq!(STUDIO_EXPERIMENTS.len(), 21);
+        assert_eq!(STUDIO_EXPERIMENTS.len(), 22);
         let full = studio_experiment("full-return").expect("full-return");
         assert_eq!(full.title(), Some("A full return"));
         assert_eq!(full.kind(), StudioKind::Parametric);
@@ -4955,6 +4962,8 @@ mod tests {
         let climb = studio_experiment("octave-climb").expect("octave-climb");
         assert_eq!(climb.source(), "note(\"c e g c5\")");
         assert_eq!((climb.xmin(), climb.xmax()), (0.0, 4.0));
+        let sampling = studio_experiments_in(Some("sampling")).expect("sampling family");
+        assert_eq!(sampling.len(), 1);
         let child = against.fork(None, Some("Remix"), None).expect("fork");
         assert_eq!(child.kind(), StudioKind::Program);
         assert_eq!(child.editor_source(), "euclid(3,8) & euclid(5,8)");
@@ -5095,6 +5104,96 @@ mod tests {
         assert!(!is_returning_home_transfer(&edited));
         assert!(adjacent_construction_creation(&edited, 1).is_none());
         assert!(adjacent_construction_creation(&edited, -1).is_none());
+    }
+
+    #[test]
+    fn same_song_twice_shares_nine_notes_and_splits_at_the_probe() {
+        let song = studio_experiment("same-song").expect("same-song");
+        assert_eq!(song.title(), Some("Same song twice"));
+        assert_eq!(song.kind(), StudioKind::Program);
+        assert_eq!(song.editor_source(), "sin(x) & sin(9*x)");
+        assert_eq!(song.xmin(), 0.0);
+        assert!((song.xmax() - std::f64::consts::TAU).abs() < 1e-12);
+        let meta = studio_experiment_meta("same-song").expect("meta");
+        assert_eq!(meta.family, "sampling");
+        assert!(meta.invitation.contains("nine"));
+        assert!(meta.invitation.contains("seventeen"));
+        assert!(meta.invitation.contains("fourth"));
+        assert!(adjacent_studio_experiment("same-song", 1).is_none());
+        assert!(adjacent_studio_experiment("same-song", -1).is_none());
+        // sin(x) carries no factor of pi, so the oscillator reading abstains.
+        // The lesson is the sample list.
+        assert!(matches!(
+            crate::PathClosure::of(&song),
+            crate::PathClosure::Graph
+        ));
+
+        let slow = parse("sin(x)").expect("sin");
+        let fast = parse("sin(9*x)").expect("sin9");
+        for k in 0..=8 {
+            let x = std::f64::consts::PI * f64::from(k) / 4.0;
+            let slow_y = eval(&slow, x, 1.0);
+            let fast_y = eval(&fast, x, 1.0);
+            assert!((slow_y - x.sin()).abs() < 1e-12, "sin grid {k}: {slow_y}");
+            assert!(
+                (fast_y - (9.0 * x).sin()).abs() < 1e-12,
+                "sin9 grid {k}: {fast_y}"
+            );
+            assert!(
+                (slow_y - fast_y).abs() < 1e-9,
+                "shared sample {k}: {slow_y} vs {fast_y}"
+            );
+        }
+        let probe_x = 3.0 * std::f64::consts::PI / 8.0;
+        let probe_slow = eval(&slow, probe_x, 1.0);
+        let probe_fast = eval(&fast, probe_x, 1.0);
+        assert!(probe_slow > 0.9, "{probe_slow}");
+        assert!(probe_fast < -0.9, "{probe_fast}");
+        assert!((probe_slow + probe_fast).abs() < 1e-9);
+
+        let nine = song.to_melody(9);
+        assert_eq!(nine.notes.len(), 18);
+        for pair in nine.notes.chunks(2) {
+            assert_eq!(pair.len(), 2);
+            assert_eq!(pair[0].start, pair[1].start);
+            assert_eq!(pair[0].dur, pair[1].dur);
+            assert!(
+                (pair[0].freq - pair[1].freq).abs() < 1e-3,
+                "nine-note pair {} vs {}",
+                pair[0].freq,
+                pair[1].freq
+            );
+        }
+
+        let denom = 16.0;
+        let sampled = song.xmin() + (song.xmax() - song.xmin()) * 3.0 / denom;
+        assert!((sampled - probe_x).abs() < 1e-9);
+        let lead = to_melody(&slow, song.xmin(), song.xmax(), 17, song.a());
+        let seventeen = song.to_melody(17);
+        assert_eq!(seventeen.notes.len(), 34);
+        let heard = &seventeen.notes[6];
+        let other = &seventeen.notes[7];
+        assert_eq!(heard.start, other.start);
+        assert!((heard.freq - lead.notes[3].freq).abs() < 1e-3);
+        assert!(
+            heard.freq > other.freq + 100.0,
+            "probe pitches {} and {}",
+            heard.freq,
+            other.freq
+        );
+        let midi = song.to_midi_melody(17);
+        assert_eq!(midi.notes.len(), 17);
+        assert!((midi.notes[3].freq - lead.notes[3].freq).abs() < 1e-3);
+
+        let ordinary = song.to_melody(crate::DEFAULT_MELODY_NOTES);
+        assert_eq!(crate::DEFAULT_MELODY_NOTES, 32);
+        assert!(
+            ordinary
+                .notes
+                .chunks(2)
+                .any(|pair| pair.len() == 2 && (pair[0].freq - pair[1].freq).abs() > 1.0),
+            "the default 32-note melody already separates the curves"
+        );
     }
 
     fn at(source: &str, x: f64) -> f64 {
