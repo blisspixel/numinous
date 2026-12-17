@@ -1180,11 +1180,16 @@ Ikeda was on that brightness list in every era, including 13 general flashes
 per second in Vector and Modern at normal speed. The map's attractor changes
 scale by about a factor of seven along the automatic tour, and each frame
 was fitted to its own extrema, so a compact island filled the raster. The
-projection now keeps one window, x in [-1.80, 6.80] and y in [-2.95, 7.45].
-On the regional report the room measures zero general and red flashes in
-every era through 8x. The scripted drag and both beat patterns also stay
-inside the budget. A hand can still leave the window. The axes stay fixed,
-so that escape is clipped.
+first half of that walk alternates a large orbit with a compact island, and
+Linux measured 4 general flashes per second at 4x in Vector and Modern from
+that alternation. Walking the compact half through the far end still measured
+6 general flashes per second at 8x in every era. The automatic tour now stays
+in the classic neighborhood, from a=1, b=0.9 to a=1.01, b=0.895. The
+projection keeps one window, x in [-1.80, 6.80] and y in [-2.95, 7.45]. On
+the regional report the room measures zero general and red flashes in every
+era through 8x. The scripted drag and both beat patterns also stay inside
+the budget. A hand can still leave the window. The axes stay fixed, so that
+escape is clipped.
 
 To reproduce the comparison, run the following at each revision and keep
 the resulting `.agent/qol/regional-flash.csv` from each checkout. Match rows
