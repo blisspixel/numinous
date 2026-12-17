@@ -18,6 +18,13 @@ project uses evidence-labeled milestones (see [ROADMAP.md](docs/ROADMAP.md)), no
   Dense beats and the red reading on that drag fall inside the budget. The
   hand still seeds the population. Core tests lock both measurements.
 
+### Changed
+- **Coverage job budget is 60 minutes:** the instrumented workspace was
+  still inside the Logistic Map interaction lock when the 30 minute job
+  clock cancelled the run, twice. The 80 percent line-coverage gate is
+  unchanged. Nightly already allows 60 minutes for the same flash
+  measurements.
+
 ## [0.5.0-alpha.24] - 2026-12-16
 
 ### Fixed
