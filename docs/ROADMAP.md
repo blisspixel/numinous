@@ -13,9 +13,9 @@ in [history/ROADMAP_LEDGER.md](history/ROADMAP_LEDGER.md).
 
 ## Now
 
-Reviewed 2026-12-16.
+Reviewed 2026-12-17.
 
-**Current release state: 0.5.0-alpha.25, Sensory Alpha active with its exit
+**Current release state: 0.5.0-alpha.26, Sensory Alpha active with its exit
 open.** The 0.1 Public Foundation, 0.2 Flagship Proof, and 0.3 Tactile Alpha
 agent-and-machine exits are met and stay CI-locked. The package minor names
 the active milestone, not the oldest open gate. Understanding Alpha's external
@@ -473,6 +473,15 @@ above without adding release gates or reordering **Next, in order**.
 
 One line per release; the release notes in `../CHANGELOG.md` carry the detail,
 and the owner doc carries the standing description.
+
+- **`v0.5.0-alpha.26` (2026-12-17):** Same Song Twice sings `sin(x)` and
+  `sin(9*x)`. Nine notes share every pitch. Seventeen notes split at the
+  fourth sample, where the signs are opposite. The ordinary 32-note melody
+  already differs. The roadmap names which remaining regional rooms flash
+  in the picture at normal speed, and which flash only on a faster tour.
+  The scripted input lookup stays a separate list of 77 rooms. Sensory
+  Alpha's physical exit and Understanding's qualifying study stay open.
+  See [release notes](releases/v0.5.0-alpha.26.md).
 
 - **`v0.5.0-alpha.25` (2026-12-16):** Logistic Map's automatic tour holds the
   full cascade, then takes one step into the zoomed chaos, r from 3.5 to 4.

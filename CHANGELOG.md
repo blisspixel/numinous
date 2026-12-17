@@ -5,6 +5,8 @@ project uses evidence-labeled milestones (see [ROADMAP.md](docs/ROADMAP.md)), no
 
 ## [Unreleased]
 
+## [0.5.0-alpha.26] - 2026-12-17
+
 ### Added
 - **Same Song Twice:** Studio family `sampling`, capsule `same-song`.
   `sin(x)` and `sin(9*x)` share every sample on nine notes from 0 through
@@ -15,6 +17,14 @@ project uses evidence-labeled milestones (see [ROADMAP.md](docs/ROADMAP.md)), no
   analytic samples and the sung pitches. WAV mixes both graphs. MIDI keeps
   the first curve. Each voice still uses its own height map. CLI
   `numinous sing same-song --notes 9` uses that capsule's window.
+
+### Changed
+- **The flash decision names two remaining facts:** rooms already above 3
+  general flashes per second at normal speed, in any listed era, wait on a
+  product decision before any further tour edit. The other remaining
+  regional rows are quiet at normal speed and over only on a faster tour.
+  The scripted input lookup stays a separate list of 77 rooms. An
+  automatic-tour change leaves those drag and beat warnings where they are.
 
 ## [0.5.0-alpha.25] - 2026-12-16
 
