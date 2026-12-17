@@ -80,15 +80,17 @@ impl C {
     }
 }
 
-fn map_index(t: f64, hand: Option<(f64, f64)>, seed: u64) -> usize {
+fn map_index(_t: f64, hand: Option<(f64, f64)>, seed: u64) -> usize {
     if let Some((x, _)) = hand {
         ((x * MAPS.len() as f64) as usize).min(MAPS.len() - 1)
     } else {
-        let base = (phase_unit(t) * (MAPS.len() - 1) as f64).round() as usize;
+        // The automatic tour holds one map. Stepping the rack inside the cycle
+        // cut the picture several times, and the wrap back to the first map
+        // cut it again. The hand still picks every map.
         if seed == 0 {
-            base
+            1
         } else {
-            (base + (seed % MAPS.len() as u64) as usize) % MAPS.len()
+            (seed % MAPS.len() as u64) as usize
         }
     }
 }
@@ -102,7 +104,7 @@ fn c_param(t: f64, hand: Option<(f64, f64)>) -> C {
     } else {
         C {
             re: -0.4 + phase_unit(t) * 0.3,
-            im: 0.6 * (phase_unit(t) * PI * 2.0).sin(),
+            im: -0.6 + phase_unit(t) * 1.2,
         }
     }
 }
