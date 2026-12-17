@@ -11,7 +11,10 @@ jobs:
   quality:
     name: fmt + clippy + test
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    # The alpha.25 pull request finished this job in 29 minutes. The next
+    # run was still inside the last MCP listen projection, after 3404 core
+    # tests had passed, when the 30 minute clock fired.
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -247,7 +250,10 @@ jobs:
       matrix:
         os: [ubuntu-24.04, macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    # A green macOS build finished in 30 minutes. The next macOS run had
+    # passed its workspace tests and was inside the locked build when the
+    # same clock fired. Windows completed the whole job in 29 minutes.
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

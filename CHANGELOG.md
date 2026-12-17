@@ -25,6 +25,12 @@ project uses evidence-labeled milestones (see [ROADMAP.md](docs/ROADMAP.md)), no
   regional rows are quiet at normal speed and over only on a faster tour.
   The scripted input lookup stays a separate list of 77 rooms. An
   automatic-tour change leaves those drag and beat warnings where they are.
+- **Quality and build job budgets are 45 minutes:** the alpha.25 pull
+  request finished those jobs in 29 minutes. The next run cancelled the
+  quality job during the last MCP listen projection, after the core tests
+  had passed, and cancelled the macOS build during the locked build after
+  its workspace tests had passed. The 80 percent coverage gate and the
+  30 minute package cap are unchanged.
 
 ## [0.5.0-alpha.25] - 2026-12-16
 
