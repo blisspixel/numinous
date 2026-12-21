@@ -535,6 +535,10 @@ impl StudioScale {
     }
 }
 
+/// Note surfaced when a parametric remix shares its parent's sung `y(t)`.
+pub const PARAMETRIC_SONG_UNCHANGED_NOTE: &str =
+    "note: y(t) is unchanged from the parent, so the song is the same";
+
 /// A shareable Studio program plus its viewing parameters. The second capsule
 /// version adds identity: an optional title, author, Visual Era, and parent
 /// link. The third adds one paired parametric form and a stored pitch map.
@@ -1051,6 +1055,59 @@ impl StudioCreation {
     #[must_use]
     pub fn second_source(&self) -> Option<&str> {
         self.second_source.as_deref()
+    }
+
+    /// Whether `self` and `parent` are parametric creations whose sung
+    /// `y(t)` melody inputs (`y(t)`, `scale`, domain, `a`, and sliders) match.
+    #[must_use]
+    pub fn parametric_song_unchanged_from(&self, parent: &Self) -> bool {
+        self.kind() == StudioKind::Parametric
+            && parent.kind() == StudioKind::Parametric
+            && self.second_source() == parent.second_source()
+            && self.scale == parent.scale
+            && self.xmin.to_bits() == parent.xmin.to_bits()
+            && self.xmax.to_bits() == parent.xmax.to_bits()
+            && self.a.to_bits() == parent.a.to_bits()
+            && self.sliders == parent.sliders
+    }
+
+    /// Whether this parametric creation records a parent link whose sung
+    /// `y(t)` melody inputs match its own.
+    #[must_use]
+    pub fn parametric_parent_song_unchanged(&self) -> bool {
+        self.parametric_parent_song_unchanged_with(
+            self.xmin,
+            self.xmax,
+            self.a,
+            self.scale,
+            &self.sliders,
+        )
+    }
+
+    /// Whether this parametric creation with effective melody settings matches
+    /// its recorded parent link (`y(t)`, `scale`, domain, `a`, and sliders).
+    #[must_use]
+    pub fn parametric_parent_song_unchanged_with(
+        &self,
+        xmin: f64,
+        xmax: f64,
+        a: f64,
+        scale: StudioScale,
+        sliders: &[crate::slider::StudioSlider],
+    ) -> bool {
+        if self.kind() != StudioKind::Parametric {
+            return false;
+        }
+        let Some(parent) = self.descends().and_then(|link| Self::from_link(link).ok()) else {
+            return false;
+        };
+        parent.kind() == StudioKind::Parametric
+            && self.second_source() == parent.second_source()
+            && scale == parent.scale
+            && xmin.to_bits() == parent.xmin.to_bits()
+            && xmax.to_bits() == parent.xmax.to_bits()
+            && a.to_bits() == parent.a.to_bits()
+            && sliders == parent.sliders.as_slice()
     }
 
     /// Graph expressions in an overlay program, first-seen order. Empty when
@@ -7271,5 +7328,39 @@ mod tests {
             super::PROGRAM_MARKS[1],
             plot.text
         );
+    }
+
+    #[test]
+    fn parametric_song_unchanged_tracks_y_scale_domain_and_sliders() {
+        let parent = studio_experiment("circle-to-ellipse").expect("circle-to-ellipse");
+        let unchanged_x = parent
+            .fork_parametric(Some("a*cos(3*t)"), Some("sin(t)"), None, None)
+            .expect("x-only remix");
+        assert!(unchanged_x.parametric_song_unchanged_from(&parent));
+        assert!(unchanged_x.parametric_parent_song_unchanged());
+        assert!(!unchanged_x.parametric_parent_song_unchanged_with(
+            unchanged_x.xmin(),
+            unchanged_x.xmax(),
+            unchanged_x.a(),
+            StudioScale::Major,
+            unchanged_x.sliders(),
+        ));
+
+        let changed_y = parent
+            .fork_parametric(Some("a*cos(t)"), Some("sin(2*t)"), None, None)
+            .expect("changed y remix");
+        assert!(!changed_y.parametric_song_unchanged_from(&parent));
+        assert!(!changed_y.parametric_parent_song_unchanged());
+
+        let changed_scale = unchanged_x.clone().with_scale(StudioScale::Major);
+        assert!(!changed_scale.parametric_song_unchanged_from(&parent));
+        assert!(!changed_scale.parametric_parent_song_unchanged());
+
+        let graph = StudioCreation::new("sin(x)", -3.0, 3.0, 1.0).expect("graph");
+        let graph_fork = graph
+            .fork(Some("sin(2*x)"), None, None)
+            .expect("graph fork");
+        assert!(!graph_fork.parametric_song_unchanged_from(&graph));
+        assert!(!graph_fork.parametric_parent_song_unchanged());
     }
 }

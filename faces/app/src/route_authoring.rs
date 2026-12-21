@@ -91,6 +91,7 @@ pub enum Action {
     Later,
     Nearest,
     Shorter,
+    ToggleDiscovery,
     Undo,
     Search,
     SearchStart(i32),
@@ -165,6 +166,7 @@ pub struct Panel {
     pointer: bool,
     received: Option<numinous_core::ProjectDocument>,
     received_kept: bool,
+    discovery: bool,
     pub shared_path: Option<String>,
     question_text: std::cell::RefCell<Option<QuestionText>>,
 }
@@ -209,6 +211,7 @@ impl Panel {
             pointer: false,
             received: None,
             received_kept: false,
+            discovery: false,
             shared_path: None,
             question_text: std::cell::RefCell::new(None),
         }
@@ -366,12 +369,17 @@ impl Panel {
                     ("MAX COST +", Action::RandomCost(1)),
                     ("NEW RANDOM", Action::NewRandomMap),
                 ],
-                Page::View => vec![
-                    ("UNDO", Action::Undo),
-                    ("BASELINE", Action::Reset),
-                    ("NEAREST", Action::Nearest),
-                    ("USE SHORTER", Action::Shorter),
-                ],
+                Page::View => {
+                    let mut items = vec![("UNDO", Action::Undo), ("BASELINE", Action::Reset)];
+                    if self.discovery {
+                        items.push(("REVEAL STUDY", Action::ToggleDiscovery));
+                    } else {
+                        items.push(("NEAREST", Action::Nearest));
+                        items.push(("USE SHORTER", Action::Shorter));
+                        items.push(("DISCOVERY", Action::ToggleDiscovery));
+                    }
+                    items
+                }
                 Page::Roads => vec![
                     ("ROAD <", Action::Previous),
                     ("ROAD >", Action::Next),
@@ -398,15 +406,24 @@ impl Panel {
                     ("SET DEPOT", Action::Depot),
                     ("UNDO", Action::Undo),
                 ],
-                Page::Order => vec![
-                    ("STOP <", Action::Previous),
-                    ("STOP >", Action::Next),
-                    ("EARLIER", Action::Earlier),
-                    ("LATER", Action::Later),
-                    ("NEAREST", Action::Nearest),
-                    ("USE SHORTER", Action::Shorter),
-                    ("UNDO", Action::Undo),
-                ],
+                Page::Order => {
+                    let mut items = vec![
+                        ("STOP <", Action::Previous),
+                        ("STOP >", Action::Next),
+                        ("EARLIER", Action::Earlier),
+                        ("LATER", Action::Later),
+                    ];
+                    if self.discovery {
+                        items.push(("UNDO", Action::Undo));
+                        items.push(("REVEAL STUDY", Action::ToggleDiscovery));
+                    } else {
+                        items.push(("NEAREST", Action::Nearest));
+                        items.push(("USE SHORTER", Action::Shorter));
+                        items.push(("UNDO", Action::Undo));
+                        items.push(("DISCOVERY", Action::ToggleDiscovery));
+                    }
+                    items
+                }
                 Page::Search => vec![
                     ("START <", Action::SearchStart(-1)),
                     ("START >", Action::SearchStart(1)),
@@ -767,6 +784,20 @@ impl Panel {
                     self.order = destination;
                 }
             }
+            Action::ToggleDiscovery => {
+                self.discovery = !self.discovery;
+                self.message = if self.discovery {
+                    "Discovery view: clues without exact answer.".into()
+                } else {
+                    "Study view: exact and nearest comparisons shown.".into()
+                };
+            }
+            Action::Nearest if self.discovery => {
+                self.message = "Choose REVEAL STUDY before applying nearest-next.".into();
+            }
+            Action::Shorter if self.discovery => {
+                self.message = "Choose REVEAL STUDY before applying a shorter swap.".into();
+            }
             Action::Nearest => edit = Some(RouteEdit::Greedy),
             Action::Shorter => edit = Some(RouteEdit::Improve),
             Action::Undo => {
@@ -968,6 +999,11 @@ impl Panel {
                     )
                 },
             )
+        } else if self.discovery {
+            match self.workbench.discovery_clues() {
+                Ok(clues) => format!("DISCOVERY VIEW  ROUND TRIP {}", clues.current.cost),
+                Err(error) => format!("NO COMPARISON: {error}"),
+            }
         } else {
             match self.workbench.compare() {
                 Ok(comparison) => format!(
@@ -1060,7 +1096,25 @@ impl Panel {
                     "CHAR {}. KEEP SAVES NETWORK / ORDER, NOT UNDO / SEARCH.",
                     LETTERS[self.character] as char
                 ),
-                Page::View => "THICK: STREET WALK. X: CLOSED. D: DEPOT. *: DELIVERY.".into(),
+                Page::View => {
+                    if self.discovery {
+                        self.workbench
+                            .discovery_clues()
+                            .ok()
+                            .and_then(|clues| clues.nonvisual_clues.get(1).cloned())
+                            .unwrap_or_else(|| {
+                                "THICK: STREET WALK. X: CLOSED. D: DEPOT. *: DELIVERY.".into()
+                            })
+                    } else {
+                        "THICK: STREET WALK. X: CLOSED. D: DEPOT. *: DELIVERY.".into()
+                    }
+                }
+                Page::Order if self.discovery => self
+                    .workbench
+                    .discovery_clues()
+                    .ok()
+                    .and_then(|clues| clues.nonvisual_clues.get(2).cloned())
+                    .unwrap_or_else(|| self.message.clone()),
                 _ => self.message.clone(),
             },
         ]
@@ -3602,5 +3656,37 @@ mod tests {
             );
             assert_eq!(reused.received_document(), Some(&document));
         }
+    }
+
+    #[test]
+    fn route_authoring_discovery_view_hides_answers_and_fits_viewports() {
+        let mut panel = Panel::new(RouteWorkbench::first_town());
+        panel.act(Action::ToggleDiscovery);
+        assert!(panel.discovery);
+        let head = &panel.lines()[0];
+        assert!(head.contains("DISCOVERY VIEW"), "{head}");
+        assert!(!head.contains("EXACT BEST"), "{head}");
+        assert!(
+            !panel
+                .buttons()
+                .iter()
+                .any(|button| matches!(button.action, Action::Nearest | Action::Shorter))
+        );
+        for page in [Page::View, Page::Order] {
+            panel.act(Action::Page(page));
+            for (width, height) in [(360, 240), (900, 700), (1600, 700), (1280, 400)] {
+                let scale = ((width / 400).min(height / 240)).clamp(1, 3);
+                for button in panel.buttons() {
+                    let (x, y, w, h) = button.bounds;
+                    assert!(x >= 0.0 && y >= 0.0 && x + w <= 1.0);
+                    assert!(y + h < 0.87);
+                    assert!(button.label.len() < ((w * width as f64) as usize - 8) / (6 * scale));
+                }
+                panel.draw(width, height, None);
+            }
+        }
+        panel.act(Action::ToggleDiscovery);
+        assert!(!panel.discovery);
+        assert!(panel.lines()[0].contains("EXACT BEST 8"));
     }
 }

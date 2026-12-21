@@ -74,7 +74,7 @@ use studio::{
     fork_studio_creation_extended, open_studio_report, overlay_or_graph_melody, parametric_report,
     parametric_report_with, parse_slider_specs, plot_report, plot_report_with, plot_request_error,
     resolve_plot_source, resolve_sing_input, save_field_creation, save_parametric_creation,
-    save_studio_creation_with_sliders,
+    save_studio_creation_with_sliders, sing_parent_song_unchanged,
 };
 #[cfg(test)]
 use studio::{fork_studio_creation, save_studio_creation};
@@ -2887,17 +2887,23 @@ Or name a room to watch it as ASCII: numinous play lorenz"
                             })?)
                         }
                     };
-                    sing_to_path(
+                    let effective_scale = scale.map(Into::into).unwrap_or(stored_scale);
+                    let mut message = sing_to_path(
                         &source,
                         xmin,
                         xmax,
                         notes,
                         a,
-                        scale.map(Into::into).unwrap_or(stored_scale),
+                        effective_scale,
                         &sliders,
                         reading,
                         &out,
-                    )
+                    )?;
+                    if sing_parent_song_unchanged(&expr, xmin, xmax, a, effective_scale, &sliders) {
+                        message.push_str(numinous_core::PARAMETRIC_SONG_UNCHANGED_NOTE);
+                        message.push('\n');
+                    }
+                    Ok(message)
                 },
             );
             if sung.is_ok() {

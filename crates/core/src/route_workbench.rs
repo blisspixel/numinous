@@ -9,8 +9,8 @@ use std::fmt;
 
 use crate::route::{
     ExactRoute, NearestChoice, NearestTrace, Road, RouteError, RouteEvent, RouteExchange,
-    RouteProblem, RouteTour, StreetPath, StreetTrace, shortest_street_trace, validate_route_roads,
-    validate_route_stops,
+    RouteMetric, RouteProblem, RouteTour, StreetPath, StreetTrace, shortest_street_trace,
+    validate_route_roads, validate_route_stops,
 };
 
 /// Maximum retained previous towns, oldest first.
@@ -239,6 +239,33 @@ pub fn nearest_statement(greedy: u32, exact: u32) -> &'static str {
     } else {
         "The recorded exact cost is above nearest-next, so this comparison is refused."
     }
+}
+
+/// Presentation mode for comparing routes in Route Lab.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum RouteViewMode {
+    /// Existing full comparison showing nearest-next, exact minimum, and swaps.
+    #[default]
+    Study,
+    /// Clues about the current route without revealing the exact best or swap.
+    Discovery,
+}
+
+/// Clue-only comparison for Route Lab's optional discovery view.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RouteDiscoveryClues {
+    /// Player order evaluated over current open streets, including its return.
+    pub current: RouteTour,
+    /// Whether a strictly shorter valid delivery order exists.
+    pub can_improve: bool,
+    /// Whether the current delivery order already matches the exact minimum.
+    pub is_minimum: bool,
+    /// Distinct junctions visited more than once before the final depot return.
+    pub revisited_junctions: Vec<usize>,
+    /// Costliest delivery leg `(from_stop, to_stop, cost)` in the current order.
+    pub longest_leg: Option<(usize, usize, u32)>,
+    /// Nonvisual clue sentences matching the visual cues without naming answers.
+    pub nonvisual_clues: Vec<String>,
 }
 
 /// Current candidate, heuristic, exact certificate, and optional saving.
@@ -708,9 +735,7 @@ impl RouteWorkbench {
             .collect()
     }
 
-    /// Compare against the current streets without changing the player order.
-    /// Too few stops or unreachable deliveries produce an explicit diagnostic.
-    pub fn compare(&self) -> Result<RouteComparison, RouteError> {
+    fn metric(&self) -> Result<RouteMetric, RouteError> {
         if self.current.stops.len() < 3 {
             return Err(RouteError::Size);
         }
@@ -721,13 +746,94 @@ impl RouteWorkbench {
                 to: self.current.stops[1],
             });
         }
-        let metric = RouteProblem::new(self.current.junctions, roads, self.current.stops.clone())?
-            .metric()?;
+        RouteProblem::new(self.current.junctions, roads, self.current.stops.clone())?.metric()
+    }
+
+    /// Compare against the current streets without changing the player order.
+    /// Too few stops or unreachable deliveries produce an explicit diagnostic.
+    pub fn compare(&self) -> Result<RouteComparison, RouteError> {
+        let metric = self.metric()?;
         Ok(RouteComparison {
             current: metric.evaluate(&self.current.order)?,
             greedy: metric.nearest_neighbor()?,
             exact: metric.exact()?,
             proposal: metric.best_exchange(&self.current.order)?,
+        })
+    }
+
+    /// Build non-spoiling clues for the current route without exposing the
+    /// exact minimum cost, nearest-next route, or optimal delivery order.
+    pub fn discovery_clues(&self) -> Result<RouteDiscoveryClues, RouteError> {
+        let metric = self.metric()?;
+        let current = metric.evaluate(&self.current.order)?;
+        let exact = metric.exact()?;
+        let can_improve = current.cost > exact.tour.cost;
+        let is_minimum = current.cost == exact.tour.cost;
+
+        let legs = metric.leg_costs(&self.current.order)?;
+        let mut longest_leg: Option<(usize, usize, u32)> = None;
+        for leg in legs {
+            if longest_leg.is_none_or(|best| leg.2 > best.2) {
+                longest_leg = Some(leg);
+            }
+        }
+
+        let mut counts = vec![0usize; self.current.junctions];
+        let interior_len = current.walk.len().saturating_sub(1);
+        for &junction in &current.walk[..interior_len] {
+            if let Some(slot) = counts.get_mut(junction) {
+                *slot += 1;
+            }
+        }
+        let revisited_junctions: Vec<usize> = counts
+            .into_iter()
+            .enumerate()
+            .filter_map(|(junction, count)| (count > 1).then_some(junction))
+            .collect();
+
+        let depot = current.order[0];
+        let mut nonvisual_clues = vec![format!(
+            "Current round-trip cost: {}.",
+            crate::counted(current.cost as usize, "travel unit")
+        )];
+        if let Some((from, to, cost)) = longest_leg {
+            nonvisual_clues.push(format!(
+                "Costliest delivery leg: stop {from} to stop {to} takes {}.",
+                crate::counted(cost as usize, "travel unit")
+            ));
+        }
+        if revisited_junctions.is_empty() {
+            nonvisual_clues.push(format!(
+                "Street walk visits each junction once before returning to depot {depot}."
+            ));
+        } else {
+            let list = revisited_junctions
+                .iter()
+                .map(ToString::to_string)
+                .collect::<Vec<_>>()
+                .join(", ");
+            nonvisual_clues.push(format!(
+                "Backtracking clue: street walk revisits {} ({list}) before returning to depot {depot}.",
+                crate::counted(revisited_junctions.len(), "junction")
+            ));
+        }
+        nonvisual_clues.push(if can_improve {
+            "Route check: a strictly shorter valid delivery order exists on the open roads."
+                .to_string()
+        } else {
+            "Route check: no shorter valid delivery order exists on the open roads.".to_string()
+        });
+        nonvisual_clues.push(
+            "Discovery view keeps the exact best and suggested routes behind an explicit Study reveal; staying unrevealed is a valid choice.".to_string(),
+        );
+
+        Ok(RouteDiscoveryClues {
+            current,
+            can_improve,
+            is_minimum,
+            revisited_junctions,
+            longest_leg,
+            nonvisual_clues,
         })
     }
 
@@ -2086,5 +2192,74 @@ mod tests {
         workbench.undo().unwrap();
         assert!(workbench.choices().is_none());
         assert_eq!(workbench.town().roads[3].road.cost, 3);
+    }
+
+    #[test]
+    fn discovery_clues_reveal_leg_and_backtracking_without_exposing_answer() {
+        let workbench = RouteWorkbench::first_town();
+        let opening = workbench.discovery_clues().unwrap();
+        assert_eq!(opening.current.cost, 9);
+        assert!(opening.can_improve);
+        assert!(!opening.is_minimum);
+        assert_eq!(opening.revisited_junctions, vec![2]);
+        assert_eq!(opening.longest_leg, Some((3, 0, 4)));
+        let joined = opening.nonvisual_clues.join(" ");
+        assert!(joined.contains("9 travel units"), "{joined}");
+        assert!(
+            joined.contains("stop 3 to stop 0 takes 4 travel units"),
+            "{joined}"
+        );
+        assert!(joined.contains("revisits 1 junction (2)"), "{joined}");
+        assert!(
+            joined.contains("strictly shorter valid delivery order exists"),
+            "{joined}"
+        );
+        assert!(
+            joined.contains("staying unrevealed is a valid choice"),
+            "{joined}"
+        );
+        assert!(!joined.contains("8 travel"), "{joined}");
+        assert!(!joined.contains("0 -> 2 -> 3 -> 1"), "{joined}");
+
+        // Recover after solving a town when a new road opens and makes the old optimum beat.
+        let mut town = RouteWorkbench::first_town().snapshot().current;
+        town.roads.push(EditableRoad {
+            road: Road {
+                from: 0,
+                to: 3,
+                cost: 1,
+            },
+            open: false,
+        });
+        town.order = vec![0, 2, 3, 1];
+        let mut road_wb = RouteWorkbench::from_snapshot(RouteWorkbenchSnapshot {
+            revision: 0,
+            current: town,
+            undo: Vec::new(),
+            trace: None,
+            choices: None,
+        })
+        .unwrap();
+        let solved = road_wb.discovery_clues().unwrap();
+        assert_eq!(solved.current.cost, 8);
+        assert!(!solved.can_improve);
+        assert!(solved.is_minimum);
+        assert!(
+            solved
+                .nonvisual_clues
+                .iter()
+                .any(|clue| clue.contains("no shorter valid delivery order exists"))
+        );
+
+        road_wb
+            .apply(RouteEdit::RoadOpen {
+                from: 0,
+                to: 3,
+                open: true,
+            })
+            .unwrap();
+        let changed = road_wb.discovery_clues().unwrap();
+        assert_eq!(changed.current.cost, 7);
+        assert!(changed.can_improve);
     }
 }

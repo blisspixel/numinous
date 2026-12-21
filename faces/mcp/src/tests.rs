@@ -11215,3 +11215,69 @@ fn mcp_hackenbush_balance_encounter_and_verbatim_next_calls() {
     );
     assert_eq!(follow4["result"]["structuredContent"]["seed"], 1);
 }
+
+#[test]
+fn fork_creation_notes_when_parametric_y_is_unchanged() {
+    let same = call(
+        "fork_creation",
+        json!({
+            "parent": "circle-to-ellipse",
+            "x_expr": "a*cos(3*t)",
+            "y_expr": "sin(t)"
+        }),
+    );
+    assert_eq!(same["result"]["isError"], false, "{same}");
+    assert_eq!(
+        same["result"]["structuredContent"]["sungMelodyUnchanged"],
+        true
+    );
+    let text = same["result"]["content"][0]["text"].as_str().unwrap();
+    assert!(
+        text.contains(numinous_core::PARAMETRIC_SONG_UNCHANGED_NOTE),
+        "{text}"
+    );
+
+    let changed_y = call(
+        "fork_creation",
+        json!({
+            "parent": "circle-to-ellipse",
+            "x_expr": "a*cos(3*t)",
+            "y_expr": "sin(2*t)"
+        }),
+    );
+    assert_eq!(changed_y["result"]["isError"], false, "{changed_y}");
+    assert!(
+        changed_y["result"]["structuredContent"]
+            .get("sungMelodyUnchanged")
+            .is_none()
+    );
+}
+
+#[test]
+fn mcp_route_lab_discovery_view_withholds_answers_and_follows_next_verbatim() {
+    let opened = call("route_lab", json!({"view": "discovery"}));
+    assert_eq!(opened["result"]["isError"], false, "{opened}");
+    assert_eq!(
+        opened["result"]["structuredContent"]["comparison"]["status"],
+        "discovery"
+    );
+    assert!(
+        opened["result"]["structuredContent"]["comparison"]
+            .get("exact")
+            .is_none()
+    );
+    let text = opened["result"]["content"][0]["text"].as_str().unwrap();
+    assert!(
+        text.contains("discovery view (exact answer withheld)"),
+        "{text}"
+    );
+    assert!(!text.contains("minimum 8"), "{text}");
+    let next = opened["result"]["structuredContent"]["next"].clone();
+    assert_eq!(next["tool"], "route_lab");
+    let followed = call("route_lab", next["arguments"].clone());
+    assert_eq!(followed["result"]["isError"], false, "{followed}");
+    assert_eq!(
+        followed["result"]["structuredContent"]["comparison"]["status"],
+        "discovery"
+    );
+}

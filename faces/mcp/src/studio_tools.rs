@@ -813,7 +813,18 @@ pub(super) fn fork_creation_tool(args: &Value) -> Value {
         Ok(creation) => creation,
         Err(error) => return tool_error(&error),
     };
-    studio_creation_result("fork", &child, Some(&parent_link), args)
+    let song_unchanged = child.parametric_song_unchanged_from(&parent);
+    let mut response = studio_creation_result("fork", &child, Some(&parent_link), args);
+    if song_unchanged && response.get("isError").and_then(Value::as_bool) != Some(true) {
+        response["structuredContent"]["sungMelodyUnchanged"] = json!(true);
+        if let Some(text) = response["content"][0]["text"].as_str().map(str::to_owned) {
+            response["content"][0]["text"] = json!(format!(
+                "{text}\n\n{}",
+                numinous_core::PARAMETRIC_SONG_UNCHANGED_NOTE
+            ));
+        }
+    }
+    response
 }
 
 fn studio_credit(args: &Value) -> Result<Option<&str>, &'static str> {

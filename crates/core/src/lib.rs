@@ -293,6 +293,7 @@ pub use rooms::{ROOM_CATALOG, canonical_room_id, catalog_index, room_meta_by_id}
 pub use route_creation::{
     MAX_ROUTE_CAPSULE_BYTES, ROUTE_CAPSULE_HEADER, RouteCreation, RouteCreationError,
 };
+pub use route_workbench::{RouteDiscoveryClues, RouteViewMode};
 pub use scorecard::{
     CatalogScorecard, RoomScorecardEntry, SCORECARD_HEIGHT, SCORECARD_WIDTH,
     SHORT_DOORWAY_THRESHOLD, build_catalog_scorecard, catalog_scorecard_json,
@@ -349,15 +350,16 @@ pub use spring::Spring;
 pub use studio::{
     Expr, MAX_CREDIT_CHARS, MAX_EUCLID_STEPS, MAX_MELODY_NOTES, MAX_META_TEXT_CHARS,
     MAX_PROGRAM_EXPRS, MAX_SHARE_INPUT_BYTES, MAX_STUDIO_EDITOR_CHARS, MAX_STUDIO_SOURCE_CHARS,
-    NumFileError, PATTERN_HIT, PATTERN_REST, PIANO_ROLL_COLUMNS, PROGRAM_MARKS, STUDIO_EXPERIMENTS,
-    STUDIO_RECIPES, StudioCreation, StudioExperiment, StudioKind, StudioPlot, StudioProgram,
-    StudioScale, adjacent_construction_creation, adjacent_studio_experiment, eval, eval_field,
-    eval_field_named, eval_named, first_studio_construction, graph_and_slope_melody,
-    is_returning_home_transfer, normalized_graph_y, parse, parse_field, pattern_grid_text,
-    pattern_row, piano_roll_text, plot_text, returning_home_transfer, studio_auto_recipe,
-    studio_construction_family, studio_experiment, studio_experiment_matching,
-    studio_experiment_meta, studio_experiments_in, studio_recipe, studio_recipe_count, to_melody,
-    to_melody_with_scale, to_melody_with_scale_named, uses_field_vocabulary,
+    NumFileError, PARAMETRIC_SONG_UNCHANGED_NOTE, PATTERN_HIT, PATTERN_REST, PIANO_ROLL_COLUMNS,
+    PROGRAM_MARKS, STUDIO_EXPERIMENTS, STUDIO_RECIPES, StudioCreation, StudioExperiment,
+    StudioKind, StudioPlot, StudioProgram, StudioScale, adjacent_construction_creation,
+    adjacent_studio_experiment, eval, eval_field, eval_field_named, eval_named,
+    first_studio_construction, graph_and_slope_melody, is_returning_home_transfer,
+    normalized_graph_y, parse, parse_field, pattern_grid_text, pattern_row, piano_roll_text,
+    plot_text, returning_home_transfer, studio_auto_recipe, studio_construction_family,
+    studio_experiment, studio_experiment_matching, studio_experiment_meta, studio_experiments_in,
+    studio_recipe, studio_recipe_count, to_melody, to_melody_with_scale,
+    to_melody_with_scale_named, uses_field_vocabulary,
 };
 pub use studio_gaps::{
     GapAnalysis, IntervalDiscontinuity, MAX_GAP_AFFINE_NODES, MAX_GAP_AST_NODES, MAX_GAP_QUOTIENTS,

@@ -179,7 +179,26 @@ fn readable(result: &Value) -> Result<String, String> {
         ),
     ];
     let comparison = &result["comparison"];
-    if comparison["status"] == "feasible" {
+    if comparison["status"] == "discovery" {
+        lines.push("Discovery view (exact answer withheld until you ask for study view).".into());
+        lines.push(format!(
+            "Current round-trip cost: {}.",
+            quantity(&comparison["current"]["cost"], "travel unit")?
+        ));
+        if let Some(clues) = comparison["clues"]["nonvisualClues"].as_array() {
+            for clue in clues.iter().filter_map(Value::as_str) {
+                lines.push(clue.to_string());
+            }
+        }
+        lines.push(format!(
+            "Street walk: {}.",
+            path_text(&comparison["current"]["walk"])?
+        ));
+        lines.push(
+            "Delivery order names planned visits; the street walk can pass or revisit stops."
+                .into(),
+        );
+    } else if comparison["status"] == "feasible" {
         lines.push(format!(
             "Current round-trip cost: {}.",
             quantity(&comparison["current"]["cost"], "travel unit")?
@@ -494,5 +513,25 @@ mod tests {
         assert!(text.contains("matches the exact minimum"));
         assert!(!text.to_ascii_lowercase().contains("lost"));
         assert!(!text.to_ascii_lowercase().contains("defeated"));
+    }
+
+    #[test]
+    fn discovery_report_presents_clues_without_printing_exact_or_greedy_answers() {
+        let report = report(Some(r#"{"view":"discovery"}"#), false).unwrap();
+        assert!(
+            report.contains("Discovery view (exact answer withheld"),
+            "{report}"
+        );
+        assert!(
+            report.contains("Current round-trip cost: 9 travel units."),
+            "{report}"
+        );
+        assert!(
+            report.contains("Costliest delivery leg: stop 3 to stop 0"),
+            "{report}"
+        );
+        assert!(!report.contains("Exact minimum"), "{report}");
+        assert!(!report.contains("Nearest next:"), "{report}");
+        assert!(!report.contains("Improvement offered:"), "{report}");
     }
 }
