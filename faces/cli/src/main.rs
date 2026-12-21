@@ -29,6 +29,7 @@ mod game_input;
 mod game_runtime;
 mod live;
 mod local_state;
+mod pleccative;
 mod project;
 #[path = "../../shared/project_json.rs"]
 mod project_json;
@@ -109,6 +110,14 @@ enum Command {
         /// Export the current authored route capsule to a new file.
         #[arg(long)]
         out: Option<PathBuf>,
+    },
+    /// Five-act Pleccative Play from three-ray arithmetic to Eisenstein `Z[omega]`.
+    Pleccative(Box<pleccative::PleccativeArgs>),
+    /// Execute and verify all consolidated mathematical oracles against live core code.
+    Oracles {
+        /// Emit machine-readable JSON instead of the 80-column plain receipt.
+        #[arg(long)]
+        json: bool,
     },
     /// Show the accessibility switches and which of them are on right now.
     Access {
@@ -954,6 +963,7 @@ fn cli_main() -> ExitCode {
         Some(
             command @ (Command::Settings { .. }
             | Command::Completion { .. }
+            | Command::Oracles { .. }
             | Command::Sunflower(_)),
         ) => {
             return run(command, &mut Journey::default());
@@ -964,6 +974,9 @@ fn cli_main() -> ExitCode {
                 json,
                 out.as_deref(),
             ));
+        }
+        Some(Command::Pleccative(args)) => {
+            return emit(pleccative::report(*args, color_allowed()));
         }
         Some(Command::Study {
             room,
@@ -1920,6 +1933,8 @@ fn run(command: Command, journey: &mut Journey) -> ExitCode {
             json,
             out.as_deref(),
         )),
+        Command::Pleccative(args) => emit(pleccative::report(*args, color_allowed())),
+        Command::Oracles { json } => emit(oracles_report(json)),
         Command::Completion { shell } => {
             print!(
                 "{}",
@@ -3843,6 +3858,39 @@ fn sim_run(id: &str, sets: &[String], width: usize, height: usize) -> Result<Str
     let mut canvas = Canvas::new(width, height);
     sim.render(&mut canvas, &params);
     Ok(format!("{}\n{}\n", canvas.to_text(), sim.readout(&params)))
+}
+
+/// Verify all consolidated mathematical oracles against live core code.
+fn oracles_report(as_json: bool) -> Result<String, String> {
+    let results = numinous_core::oracles::run_all_oracles();
+    let total = results.len();
+    let passed = results.iter().filter(|item| item.passed).count();
+    let all_passed = passed == total;
+    let output = if as_json {
+        let entries: Vec<serde_json::Value> = results
+            .iter()
+            .map(|item| {
+                serde_json::json!({
+                    "id": item.id,
+                    "target": item.target,
+                    "invariant": item.invariant,
+                    "citation": item.citation,
+                    "detail": item.detail,
+                    "passed": item.passed,
+                })
+            })
+            .collect();
+        let payload = serde_json::json!({
+            "allPassed": all_passed,
+            "passedCount": passed,
+            "totalCount": total,
+            "oracles": entries,
+        });
+        format!("{}\n", to_pretty(&payload))
+    } else {
+        numinous_core::oracles::format_oracle_receipt(&results)
+    };
+    if all_passed { Ok(output) } else { Err(output) }
 }
 
 /// Print a report to stdout, or its error to stderr, and map to an exit code.

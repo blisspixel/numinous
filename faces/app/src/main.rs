@@ -60,7 +60,9 @@ mod window_title;
 use crate::audio_state::Program as AudioProgram;
 use crate::creation_runtime::{NamingField, ShareNaming};
 use crate::session_audio::SessionAudio;
-use numinous_app::{controls, game_draw, input_legend, menu, play, room_phase, route_authoring};
+use numinous_app::{
+    controls, game_draw, input_legend, menu, play, pleccative_panel, room_phase, route_authoring,
+};
 use play::{ArcadePlay, GauntletPlay, MunchPlay, NimPlay, QuizPlay};
 use room_phase::{effective_room_phase, has_finite_parameter_input};
 
@@ -448,6 +450,7 @@ struct App {
     /// The kept question, while its preview is on screen.
     project_resume: Option<project_resume::Plate>,
     route_authoring: Option<route_authoring::Panel>,
+    pleccative: Option<pleccative_panel::Panel>,
     route_active: bool,
     route_preview_previous: Option<route_authoring::Panel>,
     route_received_return: Vec<route_runtime::RoutePreviewReturn>,
@@ -751,6 +754,7 @@ impl App {
             studio_panel: studio_panel::StudioPanel::default(),
             project_resume: None,
             route_authoring: None,
+            pleccative: None,
             route_active: false,
             route_preview_previous: None,
             route_received_return: Vec::new(),
@@ -1128,6 +1132,7 @@ impl App {
             || self.session_viewer.is_open()
             || self.studio
             || self.route_active
+            || self.pleccative.is_some()
             || self.quiz.is_some()
             || self.munch.is_some()
             || self.sunflower.is_some()
@@ -1149,6 +1154,8 @@ impl App {
             Some(menu::ActivityKind::SharedPlay)
         } else if self.route_active {
             Some(menu::ActivityKind::Route)
+        } else if self.pleccative.is_some() {
+            Some(menu::ActivityKind::Pleccative)
         } else if self.studio {
             Some(menu::ActivityKind::Studio)
         } else if self.arcade.is_some() {
@@ -1262,6 +1269,7 @@ impl App {
                 }
             }
             menu::ActivityKind::Route => self.close_route_authoring(),
+            menu::ActivityKind::Pleccative => self.pleccative = None,
             menu::ActivityKind::Studio => self.exit_studio(),
             menu::ActivityKind::SharedPlay => self.close_session_viewer(),
         }
@@ -1281,8 +1289,101 @@ impl App {
                     panel.act(route_authoring::Action::Reset);
                 }
             }
+            menu::ActivityKind::Pleccative => self.pleccative_start(),
             menu::ActivityKind::Studio | menu::ActivityKind::SharedPlay => {}
         }
+    }
+
+    fn pleccative_start(&mut self) {
+        self.clear_pointer_state();
+        self.close_menu();
+        self.the_show = false;
+        self.studio = false;
+        self.route_active = false;
+        self.paused = false;
+        self.show_journey = false;
+        self.pleccative = Some(pleccative_panel::Panel::new());
+        self.update_audio();
+    }
+
+    fn handle_pleccative_key(&mut self, key: &Key, repeat: bool) -> bool {
+        if self.pleccative.is_none()
+            || self.show_help
+            || self.study.is_some()
+            || self.console.is_open()
+        {
+            return false;
+        }
+        self.input_mode = input_legend::InputMode::KeyboardMouse;
+        if repeat {
+            return true;
+        }
+        match key {
+            Key::Named(NamedKey::Escape) => {
+                self.open_activity_menu(menu::ActivityKind::Pleccative);
+                return true;
+            }
+            Key::Named(NamedKey::ArrowLeft) => {
+                if let Some(panel) = &mut self.pleccative {
+                    panel.step_act(-1);
+                }
+                return true;
+            }
+            Key::Named(NamedKey::ArrowRight) => {
+                if let Some(panel) = &mut self.pleccative {
+                    panel.step_act(1);
+                }
+                return true;
+            }
+            Key::Named(NamedKey::Space) => {
+                if let Some(panel) = &mut self.pleccative {
+                    panel.toggle_plane();
+                }
+                return true;
+            }
+            Key::Character(c) => match c.as_str() {
+                "t" | "T" => {
+                    if let Some(panel) = &mut self.pleccative {
+                        panel.toggle_preset();
+                    }
+                    return true;
+                }
+                "r" | "R" => {
+                    if let Some(panel) = &mut self.pleccative {
+                        panel.cycle_dial();
+                    }
+                    return true;
+                }
+                "w" | "W" => {
+                    if let Some(panel) = &mut self.pleccative {
+                        panel.toggle_word();
+                    }
+                    return true;
+                }
+                "e" | "E" => {
+                    if let Some(panel) = &mut self.pleccative {
+                        panel.reveal_graph();
+                    }
+                    return true;
+                }
+                "z" | "Z" => {
+                    if let Some(panel) = &mut self.pleccative {
+                        panel.undo_tree();
+                    }
+                    return true;
+                }
+                "1" | "2" | "3" | "4" => {
+                    let slot = (c.as_str().as_bytes()[0] - b'1') as usize;
+                    if let Some(panel) = &mut self.pleccative {
+                        panel.rotate_slot(slot);
+                    }
+                    return true;
+                }
+                _ => {}
+            },
+            _ => {}
+        }
+        false
     }
 
     fn apply_menu_intent(&mut self, intent: menu::MenuIntent) {
@@ -2035,6 +2136,17 @@ impl App {
                 gamepad::draw_cursor(&mut raster, point, width, height);
             }
             Some(raster)
+        } else if let Some(panel) = &self.pleccative {
+            let hint = if self.input_mode == input_legend::InputMode::Controller {
+                Some(format!(
+                    "DPAD ACT. {} PLANE. {} MENU.",
+                    copy.token(input_legend::Control::Primary),
+                    copy.token(input_legend::Control::Menu)
+                ))
+            } else {
+                None
+            };
+            Some(panel.draw(width, height, hint.as_deref()))
         } else if let Some(play) = &self.arcade {
             Some(game_draw::draw_arcade(
                 play,
@@ -2766,6 +2878,9 @@ impl ApplicationHandler for App {
                     return;
                 }
                 if self.handle_route_authoring_key(&logical_key, repeat) {
+                    return;
+                }
+                if self.handle_pleccative_key(&logical_key, repeat) {
                     return;
                 }
                 if self.handle_chosen_experiment_key(&logical_key, repeat) {

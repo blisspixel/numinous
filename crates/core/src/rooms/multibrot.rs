@@ -2,6 +2,8 @@
 //!
 //! DRAG: TUNE POWER AND WINDOW. See `docs/ROOMS.md`.
 
+use std::f64::consts::TAU;
+
 use crate::room::{MAX_ROOM_POKES, Room, RoomInput};
 use crate::surface::Surface;
 
@@ -30,8 +32,9 @@ fn params(t: f64, hand: Option<(f64, f64)>) -> (f64, f64) {
     if let Some((x, y)) = hand {
         (2.0 + x * 6.0, 0.6 + y * 1.8)
     } else {
-        let u = phase_unit(t);
-        (2.0 + u * 4.0, 1.4 - u * 0.3)
+        // Smooth reversible sweep across budding lobes near classic z^2..z^2.75 at steady zoom.
+        let u = 0.5 * (1.0 - (TAU * phase_unit(t)).cos());
+        (2.0 + u * 0.75, 1.28)
     }
 }
 

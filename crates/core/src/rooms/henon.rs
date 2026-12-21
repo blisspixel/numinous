@@ -2,6 +2,8 @@
 //!
 //! (x,y) -> (1 - a x^2 + y, b x). See `docs/ROOMS.md`.
 
+use std::f64::consts::TAU;
+
 use crate::room::{MAX_ROOM_POKES, Room, RoomInput};
 use crate::surface::Surface;
 
@@ -30,17 +32,23 @@ fn params(t: f64, hand: Option<(f64, f64)>, seed: u64) -> (f64, f64) {
     if let Some((x, y)) = hand {
         (1.0 + x * 0.6, 0.1 + y * 0.35)
     } else {
-        let u = phase_unit(t);
+        // Smooth reversible sweep across a settled chaotic band around classic (1.4, 0.3).
+        let u = 0.5 * (1.0 - (TAU * phase_unit(t)).cos());
         let s = if seed == 0 {
             0.0
         } else {
-            (seed % 5) as f64 * 0.02
+            (seed % 5) as f64 * 0.01
         };
-        (1.2 + u * 0.3 + s, 0.25 + (1.0 - u) * 0.1)
+        (1.37 + u * 0.05 + s, 0.28 + (1.0 - u) * 0.02)
     }
 }
 
-fn draw(canvas: &mut dyn Surface, a: f64, b: f64) {
+fn draw(
+    canvas: &mut dyn Surface,
+    a: f64,
+    b: f64,
+    fixed_bounds: Option<(f64, f64, f64, f64)>,
+) {
     let (width, height) = canvas.draw_bounds();
     if width == 0 || height == 0 {
         return;
@@ -52,7 +60,7 @@ fn draw(canvas: &mut dyn Surface, a: f64, b: f64) {
     let mut min_y = f64::MAX;
     let mut max_y = f64::MIN;
     let mut pts = Vec::with_capacity(ITERS);
-    for _ in 0..40 {
+    for _ in 0..200 {
         let nx = 1.0 - a * x * x + y;
         let ny = b * x;
         x = nx;
@@ -72,11 +80,12 @@ fn draw(canvas: &mut dyn Surface, a: f64, b: f64) {
         max_y = max_y.max(y);
         pts.push((x, y));
     }
-    let dx = (max_x - min_x).max(1e-6);
-    let dy = (max_y - min_y).max(1e-6);
+    let (bx0, bx1, by0, by1) = fixed_bounds.unwrap_or((min_x, max_x, min_y, max_y));
+    let dx = (bx1 - bx0).max(1e-6);
+    let dy = (by1 - by0).max(1e-6);
     for (i, &(px, py)) in pts.iter().enumerate() {
-        let u = ((px - min_x) / dx).clamp(0.0, 1.0);
-        let v = ((py - min_y) / dy).clamp(0.0, 1.0);
+        let u = ((px - bx0) / dx).clamp(0.0, 1.0);
+        let v = ((py - by0) / dy).clamp(0.0, 1.0);
         let ix = (u * width.saturating_sub(1) as f64).round() as i32;
         let iy = ((1.0 - v) * height.saturating_sub(1) as f64).round() as i32;
         canvas.plot(ix, iy, if i % 11 == 0 { '#' } else { '*' });
@@ -106,7 +115,7 @@ impl Room for Henon {
 
     fn render(&self, canvas: &mut dyn Surface, t: f64) {
         let (a, b) = params(t, None, self.seed);
-        draw(canvas, a, b);
+        draw(canvas, a, b, Some((-1.45, 1.45, -0.45, 0.45)));
     }
 
     fn postcard_t(&self) -> f64 {
@@ -135,7 +144,7 @@ impl Room for Henon {
     fn render_poked(&self, canvas: &mut dyn Surface, t: f64, pokes: &[(f64, f64)]) {
         let hands = finite_pokes(pokes);
         let (a, b) = params(t, hands.last().copied(), self.seed);
-        draw(canvas, a, b);
+        draw(canvas, a, b, None);
     }
 
     fn status_input(&self, t: f64, inputs: &[RoomInput]) -> Option<String> {

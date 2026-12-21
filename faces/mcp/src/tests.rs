@@ -459,7 +459,7 @@ fn modern_tool_catalog_is_cacheable_deterministic_and_explicitly_2020_12() {
     assert_eq!(result["ttlMs"], super::TOOLS_CACHE_TTL_MS);
     assert_eq!(result["cacheScope"], "public");
     let tools = result["tools"].as_array().expect("tool array");
-    assert_eq!(tools.len(), 43);
+    assert_eq!(tools.len(), 44);
     assert!(
         tools
             .iter()
@@ -811,7 +811,7 @@ fn tools_list_has_the_expected_tools() {
     let tools = resp["result"]["tools"]
         .as_array()
         .expect("tools is an array");
-    assert_eq!(tools.len(), 43);
+    assert_eq!(tools.len(), 44);
     assert!(
         tools
             .iter()
@@ -1181,12 +1181,16 @@ fn every_declared_tool_has_one_exhaustive_viewer_policy() {
         }
     }
     assert_eq!(public, numinous_broadcast::ALL_PUBLIC_TOOLS.len());
-    assert_eq!(private, 18);
+    assert_eq!(private, 19);
     assert_eq!(
         super::viewer_policy("study_room"),
         Some(super::ViewerPolicy::Private)
     );
     assert_eq!(control, 1);
+    assert_eq!(
+        super::viewer_policy("pleccative"),
+        Some(super::ViewerPolicy::Private)
+    );
     assert_eq!(
         super::viewer_policy("route_lab"),
         Some(super::ViewerPolicy::Private)
@@ -11279,5 +11283,158 @@ fn mcp_route_lab_discovery_view_withholds_answers_and_follows_next_verbatim() {
     assert_eq!(
         followed["result"]["structuredContent"]["comparison"]["status"],
         "discovery"
+    );
+}
+
+#[test]
+fn mcp_pleccative_walks_five_acts_and_follows_next_verbatim() {
+    let act1 = call("pleccative", json!({}));
+    assert_eq!(act1["result"]["isError"], false, "{act1}");
+    let sc1 = &act1["result"]["structuredContent"];
+    assert_eq!(sc1["act"], 1);
+    assert_eq!(sc1["grouping"]["leftResult"], "P2");
+    assert_eq!(sc1["grouping"]["rightResult"], "-2");
+    assert_eq!(sc1["grouping"]["planeResult"], "(1, -1) [1,w]");
+    assert_eq!(sc1["challenge"]["totalTrees"], 42);
+    assert!(sc1["challenge"]["graph"].is_null());
+
+    // Step through verbatim next from Act 1 -> Act 2 -> Act 3 -> Act 4 -> Act 5 -> tree step.
+    let mut current = act1;
+    for expected_act in [2, 3, 4, 5] {
+        let next = current["result"]["structuredContent"]["next"].clone();
+        assert_eq!(next["tool"], "pleccative");
+        current = call("pleccative", next["arguments"].clone());
+        assert_eq!(current["result"]["isError"], false, "{current}");
+        assert_eq!(current["result"]["structuredContent"]["act"], expected_act);
+    }
+    assert_eq!(
+        current["result"]["structuredContent"]["mode"],
+        "eisenstein_plane"
+    );
+    let tree_next = current["result"]["structuredContent"]["next"].clone();
+    let rotated = call("pleccative", tree_next["arguments"].clone());
+    assert_eq!(rotated["result"]["isError"], false, "{rotated}");
+    assert_eq!(
+        rotated["result"]["structuredContent"]["challenge"]["visitedCount"],
+        2
+    );
+}
+
+#[test]
+fn opt_in_image_png_is_off_by_default_and_attaches_valid_png_when_requested() {
+    let default_play = call("play_room", json!({"id": "times-tables", "t": 0.25}));
+    assert_eq!(default_play["result"]["isError"], false, "{default_play}");
+    assert_eq!(
+        default_play["result"]["content"].as_array().unwrap().len(),
+        1
+    );
+    assert!(default_play["result"]["structuredContent"]["image"].is_null());
+    assert!(default_play["result"]["structuredContent"]["imageOmission"].is_null());
+
+    let invalid = call(
+        "play_room",
+        json!({"id": "times-tables", "t": 0.25, "image": "yes"}),
+    );
+    assert_eq!(invalid["result"]["isError"], true);
+
+    let with_img = call(
+        "play_room",
+        json!({"id": "times-tables", "t": 0.25, "image": true}),
+    );
+    assert_eq!(with_img["result"]["isError"], false, "{with_img}");
+    let blocks = with_img["result"]["content"].as_array().unwrap();
+    assert_eq!(blocks.len(), 2);
+    assert_eq!(blocks[1]["type"], "image");
+    assert_eq!(blocks[1]["mimeType"], "image/png");
+    let data = blocks[1]["data"].as_str().unwrap();
+    assert!(
+        data.starts_with("iVBORw0KGgo"),
+        "expected PNG header, got {data}"
+    );
+    assert_eq!(
+        with_img["result"]["structuredContent"]["image"]["width"],
+        480
+    );
+    assert_eq!(
+        with_img["result"]["structuredContent"]["image"]["height"],
+        360
+    );
+
+    let compact = call(
+        "play_room",
+        json!({"id": "times-tables", "t": 0.25, "image": true, "response_mode": "compact"}),
+    );
+    assert_eq!(compact["result"]["isError"], false, "{compact}");
+    assert_eq!(compact["result"]["content"][1]["type"], "image");
+    assert!(
+        compact["result"]["content"][0]["text"]
+            .as_str()
+            .unwrap()
+            .len()
+            < blocks[0]["text"].as_str().unwrap().len()
+    );
+
+    for args in [
+        json!({"expr": "sin(x)", "image": true}),
+        json!({"x_expr": "cos(t)", "y_expr": "sin(t)", "image": true}),
+        json!({"expr": "z*z - 1", "reading": "phase", "xmin": -2.0, "xmax": 2.0, "ymin": -2.0, "ymax": 2.0, "image": true}),
+    ] {
+        let res = call("plot_expression", args.clone());
+        assert_eq!(res["result"]["isError"], false, "{args}: {res}");
+        let content = res["result"]["content"].as_array().unwrap();
+        assert_eq!(content.len(), 2, "{args}");
+        assert_eq!(content[1]["type"], "image", "{args}");
+        assert_eq!(content[1]["mimeType"], "image/png", "{args}");
+        assert!(
+            content[1]["data"]
+                .as_str()
+                .unwrap()
+                .starts_with("iVBORw0KGgo"),
+            "{args}"
+        );
+    }
+
+    let show_img = call(
+        "watch_show",
+        json!({"show": "overture", "position": 0, "motion": "reduced", "image": true}),
+    );
+    assert_eq!(show_img["result"]["isError"], false, "{show_img}");
+    assert_eq!(show_img["result"]["content"][1]["type"], "image");
+    assert_eq!(
+        show_img["result"]["structuredContent"]["delivery"]["imageRequested"],
+        true
+    );
+    assert_eq!(
+        show_img["result"]["structuredContent"]["delivery"]["imageContentIndex"],
+        1
+    );
+    let viewer = super::show::viewer_result(&show_img["result"]);
+    assert_eq!(viewer["content"].as_array().unwrap().len(), 1);
+    assert!(viewer["structuredContent"]["segment"]["image"].is_null());
+    assert!(viewer["structuredContent"]["delivery"]["imageContentIndex"].is_null());
+    assert_eq!(
+        viewer["structuredContent"]["delivery"]["observerImageOmitted"],
+        true
+    );
+    assert!(
+        !serde_json::to_string(&viewer)
+            .unwrap()
+            .contains("iVBORw0KGgo")
+    );
+
+    let show_both = call(
+        "watch_show",
+        json!({"show": "overture", "position": 0, "motion": "reduced", "audio": true, "image": true}),
+    );
+    assert_eq!(show_both["result"]["isError"], false, "{show_both}");
+    assert_eq!(show_both["result"]["content"][1]["type"], "audio");
+    assert_eq!(show_both["result"]["content"][2]["type"], "image");
+    assert_eq!(
+        show_both["result"]["structuredContent"]["delivery"]["audioContentIndex"],
+        1
+    );
+    assert_eq!(
+        show_both["result"]["structuredContent"]["delivery"]["imageContentIndex"],
+        2
     );
 }

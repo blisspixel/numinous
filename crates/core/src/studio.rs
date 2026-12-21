@@ -1291,6 +1291,51 @@ impl StudioCreation {
         .map_err(|error| error.message().to_string())
     }
 
+    /// Render this creation onto any [`crate::surface::Surface`] (ASCII canvas
+    /// or RGBA pixel raster) using the creation's stored bounds and sliders.
+    ///
+    /// # Errors
+    /// Returns a parser, field-drawing, or sampling diagnostic.
+    pub fn render_surface(&self, surface: &mut dyn crate::surface::Surface) -> Result<(), String> {
+        let (width, height) = surface.draw_bounds();
+        if width < 2 || height < 2 {
+            return Err("need width >= 2 and height >= 2".to_string());
+        }
+        if self.kind() == StudioKind::Field {
+            let sample_w = width.min(160);
+            let sample_h = height.min(120);
+            let plate = self.plot_field_text(sample_w, sample_h, surface.char_aspect())?;
+            for (row, line) in plate.text.lines().enumerate() {
+                let y0 = row * height / sample_h;
+                let y1 = ((row + 1) * height / sample_h).max(y0 + 1);
+                for (col, mark) in line.chars().enumerate() {
+                    if mark == ' ' {
+                        continue;
+                    }
+                    let x0 = col * width / sample_w;
+                    let x1 = ((col + 1) * width / sample_w).max(x0 + 1);
+                    for py in y0..y1.min(height) {
+                        for px in x0..x1.min(width) {
+                            surface.plot(px as i32, py as i32, mark);
+                        }
+                    }
+                }
+            }
+            return Ok(());
+        }
+        let program = self.program()?;
+        plot_program_surface(
+            &program,
+            self.xmin,
+            self.xmax,
+            self.a,
+            &self.sliders,
+            surface,
+        )
+        .map(|_| ())
+        .map_err(|error| error.message().to_string())
+    }
+
     /// Render this field at a chosen character aspect.
     ///
     /// `char_aspect` is how wide a cell is compared with its height: half for
@@ -3878,18 +3923,36 @@ fn plot_program_text(
     if width < 2 || height < 2 || input_max <= input_min {
         return Err(ProgramPlotError::Sampling(PlotTextError::InvalidGeometry));
     }
+    let mut canvas = crate::canvas::Canvas::new(width, height);
+    let (xmin, xmax, ymin, ymax) =
+        plot_program_surface(program, input_min, input_max, a, sliders, &mut canvas)?;
+    Ok(StudioPlot {
+        text: canvas.to_text(),
+        xmin,
+        xmax,
+        ymin,
+        ymax,
+        field_unresolved: 0,
+        field_undefined: 0,
+    })
+}
+
+fn plot_program_surface(
+    program: &StudioProgram,
+    input_min: f64,
+    input_max: f64,
+    a: f64,
+    sliders: &[crate::slider::StudioSlider],
+    surface: &mut dyn crate::surface::Surface,
+) -> Result<(f64, f64, f64, f64), ProgramPlotError> {
+    let (width, height) = surface.draw_bounds();
+    if width < 2 || height < 2 || input_max <= input_min {
+        return Err(ProgramPlotError::Sampling(PlotTextError::InvalidGeometry));
+    }
     match program {
         StudioProgram::Graph { expression, .. } => {
-            plot_parsed_text_named(expression, input_min, input_max, a, sliders, width, height)
-                .map(|(text, ymin, ymax)| StudioPlot {
-                    text,
-                    xmin: input_min,
-                    xmax: input_max,
-                    ymin,
-                    ymax,
-                    field_unresolved: 0,
-                    field_undefined: 0,
-                })
+            plot_parsed_surface_named(expression, input_min, input_max, a, sliders, surface)
+                .map(|(ymin, ymax)| (input_min, input_max, ymin, ymax))
                 .map_err(ProgramPlotError::Sampling)
         }
         StudioProgram::Parametric { .. } => {
@@ -3921,9 +3984,8 @@ fn plot_program_text(
                 .iter()
                 .map(|point| point.1)
                 .fold(f64::NEG_INFINITY, f64::max);
-            let mut canvas = crate::canvas::Canvas::new(width, height);
             let projection = crate::PlanarProjection::fit(
-                &canvas,
+                surface,
                 (0, 0, width, height),
                 (xmin, xmax),
                 (ymin, ymax),
@@ -3935,43 +3997,35 @@ fn plot_program_text(
                     previous = None;
                     continue;
                 };
-                use crate::surface::Surface;
                 if let Some((px, py)) = previous {
-                    canvas.line(px, py, sx, sy, '#');
+                    surface.line(px, py, sx, sy, '#');
                 } else {
-                    canvas.plot(sx, sy, '#');
+                    surface.plot(sx, sy, '#');
                 }
                 previous = Some((sx, sy));
             }
-            Ok(StudioPlot {
-                text: canvas.to_text(),
-                xmin,
-                xmax,
-                ymin,
-                ymax,
-                field_unresolved: 0,
-                field_undefined: 0,
-            })
+            Ok((xmin, xmax, ymin, ymax))
         }
         StudioProgram::Field { .. } => {
             Err(ProgramPlotError::Sampling(PlotTextError::InvalidGeometry))
         }
         StudioProgram::Program { expressions, .. } => {
-            plot_overlay_text(expressions, input_min, input_max, a, sliders, width, height)
+            plot_overlay_surface(expressions, input_min, input_max, a, sliders, surface)
+                .map(|(ymin, ymax)| (input_min, input_max, ymin, ymax))
                 .map_err(ProgramPlotError::Sampling)
         }
     }
 }
 
-fn plot_overlay_text(
+fn plot_overlay_surface(
     expressions: &[Expr],
     xmin: f64,
     xmax: f64,
     a: f64,
     sliders: &[crate::slider::StudioSlider],
-    width: usize,
-    height: usize,
-) -> Result<StudioPlot, PlotTextError> {
+    surface: &mut dyn crate::surface::Surface,
+) -> Result<(f64, f64), PlotTextError> {
+    let (width, height) = surface.draw_bounds();
     if width < 2 || height < 2 || xmax <= xmin {
         return Err(PlotTextError::InvalidGeometry);
     }
@@ -3999,23 +4053,14 @@ fn plot_overlay_text(
         .iter()
         .map(|point| point.1)
         .fold(f64::NEG_INFINITY, f64::max);
-    let mut canvas = crate::canvas::Canvas::new(width, height);
     for (index, (expression, samples)) in expressions.iter().zip(curves.iter()).enumerate() {
         let mark = PROGRAM_MARKS[index.min(PROGRAM_MARKS.len() - 1)];
         let breaks =
             crate::studio_gaps::analyze_graph_gaps(expression, xmin, xmax, width, a, sliders)
                 .break_mask();
-        paint_graph_samples(&mut canvas, samples, &breaks, ymin, ymax, mark);
+        paint_graph_samples(surface, samples, &breaks, ymin, ymax, mark);
     }
-    Ok(StudioPlot {
-        text: canvas.to_text(),
-        xmin,
-        xmax,
-        ymin,
-        ymax,
-        field_unresolved: 0,
-        field_undefined: 0,
-    })
+    Ok((ymin, ymax))
 }
 
 impl PlotTextError {
@@ -4047,6 +4092,20 @@ pub(crate) fn plot_parsed_text_named(
     width: usize,
     height: usize,
 ) -> Result<(String, f64, f64), PlotTextError> {
+    let mut canvas = crate::canvas::Canvas::new(width, height);
+    let (ymin, ymax) = plot_parsed_surface_named(expr, xmin, xmax, a, sliders, &mut canvas)?;
+    Ok((canvas.to_text(), ymin, ymax))
+}
+
+fn plot_parsed_surface_named(
+    expr: &Expr,
+    xmin: f64,
+    xmax: f64,
+    a: f64,
+    sliders: &[crate::slider::StudioSlider],
+    surface: &mut dyn crate::surface::Surface,
+) -> Result<(f64, f64), PlotTextError> {
+    let (width, height) = surface.draw_bounds();
     if width < 2 || height < 2 || xmax <= xmin {
         return Err(PlotTextError::InvalidGeometry);
     }
@@ -4065,11 +4124,10 @@ pub(crate) fn plot_parsed_text_named(
         .iter()
         .map(|p| p.1)
         .fold(f64::NEG_INFINITY, f64::max);
-    let mut canvas = crate::canvas::Canvas::new(width, height);
     let breaks =
         crate::studio_gaps::analyze_graph_gaps(expr, xmin, xmax, width, a, sliders).break_mask();
-    paint_graph_samples(&mut canvas, &samples, &breaks, ymin, ymax, '#');
-    Ok((canvas.to_text(), ymin, ymax))
+    paint_graph_samples(surface, &samples, &breaks, ymin, ymax, '#');
+    Ok((ymin, ymax))
 }
 
 /// Map a finite sample `y` inside `[ymin, ymax]` to `[0.0, 1.0]` without
@@ -4090,15 +4148,14 @@ pub fn normalized_graph_y(y: f64, ymin: f64, ymax: f64) -> f64 {
 /// Adjacent finite columns form a segment unless a skipped sample or a
 /// certified discontinuity break separates them.
 fn paint_graph_samples(
-    canvas: &mut crate::canvas::Canvas,
+    surface: &mut dyn crate::surface::Surface,
     samples: &[(usize, f64)],
     breaks: &[bool],
     ymin: f64,
     ymax: f64,
     mark: char,
 ) {
-    use crate::surface::Surface;
-    let bottom = canvas.height() as f64 - 1.0;
+    let bottom = surface.height() as f64 - 1.0;
     let mut previous: Option<(i32, i32)> = None;
     for &(column, y) in samples {
         let sx = column as i32;
@@ -4108,9 +4165,9 @@ fn paint_graph_samples(
             && px + 1 == sx
             && !breaks.get(px as usize).copied().unwrap_or(false)
         {
-            canvas.line(px, py, sx, sy, mark);
+            surface.line(px, py, sx, sy, mark);
         } else {
-            canvas.plot(sx, sy, mark);
+            surface.plot(sx, sy, mark);
         }
         previous = Some((sx, sy));
     }

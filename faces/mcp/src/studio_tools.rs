@@ -10,7 +10,28 @@ use crate::encounter::{
     issue_receipt, receipt_json, request as encounter_request,
     sing_action as encounter_sing_action, sing_action_json, sing_result as encounter_sing_result,
 };
-use crate::{MAX_TOOL_HEIGHT, MAX_TOOL_WIDTH, audible, note_name, tool_error, tool_structured};
+use crate::{
+    MAX_TOOL_HEIGHT, MAX_TOOL_WIDTH, audible, note_name, tool_error, tool_structured, visual,
+};
+
+const STUDIO_IMAGE_ACCENT: [u8; 3] = [72, 198, 228];
+
+fn attach_studio_image(
+    args: &Value,
+    creation: &numinous_core::StudioCreation,
+    header: &mut String,
+    structured: &mut Value,
+) -> Result<visual::Png, String> {
+    let png = visual::Png::requested_from_raster(args, STUDIO_IMAGE_ACCENT, |raster| {
+        creation.render_surface(raster)
+    })?;
+    png.write_structured_fields(structured);
+    if let Some(notice) = png.notice() {
+        header.push('\n');
+        header.push_str(notice);
+    }
+    Ok(png)
+}
 
 /// Formula Jam discovery and still plots.
 pub(super) fn plot_expression_tool(args: &Value) -> Value {
@@ -199,6 +220,9 @@ pub(super) fn plot_expression_tool(args: &Value) -> Value {
             },
             Err(error) => return tool_error(&error),
         }
+        if let Err(message) = visual::requested(args) {
+            return tool_error(&message);
+        }
         let plate = match request.execute() {
             Ok(plate) => plate,
             Err(error) => return tool_error(&error.to_string()),
@@ -245,15 +269,30 @@ pub(super) fn plot_expression_tool(args: &Value) -> Value {
             }),
             request.sliders(),
         ));
-        return tool_structured(
-            &format!(
-                "f = {source}    reading {}    x in [{xmin:.3}, {xmax:.3}]    y in [{ymin:.3}, {ymax:.3}]\n{}\n\n{}",
-                reading.name(),
-                reading.legend(),
-                plate.text
-            ),
-            structured,
+        let mut creation = match numinous_core::StudioCreation::new_field(
+            source, xmin, xmax, ymin, ymax, a, reading,
+        ) {
+            Ok(creation) => creation,
+            Err(error) => return tool_error(&error),
+        };
+        if !request.sliders().is_empty()
+            && let Ok(bound) = creation.clone().with_sliders(request.sliders().to_vec())
+        {
+            creation = bound;
+        }
+        let mut header = format!(
+            "f = {source}    reading {}    x in [{xmin:.3}, {xmax:.3}]    y in [{ymin:.3}, {ymax:.3}]\n{}",
+            reading.name(),
+            reading.legend(),
         );
+        let png = match attach_studio_image(args, &creation, &mut header, &mut structured) {
+            Ok(png) => png,
+            Err(message) => return tool_error(&message),
+        };
+        return png.attach(tool_structured(
+            &format!("{header}\n\n{}", plate.text),
+            structured,
+        ));
     }
 
     if has_parametric {
@@ -331,13 +370,18 @@ pub(super) fn plot_expression_tool(args: &Value) -> Value {
             }),
             creation.sliders(),
         ));
-        return tool_structured(
-            &format!(
-                "x(t) = {x_source}    y(t) = {y_source}\nt in [{tmin:.3}, {tmax:.3}]    x in [{:.3}, {:.3}]    y in [{:.3}, {:.3}]\nDiscovery: manual\n\n{}",
-                result.xmin, result.xmax, result.ymin, result.ymax, result.text
-            ),
-            structured,
+        let mut header = format!(
+            "x(t) = {x_source}    y(t) = {y_source}\nt in [{tmin:.3}, {tmax:.3}]    x in [{:.3}, {:.3}]    y in [{:.3}, {:.3}]\nDiscovery: manual",
+            result.xmin, result.xmax, result.ymin, result.ymax,
         );
+        let png = match attach_studio_image(args, &creation, &mut header, &mut structured) {
+            Ok(png) => png,
+            Err(message) => return tool_error(&message),
+        };
+        return png.attach(tool_structured(
+            &format!("{header}\n\n{}", result.text),
+            structured,
+        ));
     }
     if args.get("tmin").is_some() || args.get("tmax").is_some() {
         return tool_error("tmin and tmax are only valid with x_expr and y_expr.");
@@ -428,8 +472,12 @@ pub(super) fn plot_expression_tool(args: &Value) -> Value {
             header.push('\n');
             header.push_str(&gaps.report_lines().join("\n"));
         }
+        let png = match attach_studio_image(args, &creation, &mut header, &mut structured) {
+            Ok(png) => png,
+            Err(message) => return tool_error(&message),
+        };
         let summary = format!("{header}\n\n{}", result.text);
-        return tool_structured(&summary, structured);
+        return png.attach(tool_structured(&summary, structured));
     }
 
     let source = if has_expr {
@@ -455,6 +503,9 @@ pub(super) fn plot_expression_tool(args: &Value) -> Value {
         }
     };
 
+    if let Err(message) = visual::requested(args) {
+        return tool_error(&message);
+    }
     let mut request = match numinous_core::PlotRequest::new(
         source,
         args.get("xmin").and_then(Value::as_f64),
@@ -504,7 +555,8 @@ pub(super) fn plot_expression_tool(args: &Value) -> Value {
             if !request.sliders().is_empty() {
                 structured["sliders"] = sliders_json(request.sliders());
             }
-            if let Ok(creation) = numinous_core::StudioCreation::new(expr, xmin, xmax, a) {
+            let png = if let Ok(creation) = numinous_core::StudioCreation::new(expr, xmin, xmax, a)
+            {
                 let creation = creation
                     .clone()
                     .with_sliders(request.sliders().to_vec())
@@ -518,7 +570,13 @@ pub(super) fn plot_expression_tool(args: &Value) -> Value {
                         header.push_str(&gaps.report_lines().join("\n"));
                     }
                 }
-            }
+                match attach_studio_image(args, &creation, &mut header, &mut structured) {
+                    Ok(png) => png,
+                    Err(message) => return tool_error(&message),
+                }
+            } else {
+                visual::Png::NotRequested
+            };
             let summary = format!("{header}\n\n{}", result.text);
             structured["next"] = save_creation_next(with_slider_args(
                 json!({
@@ -529,7 +587,7 @@ pub(super) fn plot_expression_tool(args: &Value) -> Value {
                 }),
                 request.sliders(),
             ));
-            tool_structured(&summary, structured)
+            png.attach(tool_structured(&summary, structured))
         }
         Err(numinous_core::StudioRequestError::Undefined) => {
             tool_error("Nothing to plot: the function is undefined across this range.")

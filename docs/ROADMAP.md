@@ -24,13 +24,13 @@ cohort remain open (decisions entry 1); moving the active line does not claim
 that study passed. Human playtests remain optional feedback and do not block
 Sensory Alpha. Its physical pacing receipts measure machines, not participants.
 
-**Breadth (Built).** 356 catalog rooms in 13 wings plus hidden content, 6
+**Breadth (Built).** 365 catalog rooms in 13 wings plus hidden content, 6
 lever-driven sims, 11+ games, three faces over one core, deterministic
-creation and persistence, and 43 MCP tools in all:
+creation and persistence, and 44 MCP tools in all:
 24 public play tools,
-18 private tools for progression, creation, study, or local state,
+19 private tools for progression, creation, study, or local state,
 and one local broadcast consent control. A deterministic matrix of
-3081 screens covers every catalog room plus the shared game, overlay, Show,
+3153 screens covers every catalog room plus the shared game, overlay, Show,
 Studio, and audio-state branches. Breadth is not a substitute for depth.
 
 **Release policy (agent-and-machine track, founder policy 2026-08-02).**
@@ -209,11 +209,11 @@ use the default variation and overlapping 80 by 47 windows at 240 by 140.
 The remaining regional overages are brightness changes. The measured rooms are
 
 `aizawa`, `clifford`, `dejong`, `duffing`,
-`gingerbread`, `gumowski-mira`, `henon`, `henon-heiles`, `hofstadter-q`,
+`gingerbread`, `gumowski-mira`, `henon-heiles`, `hofstadter-q`,
 `hopalong`,
-`lorenz`, `menagerie`, `multibrot`, `pickover`, `rossler`, `sandpile`,
+`lorenz`, `menagerie`, `pickover`, `rossler`, `sandpile`,
 `sieve`, `sinai-billiard`, `sprott`, `the-magnet`,
-`thomas`, `times-tables`, `whispering-table` and `zeckendorf`.
+`thomas`, `times-tables` and `whispering-table`.
 Rabinovich-Fabrikant left this list: a fourth-order step keeps the automatic
 tour on the bounded end of the parameter walk, through the classic gamma
 neighborhood, and the projection no longer fits each frame to that frame's
@@ -232,6 +232,14 @@ Chladni left this list: the automatic tour takes one step of the mode gallery
 per cycle, from the variation's pair to the next, instead of cutting through
 every pair. The hand still tunes every mode. The regional report and the
 scripted drag and beat patterns measure zero.
+Henon left this list: a smooth reversible parameter sweep inside fixed canonical
+bounds keeps the attractor framed cleanly across wraparound, leaving its scripted
+drag in the separate lookup.
+Multibrot left this list: a smooth reversible degree sweep at steady framing zoom
+avoids 8x boundary zoom jumps, leaving its scripted drag in the separate lookup.
+Zeckendorf left this list: a smooth reversible ceiling within one Fibonacci column
+width avoids column-count snaps at wraparound, leaving its scripted drag in the
+separate lookup.
 Two different facts sit inside the rooms that remain. A room already above
 3 general flashes per second at normal speed, in any listed era, is flashing
 in the picture. Holding that automatic tour still would clear the counter
@@ -243,9 +251,9 @@ Modern), `henon-heiles` (Vector and Modern), `hopalong`, `lorenz`,
 Vector, and Modern), and `thomas` (EightBit, Vector, and Modern). Lorenz
 measures 6 in Phosphor and 13 to 14 in the other listed eras at normal
 speed. The other remaining rows are quiet at normal speed and over only on
-a faster tour: `clifford`, `dejong`, `henon`, `hofstadter-q`, `menagerie`,
-`multibrot`, `pickover`, `rossler`, `sandpile`, `sieve`, `times-tables`,
-`whispering-table`, and `zeckendorf`. Sandpile and Sieve are already over
+a faster tour: `clifford`, `dejong`, `hofstadter-q`, `menagerie`,
+`pickover`, `rossler`, `sandpile`, `sieve`, `times-tables`, and
+`whispering-table`. Sandpile and Sieve are already over
 at 2x in some eras. Times Tables is Vector only, general rate 6 at 8x, and
 its sweep still runs from the two-times table through the four-lobe target
 at k = 5. The scripted input lookup is a separate list of 77 rooms. An
@@ -278,7 +286,7 @@ in entries 11 and 12. `VISUALS.md` owns the standing mark and accent contract.
 folded an accent-level pair for a dichromat; `MarkRole::Hot` in
 `crates/core/src/raster.rs` now lifts clipped warm-orange accents in OKLab
 lightness (`oklab_lift`), retiring `LEVELS_FOLD_FOR_A_DICHROMAT` to zero across
-all 356 catalog rooms ([#516](https://github.com/blisspixel/numinous/issues/516),
+all 365 catalog rooms ([#516](https://github.com/blisspixel/numinous/issues/516),
 measured in `docs/evidence/color-independence.json`). Warning and spectral
 distinctions remain tracked separately in entries 11 and 12.
 
@@ -300,7 +308,7 @@ licensed source.
 data, not arbitrary paths. `open_creation` accepts canonical `.num`
 text or a native link, and `fork_creation` continues it with exact lineage.
 The caller decides whether to read a file and pass its contents. The pinned
-inventory is now 43 MCP tools.
+inventory is now 44 MCP tools.
 
 **8. App footer visibility (resolved).** The footer chooses its scale from the
 complete status and controls, reducing scale before truncation. Widening no
@@ -571,7 +579,8 @@ and the owner doc carries the standing description.
 
 - **`v0.5.0-alpha.17` (2026-12-08):** OKLab lightness-preserving `MarkRole::Hot`
   lift (`#516`) retires the last five dichromacy accent-fold rooms to zero across
-  356 catalog rooms, `docs/VISUALS.md` adds three WCAG-verified looping APNG
+  that release's catalog (still zero today across all 365 catalog rooms),
+  `docs/VISUALS.md` adds three WCAG-verified looping APNG
   plates (`#517`), and live `numinous play --mouse` / `numinous watch --mouse`
   add opt-in SGR 1006 terminal mouse poking (`#518`), alongside Munch mistake
   singularization (`#521`) and three rounds of mathematical, GPU, audio,
@@ -1141,7 +1150,7 @@ checks land; writing more designs does not enlarge the frozen candidate scope.
 
 | 1.0 gate | Evidence today | Missing evidence or work |
 |---|---|---|
-| Complete coherent collection | 356 catalog rooms are built and listed | A coherent cold start, pacing, keep-or-cut review, and several planned signature rooms |
+| Complete coherent collection | 365 catalog rooms are built and listed | A coherent cold start, pacing, keep-or-cut review, and several planned signature rooms |
 | Every room earns its place | Every catalog room has a verb, variation, image, and motif; no doorway states a value its own reveal states, and no unplayed status recites one | Stranger discovery, room-specific depth, held input where useful, and per-room human scorecards; one room still carries a standing dull verdict from packaged play, `attention` (`strange-loop` cleared its post-rebuild packaged round as worth staying in), and the catalog tracks the remaining doorways with captions under seventy characters |
 | Full sensory identity | Four Eras, deterministic synthesis, chiptune, GPU fractal paths, the shared mark ramp and accent band, saved study body sizes, saved Interface Text for Cabinet and room lettering, separate persisted audio levels, and flagship luminance and spectral golden gates are built | Post-stack physical promotion, catalog-wide perceptual comparison, and remaining flash and color-vision decisions; human sensory review is optional |
 | Three faces are genuinely good | App, CLI, and MCP paths are implemented and tested; the MCP face retains notes when optional audio exceeds the reply budget. Published Linux execution and native ARM Linux workspace tests are observed | Current native device qualification on each supported system; independent human usability sessions are optional |
@@ -1149,7 +1158,7 @@ checks land; writing more designs does not enlarge the frozen candidate scope.
 | Real creative surface | Studio graphs, paired parametric paths, fields over the plane with three stored readings, named sliders with declared ranges, overlay programs of two to four graphs, and Euclidean rhythms as `euclid(hits, steps)`, tracker marks as `pat(x..x..x.)` or the editor form `x..x..x.`, piano roll of the sung MIDI voice, continuous and named-scale voices, versioned `.num` serialization with title, author, era, lineage, and editable prose credit, links, plotting, animation, singing, WAV, Standard MIDI File, and MusicXML 4.0 export of the sung melody on CLI, MCP, and the App F4 share, exact paused App reopen, the one-key share bundle, the local Gallery wall, and fork with recorded descent exist | OS-registered URL handler preview and clean-install round trip |
 | Rigor and care are provable | Dated full-gate and coverage evidence in `QUALITY.md`, pinned Rust 1.100.1, Clippy, style, supply-chain CI, tagged build provenance, and a native SPDX Rust plus packaged-native SBOM attested from the exact audited release set | Independent math review, accessibility, real-hardware soak, platform signing, runtime-resolved native versions, and embedded per-binary Rust reachability |
 | It plays like a game | Games, dailies, scores, Gauntlet, boons, and progression are built | Observed voluntary return play and evidence that progression does not crowd out the instrument |
-| Beautiful and honest throughout | An exact matrix of 3081 screens and a 42-lens review cover every catalog room plus captured game, input-aware controller, pause, overlay, Show, Studio, reset, phase, persistent Life, audio-state, and Times Tables landmark branches | Perceptual regression, representative human judgment, uncaptured persistent states, and removal of every unsupported claim |
+| Beautiful and honest throughout | An exact matrix of 3153 screens and a 42-lens review cover every catalog room plus captured game, input-aware controller, pause, overlay, Show, Studio, reset, phase, persistent Life, audio-state, and Times Tables landmark branches | Perceptual regression, representative human judgment, uncaptured persistent states, and removal of every unsupported claim |
 
 ### 1.x After First Light
 
@@ -1299,7 +1308,7 @@ survival to one wallet or one person's attention.
 | 0.5 Sensory | Partial | Built: flagship visual and audio goldens, reduced motion, `NO_COLOR` across all terminal surfaces, mono downmix, source-bound color-independence sweeps (`docs/evidence/color-independence.json`), and regression-locked Studio gaps, reading visibility, cursor visibility, native footer scaling, persisted study body text sizes, and independent music, effect, and room volumes. Built: the mark brightness ramp, validated accent band, and catalog-wide color-free touch responses. Built: persisted Interface Text for Cabinet menus, room HUD lettering, and pause, banner, and journey overlays. Built: flagship golden plates gate a fixed-grid luminance signature beside the exact PNG hash, and room beds gate a normalized spectral fingerprint. Open: physical Sensory Lift promotion, catalog-wide perceptual comparison, and the designed diff classifier. Automated evidence does not establish human sensory or disability usability |
 | 0.6 Portable | Partial | Built: release packaging; engagement smoke judged on signal and PNG geometry against a freshly built binary through one shared resolver; provenance and SBOM; a nightly install, play, and uninstall roundtrip on three operating systems that keeps every player-owned file byte-identical; commit-pinned workflow actions; all 42 bundled tracks decoded nightly on each platform; and every ignored test named by a workflow or script. Open: physical clean-machine sessions and signing |
 | 0.7 Creator | Met (am-track core) | Built: the CLI creator gate (13 checks, including deterministic MusicXML 4.0 XML validation); CLI and MCP parity (20 plot and 14 sing cases through face-neutral core types, with measured WAV pitch); exact App reopen, F4 share with `melody.mid` and `melody.musicxml`, the F5 Gallery with its remix tree; capsule versions 3 to 7; Euclidean rhythms, pattern text, step grid, tracker formulas, piano roll, named pitches, and MusicXML 4.0 export across core, CLI, MCP, and App F4 share. Open: clean-install human creator round trip and broader MIDI-in |
-| 0.8 Coherence | Partial | Built and Measured: full 356-room machine catalog scorecard committed and CI-locked in `docs/evidence/catalog-scorecard.json` (`crates/core/src/scorecard.rs`) covering non-blank postcards, poke deltas, depth/citation counts, regional flash flags, and per-room fixed-grid luminance signatures across all 13 wings; soak + nightly green. Open: owner keep-or-cut rulings and post-Lift re-baseline |
+| 0.8 Coherence | Partial | Built and Measured: full 365-room machine catalog scorecard committed and CI-locked in `docs/evidence/catalog-scorecard.json` (`crates/core/src/scorecard.rs`) covering non-blank postcards, poke deltas, depth/citation counts, regional flash flags, and per-room fixed-grid luminance signatures across all 13 wings; soak + nightly green. Open: owner keep-or-cut rulings and post-Lift re-baseline |
 | 1.0-am First Light | Open | requires 0.4 cohort + remaining am exits |
 
 ## Standing law
@@ -1381,7 +1390,7 @@ on equal terms. This is a values commitment, not a feature, and it holds from
   source-bound catalog audits, and scripted hallway, tactile, and first-contact
   checks are enforced. Independent content evaluation, voluntary participant
   feedback, and the continuing refinement loop still need separate evidence.
-- **Beauty QA:** a deterministic matrix of 3081 screens covers eight states per room
+- **Beauty QA:** a deterministic matrix of 3153 screens covers eight states per room
   plus every persistent game display branch, overlays, The Show, Studio, and
   reset and phase flows, plus a five-frame persistent Life sequence, with 14
   compact controller and pause receipts, plus 18 explicit audio-state receipts. It
@@ -1394,7 +1403,7 @@ on equal terms. This is a values commitment, not a feature, and it holds from
   room-bed spectral fingerprint, beside the exact PNG hash, and
   `docs/evidence/catalog-scorecard.json` (`crates/core/src/scorecard.rs`) now
   locks a fixed-grid luminance signature and poke-responsiveness reading for
-  all 356 catalog rooms at their postcard phases. Multi-era perceptual
+  all 365 catalog rooms at their postcard phases. Multi-era perceptual
   comparison of every room, overlay, and game remains to be built before 1.0,
   and the designed diff classifier remains designed.
   Human screen reviews are optional feedback, not a release gate.

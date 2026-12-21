@@ -99,6 +99,7 @@ pub mod party;
 pub mod path_closure;
 pub mod persistence;
 pub mod photosensitivity;
+pub mod pleccative;
 pub mod predict;
 pub mod preferences;
 pub mod project;
@@ -248,6 +249,13 @@ pub use persistence::{
 pub use photosensitivity::{
     DARK_CEILING, GENERAL_FLASH_DELTA, MAX_FLASHES_PER_SECOND, count_flashes, flashes_per_second,
     frame_luminance, peak_flashes_per_second, relative_luminance, within_budget,
+};
+pub use pleccative::{
+    ASSOCIAHEDRON_EDGE_COUNT, ASSOCIAHEDRON_NODE_COUNT, AssociahedronChallenge, AssociahedronGraph,
+    AssociahedronNode, Eisenstein, GroupingComparison, MAX_PLECCATIVE_CAPSULE_BYTES,
+    PLECCATIVE_CAPSULE_HEADER, PleccativeAct, PleccativeError, PleccativeSession,
+    RIDICULOUS_THIRD_OPTION_PROMPT, Ray, ThirdOptionGuess, ThreeRayValue, WordKind, add_three_ray,
+    mul_three_ray, pleccative_sound, render_pleccative,
 };
 pub use predict::{
     Band, Prediction, PredictionCurveError, PredictionCurveGrade, PredictionCurveSample,

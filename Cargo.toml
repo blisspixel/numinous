@@ -24,6 +24,7 @@ clap = { version = "4", features = ["derive"] }
 ctrlc = "3"
 getrandom = "0.4"
 hmac = "0.13"
+png = "0.18"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["raw_value"] }
 sha2 = "0.11"

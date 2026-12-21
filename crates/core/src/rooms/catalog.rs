@@ -4044,6 +4044,105 @@ macro_rules! catalog_rooms {
             }
         ),
         (
+            two_strands,
+            TwoStrands,
+            RoomMeta {
+                id: "two-strands",
+                title: "Two Strands, One Shadow",
+                wing: "Shape & Space",
+                blurb: "Two 3D curves cast one identical shadow until a viewpoint parallax peek separates their depth.",
+                accent: [19, 185, 171],
+            }
+        ),
+        (
+            noperthedron,
+            Noperthedron,
+            RoomMeta {
+                id: "noperthedron",
+                title: "The Noperthedron",
+                wing: "Shape & Space",
+                blurb: "Compare Prince Rupert's Cube against a modern centrosymmetric polyhedron that refuses every straight passage tunnel.",
+                accent: [125, 165, 225],
+            }
+        ),
+        (
+            lonely_runner,
+            LonelyRunner,
+            RoomMeta {
+                id: "lonely-runner",
+                title: "The Lonely Runner",
+                wing: "Open Problems",
+                blurb: "Runners circle a unit track at distinct speeds while a shared gap clears the 1/n loneliness threshold.",
+                accent: [80, 175, 225],
+            }
+        ),
+        (
+            mahler_volume,
+            MahlerVolume,
+            RoomMeta {
+                id: "mahler-volume",
+                title: "Mahler Volume",
+                wing: "Shape & Space",
+                blurb: "Origin-symmetric convex bodies tilt opposite their polar duals under area-preserving shears while holding their product between 8 and pi squared.",
+                accent: [70, 195, 140],
+            }
+        ),
+        (
+            torus_isoperimetric,
+            TorusIsoperimetric,
+            RoomMeta {
+                id: "torus-isoperimetric",
+                title: "Torus Soap",
+                wing: "Shape & Space",
+                blurb: "Minimal soap film on the cubic flat three-torus jumps cleanly from round geodesic balls to periodic cylinders and flat parallel coordinate sheets.",
+                accent: [225, 130, 80],
+            }
+        ),
+        (
+            gaussian_moat,
+            GaussianMoat,
+            RoomMeta {
+                id: "gaussian-moat",
+                title: "Gaussian Moat",
+                wing: "Number & Pattern",
+                blurb: "Walk across primes in the Gaussian integers with a bounded step length and watch composite deserts enclose every small island behind a moat.",
+                accent: [95, 155, 220],
+            }
+        ),
+        (
+            moser_spindle,
+            MoserSpindle,
+            RoomMeta {
+                id: "moser-spindle",
+                title: "Moser Spindle",
+                wing: "Open Problems",
+                blurb: "Eleven unit rods form a seven-vertex hinge that breaks every three-coloring while a seven-color honeycomb covers the entire plane.",
+                accent: [205, 145, 70],
+            }
+        ),
+        (
+            littlewood_ultraflat,
+            LittlewoodUltraflat,
+            RoomMeta {
+                id: "littlewood-ultraflat",
+                title: "Ultraflat Polynomials",
+                wing: "Waves & Sound",
+                blurb: "Bend binary plus-or-minus-one waves around the unit circle until spectral spikes flatten and autocorrelation sidelobes sink.",
+                accent: [82, 182, 163],
+            }
+        ),
+        (
+            hot_spots_eigenmode,
+            HotSpotsEigenmode,
+            RoomMeta {
+                id: "hot-spots-eigenmode",
+                title: "Hot Spots",
+                wing: "Analysis",
+                blurb: "Follow the fundamental Neumann heat harmonic on an insulated circular drum as every interior gradient climbs to the outer rim.",
+                accent: [220, 125, 85],
+            }
+        ),
+        (
             route_lab,
             RouteLab,
             RoomMeta {
@@ -4269,7 +4368,7 @@ mod tests {
 
     // This snapshot includes the revised Rule 30, Halvorsen and Interference
     // invitations in their original catalog slots and with their original inks.
-    const REVIEWED_ORDERED_METADATA_CHECKSUM: u64 = 0x9cdf_7ee6_d3e2_6636;
+    const REVIEWED_ORDERED_METADATA_CHECKSUM: u64 = 0x870d_f32a_f4ee_5934;
 
     fn extend_checksum(mut checksum: u64, bytes: &[u8]) -> u64 {
         for byte in (bytes.len() as u64).to_le_bytes().iter().chain(bytes) {

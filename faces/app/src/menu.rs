@@ -31,6 +31,7 @@ pub enum ActivityKind {
     Studio,
     SharedPlay,
     Route,
+    Pleccative,
 }
 
 impl ActivityKind {
@@ -47,6 +48,7 @@ impl ActivityKind {
             Self::Studio => "The Studio",
             Self::SharedPlay => "Shared Play",
             Self::Route => "Route Lab",
+            Self::Pleccative => "Pleccative Play",
         }
     }
 }
@@ -118,6 +120,8 @@ pub enum MenuItemId {
     Listen,
     /// Route Lab, offered on Modes after the Overture holds the last dial.
     RouteLab,
+    /// Pleccative Play: three-ray arithmetic, Eisenstein `Z[omega]`, and 42-tree walk.
+    Pleccative,
     Play,
     Create,
     Games,
@@ -306,7 +310,7 @@ const HOME_ITEMS: [MenuItem; 6] = [
     },
 ];
 
-const MODE_ITEMS: [MenuItem; 10] = [
+const MODE_ITEMS: [MenuItem; 11] = [
     MenuItem {
         id: MenuItemId::Watch,
         title: "WATCH",
@@ -334,6 +338,13 @@ const MODE_ITEMS: [MenuItem; 10] = [
         description: "THE MUSIC DISPLAY. FULL-FRAME PRESETS DRAWN FROM LIVE AUDIO BANDS.",
         shortcut: Some('l'),
         action: MenuAction::Intent(MenuIntent::Choose(MenuChoice::Listen)),
+    },
+    MenuItem {
+        id: MenuItemId::Pleccative,
+        title: "PLECCATIVE",
+        description: "THREE RAYS TO THE EISENSTEIN PLANE AND THE 42-TREE WALK.",
+        shortcut: None,
+        action: MenuAction::Intent(MenuIntent::Choose(MenuChoice::Pleccative)),
     },
     MenuItem {
         id: MenuItemId::Play,

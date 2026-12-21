@@ -23,6 +23,7 @@ mod game_tools;
 mod journal;
 mod journey_tools;
 mod local_state;
+mod pleccative_tools;
 mod portable;
 mod progress;
 #[path = "../../shared/project_json.rs"]
@@ -49,6 +50,7 @@ mod sunflower_report;
 mod temporal;
 mod transport;
 mod viewer_projection;
+mod visual;
 mod workspace;
 
 use std::io::{self, IsTerminal};
@@ -448,6 +450,7 @@ fn call_tool(
         "reveal_room" => reveal_room_tool(&domain_args, journey_file),
         "study_room" => study::tool(&domain_args),
         "route_lab" => route_tools::tool(&domain_args),
+        "pleccative" => pleccative_tools::tool(&domain_args),
         "play_room" => play_room_tool(&domain_args, journey_file),
         "challenge" => challenge_tool(&domain_args),
         "predict" => predict_tool(&domain_args),

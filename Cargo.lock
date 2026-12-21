@@ -1593,6 +1593,7 @@ dependencies = [
  "numinous-app",
  "numinous-broadcast",
  "numinous-core",
+ "png",
  "serde_json",
  "sha2",
 ]

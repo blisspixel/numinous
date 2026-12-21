@@ -373,7 +373,7 @@ content identifier detects a change only until someone deliberately recomputes
 it. It is not a signature or evidence of external custody; release decisions
 that need that property must register or sign the receipt outside this runner.
 
-The release scripts also regenerate `renders/qa-app/`, currently 3081 screens.
+The release scripts also regenerate `renders/qa-app/`, currently 3153 screens.
 Every catalog room has deterministic default and compact opening frames,
 arrival cards, immediate pointer responses, and same-phase delayed-gesture
 responses that follow its declared interaction verb. The generator checks pure
@@ -655,7 +655,7 @@ before JSON decoding.
 
 ## 5. Where things are
 
-- `crates/core` the headless engine: rooms (356 catalog rooms plus hidden
+- `crates/core` the headless engine: rooms (365 catalog rooms plus hidden
   content), sims, games (including nim and the chiptune composer), the Studio
   expression engine, the journey, scores, trophies, resonances, sound, eras,
   and the drawing surfaces.
@@ -673,10 +673,10 @@ before JSON decoding.
 
 ## 6. What is done vs pending
 
-Done and verifiable now: 356 catalog rooms plus hidden content, 6 sims, 11+
+Done and verifiable now: 365 catalog rooms plus hidden content, 6 sims, 11+
 games, the Journey and its trophies, Studio, Visual Eras, GPU real-time
-fractals, live sound, and 43 MCP tools: 24 public play tools,
-18 private tools for progression, creation, study, or local state, and one
+fractals, live sound, and 44 MCP tools: 24 public play tools,
+19 private tools for progression, creation, study, or local state, and one
 local broadcast consent control. The 0.2 Flagship Proof and 0.3 Tactile Alpha
 exits are met on the agent-and-machine bar. What is next, and what is
 owner-blocked, is on the [roadmap's Now screen](https://github.com/blisspixel/numinous/blob/main/docs/ROADMAP.md#now).

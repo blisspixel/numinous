@@ -9,7 +9,7 @@ it. If you find yourself duplicating a concept, stop and link instead.
 0.3 Tactile Alpha agent-and-machine exits are met. Sensory Alpha is the
 active line, with its machine qualification still open. Understanding Alpha's
 qualifying study remains open independently. Human playtests are optional. The headless core, CLI, MCP
-server, windowed App, GPU and audio adapters, 356 catalog rooms plus hidden
+server, windowed App, GPU and audio adapters, 365 catalog rooms plus hidden
 content, 6 sims, 11+ games, Journey, standard-controller input, Studio (with
 WAV, MIDI, and MusicXML 4.0 export), Vibe, Listen, and a built-in 42-track
 radio are built.

@@ -7314,3 +7314,62 @@ fn parametric_fork_and_sing_note_when_y_is_unchanged_and_omit_when_y_or_scale_ch
 
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn cli_pleccative_reports_splits_plane_and_42_tree_walk() {
+    let report = super::pleccative::report(
+        super::pleccative::PleccativeArgs {
+            act: Some(2),
+            width: 64,
+            height: 24,
+            ..Default::default()
+        },
+        false,
+    )
+    .expect("act 2 report");
+    assert!(report.contains("Act 2: The Parenthesis Split"), "{report}");
+    assert!(
+        report.contains("Left  (-3 + +5) + P4 = +2 + P4 = P2"),
+        "{report}"
+    );
+    assert!(
+        report.contains("Right -3 + (+5 + P4) = -3 + +1 = -2"),
+        "{report}"
+    );
+    assert!(
+        report.contains("Plane Z[omega]: both groupings = (1, -1)"),
+        "{report}"
+    );
+
+    let abc_json = super::pleccative::report(
+        super::pleccative::PleccativeArgs {
+            act: Some(4),
+            preset: Some("unit_rays".into()),
+            json: true,
+            width: 64,
+            height: 24,
+            ..Default::default()
+        },
+        false,
+    )
+    .expect("act 4 abc json");
+    let v: serde_json::Value = serde_json::from_str(&abc_json).expect("valid json");
+    assert_eq!(v["grouping"]["leftResult"], "P1");
+    assert_eq!(v["grouping"]["rightResult"], "+1");
+    assert_eq!(v["grouping"]["planeResult"], "(0, 0) [1,w]");
+    assert_eq!(v["challenge"]["totalTrees"], 42);
+}
+
+#[test]
+fn cli_oracles_reports_all_twenty_four_oracles_in_text_and_json() {
+    let text = super::oracles_report(false).expect("oracles plain receipt");
+    assert!(text.contains("NUMINOUS MATHEMATICAL ORACLES RECEIPT"));
+    assert!(text.contains("SUMMARY: 24/24 oracles passed"), "{text}");
+
+    let raw_json = super::oracles_report(true).expect("oracles json");
+    let v: serde_json::Value = serde_json::from_str(&raw_json).expect("valid json");
+    assert_eq!(v["allPassed"], true);
+    assert_eq!(v["passedCount"], 24);
+    assert_eq!(v["totalCount"], 24);
+    assert_eq!(v["oracles"].as_array().unwrap().len(), 24);
+}

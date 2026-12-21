@@ -38,7 +38,7 @@ shared numerical step used by Double Pendulum and the claims in Wet Oracle.
 The alpha 18 corrections add Henon-Heiles, Van der Pol, Duffing, and
 Gray-Scott. This is a focused source and
 numerical review, not an independent sign-off of the catalog (355 rooms at that
-review; now 356).
+review; now 365).
 
 ### Kepler Areas
 
