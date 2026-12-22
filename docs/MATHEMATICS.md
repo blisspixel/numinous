@@ -1,10 +1,10 @@
 # Mathematics: room truth and numerical evidence
 
-**Status (reviewed 2026-12-07).** Built and Measured: reviewed room equations
+**Status (reviewed 2026-12-21).** Built and Measured: reviewed room equations
 and numerical regressions below, whole-frame and regional CPU plus GPU
-post-stack photosensitivity sweeps, and twelve executable core mathematical
-oracles (`crates/core/src/oracles.rs`). Open: independent mathematical review
-of the full catalog.
+post-stack photosensitivity sweeps, and twenty-four executable core mathematical
+oracles (`crates/core/src/oracles.rs`, CLI `numinous oracles`). Open:
+independent mathematical review of the full catalog.
 
 This document owns the mathematical review of implemented rooms. Room design
 lives in `ROOMS.md`, general testing in `QUALITY.md`, and priorities in
@@ -1381,12 +1381,33 @@ questions; a corrected circle does not close the Studio review.
 
 ---
 
+## Frontier rooms and recent invariants (2026-12-21)
+
+Nine newly added rooms pair classical exact theorems with bounded numerical or
+combinatorial checks in `crates/core/src/oracles.rs`. Where a room also points
+to `github.com/openai/math` manuscripts (Families 028, 076, 087, 158, 354,
+and 369), those Lean-formalized 2026 preprints are explicitly framed as work
+under community review rather than settled textbook literature:
+
+- **Two Strands (`two-strands`):** distinct 3D curves project identically onto `z = 0` at `yaw = 0` (exact projective shadow coincidence) while parallax `yaw != 0` separates depth across all three visual representations.
+- **The Noperthedron (`noperthedron`):** compares Prince Rupert's cube (which admits a straight passage of positive clearance) against the Steininger and Yurkevich 90-vertex centrosymmetric polyhedron (August 2025), verified to refuse sampled straight passage tunnels (`min_margin <= 0`).
+- **The Lonely Runner (`lonely-runner`):** tests exact modular track separation against the `1/n` loneliness threshold across small tight cases and conjecture-family profiles (`openai/math` Family 028 context, 2026 preprint under review).
+- **Mahler Volume (`mahler-volume`):** evolves origin-symmetric convex `L^p` unit balls and their polar duals under area-preserving `SL(2, R)` shears while verifying exact classical 2D Bourgain-Milman / Santalo product bounds (`8 <= |K||K^o| <= pi^2`; `openai/math` Family 087 context).
+- **Torus Soap (`torus-isoperimetric`):** tracks exact candidate area phases on the flat cubic 3-torus `T^3` across geodesic balls (`A_ball`), flat cylinders (`A_cyl`), and parallel coordinate slabs (`A_slab = 2`) with sharp phase crossovers (`openai/math` Family 354 context).
+- **Gaussian Moat (`gaussian-moat`):** runs exact bounded BFS over Gaussian primes from `(1, 1)`, demonstrating connected component growth at step norm `<= sqrt(2)` and finite-moat trapping at small bounds (`openai/math` Family 158 / component-bound context).
+- **Moser Spindle (`moser-spindle`):** checks the 7-vertex, 11-edge unit-distance graph (`count_proper_colorings(3) == 0`, proving chromatic number of the plane `>= 4`) beside the Eisenstein norm-7 7-coloring Honeycomb (`<= 7`) over `R^2`.
+- **Ultraflat Polynomials (`littlewood-ultraflat`):** checks exact Parseval unit-circle mean-square energy (`E|P|^2 = N`) for `{-1, +1}` Rudin-Shapiro sequences and optimal Barker-13 aperiodic autocorrelation sidelobes (`|c_k| <= 1`; `openai/math` Family 076 context).
+- **Hot Spots (`hot-spots-eigenmode`):** evaluates the fundamental Neumann disk eigenfunction `u_1(r, theta) = J_1(j'_{1,1} r) cos(theta - alpha)`, checking `J_1'(j'_{1,1}) = 0` (`< 1e-12`), strictly nonzero interior gradients, boundary-maximal temperature, and exact discrete rectangular Neumann Laplacian residuals (`openai/math` Family 369 context).
+
+---
+
 ## Verified mathematical oracles
 
-`crates/core/src/oracles.rs` gathers fourteen primary-cited executable oracles
-that test live `numinous-core` rooms, games, Studio analyzers, score exports,
-photosensitivity checks, and Cairn framing on every CI run, with a plain
-80-column receipt (`format_oracle_receipt`):
+`crates/core/src/oracles.rs` gathers twenty-four primary-cited executable
+oracles that test live `numinous-core` rooms, Pleccative arithmetic, games,
+Studio analyzers, score exports, photosensitivity checks, and Cairn framing on
+every CI run, with a plain 80-column receipt (`format_oracle_receipt`) and
+structured CLI output via `numinous oracles [--json]`:
 
 | Oracle ID | Core target | Invariant verified |
 |---|---|---|
@@ -1404,4 +1425,14 @@ photosensitivity checks, and Cairn framing on every CI run, with a plain
 | `cairn-semiprime-roundtrip` | `cairn` | Grid dimensions are prime (`area = p * q`) and decode losslessly |
 | `hackenbush-game-tree` | `hackenbush_oracle` | Independent exhaustive game tree matches dyadic value on zero, negative, color swap, and `G + (-G)` |
 | `shared-bit-half-perimeter` | `shared_bit` | Collinear interior keeps cost `1.0` (distinct from duplicate point); equilateral hits `1.5` (`3:2`) with 6-way permutation invariance |
+| `pleccative-three-ray-eisenstein` | `pleccative` | Ray-pair arithmetic preserves commutativity, unit-ray failure, and `Z[omega]` cancellation onto the 42-tree graph |
+| `two-strands-shadow-coincidence` | `rooms/two_strands` | `z = 0` shadow projection agrees while nonzero parallax separates strands |
+| `noperthedron-refuses-rupert-passage` | `rooms/noperthedron` | Prince Rupert cube clears while Noperthedron passage margin stays nonpositive |
+| `lonely-runner-separation-bound` | `rooms/lonely_runner` | Tight and frontier runner speed profiles clear `1/n` track separation |
+| `mahler-volume-bounds` | `rooms/mahler_volume` | Convex-dual area product holds `8 <= |K||K^o| <= pi^2` across `SL(2, R)` shears |
+| `torus-isoperimetric-phases` | `rooms/torus_isoperimetric` | Flat `T^3` minimal surface area transitions across ball, cylinder, and slab phases |
+| `gaussian-moat-island-bounds` | `rooms/gaussian_moat` | Connected `(1, 1)` Gaussian-prime BFS island matches exact bounded connectivity |
+| `moser-spindle-chromatic-bound` | `rooms/moser_spindle` | 7-vertex Moser spindle rejects all 3-colorings while Eisenstein mod-7 tiling stays conflict-free |
+| `littlewood-parseval-barker` | `rooms/littlewood_ultraflat` | Rudin-Shapiro Parseval mean-square energy equals `N` and Barker-13 sidelobes stay `<= 1` |
+| `hot-spots-neumann-eigenmode` | `rooms/hot_spots_eigenmode` | `J_1'(j'_{1,1}) = 0` (`< 1e-12`), interior gradient > 0, rim maximal, and discrete Neumann residual `< 1e-12` |
 

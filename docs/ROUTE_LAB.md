@@ -92,7 +92,9 @@ and exact subset dynamic programming. Its tests compare shortest paths with
 Floyd-Warshall and tour optima with independent permutation enumeration,
 including a case where two-edge local optimality is not global optimality.
 Room, App release, CLI process, and MCP door/receipt tests cover the playable
-boundary. These are correctness and functional evidence, not measured enjoyment.
+boundary, including a discovery view that gives structural comparison clues
+without prematurely revealing the full optimal tour. These are correctness and
+functional evidence, not measured enjoyment.
 
 ## Custom street networks and continuation, built
 

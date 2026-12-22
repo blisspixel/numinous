@@ -5,6 +5,21 @@ project uses evidence-labeled milestones (see [ROADMAP.md](docs/ROADMAP.md)), no
 
 ## [Unreleased]
 
+## [0.5.0-alpha.27] - 2026-12-21
+
+### Added
+- Five-act **Pleccative Play** across `numinous-core`, App (`Cabinet > Modes > Pleccative Play`), CLI (`numinous pleccative`), and MCP (`pleccative`, raising the verified inventory to 44 MCP tools; `#544`).
+- Nine frontier catalog rooms (bringing the catalog to 365 rooms and the deterministic QA inventory to 3153 screens) with `DRAG:*` status tokens, 3 deep cuts each, and typed `numeric_readouts`: `two-strands`, `noperthedron`, `lonely-runner`, `mahler-volume`, `torus-isoperimetric`, `gaussian-moat`, `moser-spindle`, `littlewood-ultraflat`, and `hot-spots-eigenmode` (where cited `github.com/openai/math` Families 028, 076, 087, 158, 354, and 369 are explicitly credited as 2026 Lean-formalized preprints under community review).
+- Ten new primary-cited core mathematical oracles in `crates/core/src/oracles.rs` (24/24 total) plus CLI `numinous oracles [--json]`.
+- Opt-in `image: true` 480x360 PNG image attachments on MCP `play_room`, `plot_expression`, and `watch_show`, keeping ASCII primary and omitting optional `image` fields from unrequested `play_room` and `plot_expression` structured results (`#542`).
+- Parametric Studio remix note when `x(t)` edits leave the sung `y(t)` melody unchanged (`#543`), and Route Lab discovery clues without leaking full optimal solutions (`#546`).
+- In-memory RAM-only Social Numinous prototype in `crates/broadcast/src/social.rs` with zero-on-drop ephemerality, redacted seat tokens, and zero disk transcript persistence (`#545`).
+
+### Fixed
+- Faster-tour regional flash overages cleared for `henon`, `multibrot`, and `zeckendorf`, removing all three from `KNOWN_OVER_FLASH_AREA`.
+- Bounded flush-before-stop draining in `faces/mcp/src/broadcast.rs::SessionBroadcast::stop` before `GuestStopped` control emission.
+- Linux CI dependency install script (`scripts/ci-linux-libs.sh`) removing stale Microsoft APT source lists before `apt-get update`.
+
 ## [0.5.0-alpha.26] - 2026-12-17
 
 ### Added

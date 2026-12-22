@@ -147,7 +147,9 @@ For automation, pipelines, CI, power users, and agents through a shell:
   inside the image limit. `share` validates size and finite phase before
   creating its export folder, using the same bounds as `render` and `loop`;
   `tour`, `watch`, `play`, games,
-  sims, and Journey commands cover live play; `plot`, `open-studio`, `fork`,
+  sims, and Journey commands cover live play; `pleccative` steps through the
+  five-act three-ray and Eisenstein `Z[omega]` sequence; `oracles [--json]`
+  verifies all 24 live core mathematical invariants; `plot`, `open-studio`, `fork`,
   `sing`, `tune`, and `sonify` cover creation and audio. `call` poses the
   universal wager on any room with a moving readout and grades a committed
   number against the truth, the same engine the App's U key and the MCP
@@ -391,7 +393,7 @@ This section covers the *mechanism* (the UX of the tool surface). The *spirit*, 
   metadata on every request. Legacy 2025-11-25 and 2025-06-18 clients retain
   `initialize`, `tools/list`, `tools/call`, and `ping`. The 44 tools include
   `list_rooms`, `watch_show`, `describe_room`, `play_room`, `listen_room`, `reveal_room`,
-  `challenge`, `predict`, `list_sims`, `run_sim`, `plot_expression`,
+  `challenge`, `predict`, `list_sims`, `run_sim`, `pleccative`, `plot_expression`,
   `sing_expression`, `save_creation`, `open_creation`, `fork_creation`, `route_lab`,
   Journey operations, experience journal operations
   (`read_journal`, `record_journal`, `correct_journal`, `export_journal`,
@@ -540,9 +542,16 @@ This section covers the *mechanism* (the UX of the tool surface). The *spirit*, 
   deep cuts expose their unlock level without leaking their text. Scores and
   forget previews are similarly structured, and confirmed erasure reports only
   successful filesystem outcomes.
-- **Bounded WAV delivery (built):** `audio: true` on `listen_room`, `watch_show`,
-  or `sing_expression` keeps the successful notation result when the requested
+- **Bounded WAV and opt-in PNG delivery (built):** `audio: true` on `listen_room`,
+  `watch_show`, or `sing_expression` keeps the successful notation result when the requested
   WAV exceeds the encoded attachment budget. `audio` is null, `audioOmission`
+  explains the size limit. `image: true` on `play_room`, `plot_expression`, or
+  `watch_show` returns an optional 480x360 PNG image block when it fits the
+  encoded attachment budget, leaving ASCII primary and omitting image metadata
+  on `play_room` and `plot_expression` when unrequested. `SessionBroadcast::stop`
+  drains pending live viewer events before sending `GuestStopped`, and
+  `crates/broadcast/src/social.rs` prototypes RAM-only Social Numinous rooms
+  with explicit `Zeroize` / redaction and zero chat transcripts on disk.
   records reason, exact requested bytes, limit, rate, duration, and a readable
   recovery; Show puts both fields under `segment.sound`. Compact replies retain
   the notice, receipts record no encoded audio as delivered, and Show replay

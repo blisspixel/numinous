@@ -182,7 +182,8 @@ workflows. It is readable offline in a release archive.
 | You want to... | Try this |
 |---|---|
 | Watch and listen | App Cabinet > Modes > Watch, Vibe, Listen, or The Overture for the four-room piece. CLI `numinous tour`, or MCP `watch_show` with `{"show":"overture"}` for the piece. |
-| Read the mathematics | App E or ?, CLI `numinous study lissajous`, or MCP `study_room`. |
+| Read the mathematics | App E or ?, CLI `numinous study lissajous`, CLI `numinous oracles`, or MCP `study_room`. |
+| Explore Pleccative Play | App Cabinet > Modes > Pleccative Play, CLI `numinous pleccative`, or MCP `pleccative`. |
 | Draw and hear a formula | App Tab, CLI `numinous plot "sin(a*x)"`, or MCP `plot_expression` with `{"expr":"sin(a*x)"}`. |
 | Solve a route puzzle | Open Route Lab, run `numinous route-lab`, or call MCP `route_lab` with `{}`. V in the App, or `choices` then `choice_step` over CLI and MCP, watches nearest-next choose. |
 | Play a game | Open Games in the Cabinet; `numinous --help` and the MCP tool list show the other faces' games. |
@@ -278,6 +279,8 @@ reports `pattern` as tracker text and `grid` as a numbered step grid:
 `x..x..x.` under `12345678`. A sung graph reports `roll` as a MIDI piano roll.
 With an overlay such as `sin(x) & cos(x)`, every graph sings in WAV, and
 MIDI stays the first curve (MusicXML exports that lead voice too).
+For parametric pairs `x(t)=...; y(t)=...`, Studio explicitly notes when a
+remix changes only `x(t)` and leaves the sung `y(t)` melody unchanged.
 
 Readings are available for recognized forms, not arbitrary expressions:
 
@@ -395,9 +398,11 @@ Settings also holds Master, Radio, Room Sound, and Effects levels.
 `numinous settings --json` reads saved audio preferences or first-run defaults
 without opening a window or sound device; it does not report live playback.
 
-MCP `listen_room`, `sing_expression`, and `watch_show` can attach a WAV with
-`audio: true`. Oversized audio leaves the notation and an `audioOmission`
-reason (`segment.sound.audioOmission` for a show). Your client determines
+MCP `play_room`, `plot_expression`, and `watch_show` return ASCII by default
+and attach a 480x360 PNG image block when passed `"image": true` within the
+encoded attachment budget. MCP `listen_room`, `sing_expression`, and `watch_show`
+can attach a WAV with `audio: true`. Oversized audio leaves the notation and an
+`audioOmission` reason (`segment.sound.audioOmission` for a show). Your client determines
 whether you hear an attachment. CLI `numinous sonify mandelbrot --layer
 mathematical --t 0 --out mandelbrot.wav` saves a room voice; Studio uses
 `numinous sing "sin(x)" --out melody.wav` (`.mid` writes a Standard MIDI File

@@ -10,7 +10,7 @@ use std::io::Read;
 use std::net::{Shutdown, TcpStream};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread::{self, JoinHandle};
-use std::time::{Duration, SystemTime};
+use std::time::{Duration, Instant, SystemTime};
 
 const WRITER_POLL_INTERVAL: Duration = Duration::from_millis(50);
 
@@ -180,6 +180,16 @@ impl SessionBroadcast {
     pub fn stop(&self) -> Result<SessionSnapshot, SessionError> {
         let _lifecycle = self.lock_lifecycle();
         let machine = self.machine()?;
+        let deadline = Instant::now() + Duration::from_millis(250);
+        loop {
+            let st = machine.status();
+            let pending_live_flush = st.state == ConsentState::Live
+                && (st.queue.queued_events > 0 || st.pending_controls > 0 || st.writer_active);
+            if !pending_live_flush || Instant::now() >= deadline {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(2));
+        }
         machine.stop().map_err(|_| SessionError::InvalidState)?;
         self.join_workers()?;
         Ok(self.status())
@@ -889,5 +899,65 @@ mod tests {
             super::state_name(numinous_broadcast::ConsentState::AwaitingGuest),
             "awaiting_guest"
         );
+    }
+
+    #[test]
+    fn immediate_stop_after_commit_flushes_live_events_before_stopped_marker() {
+        for round in 0..8 {
+            let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).expect("loopback listener");
+            let port =
+                NonZeroU16::new(listener.local_addr().expect("address").port()).expect("port");
+            let offer = PairingOffer::generate(port, SystemTime::now()).expect("offer");
+            let code = offer.display_code();
+            let compatibility = numinous_compatibility().expect("compatibility");
+            let gate = offer.into_gate(compatibility.clone());
+            let (rx_tx, rx_rx) = mpsc::channel();
+
+            let host = thread::spawn(move || {
+                let stream = accept_guest(listener, gate, compatibility);
+                let mut reader = BufReader::new(stream);
+                let mut events = Vec::new();
+                let mut stopped = false;
+                while let Ok(msg) = read_public_message::<_, PublicToolEvent>(&mut reader) {
+                    match msg {
+                        WireMessage::Event(ev) => events.push(ev),
+                        WireMessage::Control {
+                            marker: ControlMarker::Stopped,
+                            ..
+                        } => {
+                            stopped = true;
+                            break;
+                        }
+                        WireMessage::Control { .. } => {}
+                    }
+                }
+                rx_tx.send((events, stopped)).expect("report host events");
+            });
+
+            let session = SessionBroadcast::new();
+            session.start(&code).expect("start session");
+            let call = session
+                .capture(
+                    PublicTool::PlotExpression,
+                    &json!({"expr": format!("sin({}*x)", round + 1)}),
+                )
+                .expect("live capture");
+            call.commit(&json!({
+                "content": [],
+                "structuredContent": { "expression": format!("sin({}*x)", round + 1) }
+            }));
+            let stopped = session.stop().expect("immediate stop");
+            assert_eq!(stopped.state, "stopped");
+            host.join().expect("host");
+            let (events, saw_stopped) = rx_rx.recv().expect("host results");
+            assert!(saw_stopped, "round {round}: missing Stopped control marker");
+            assert_eq!(
+                events.len(),
+                1,
+                "round {round}: committed event was dropped before immediate stop"
+            );
+            assert_eq!(events[0].public_sequence, 0);
+            assert_eq!(events[0].event.tool, PublicTool::PlotExpression);
+        }
     }
 }

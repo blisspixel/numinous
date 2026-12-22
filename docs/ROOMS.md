@@ -1475,7 +1475,7 @@ Wallis Product, Superellipse, Cochleoid, Serpentine, Bifolium, Butterfly Curve,
 Piriform, Simple Pendulum, Blackbody, Kepler Areas, Escape Velocity, Coupled
 Oscillators, Prism Dispersion, Lucky Numbers, Gaussian Primes, Quadratic
 Residues, Zeckendorf, Egyptian Fractions, Pell Path, Shannon Entropy, Bayes
-Update, Erdos-Renyi, Markov Chain, Huffman Tree, Mutual Info, Klein Bottle, Cross-Cap, Boy Surface, Solid Torus, Hopf Link, Unknot, Gamma Function, Error Function, Fresnel Integrals, Lambert W, Sinc Interpolation, Dirichlet Eta, AGM Mean, Twin Primes, Perfect Numbers, Napoleon Theorem, The Scariest Chart (Smith chart), Riemann Sphere, Bloch Sphere, plus Awe Engine /
+Update, Erdos-Renyi, Markov Chain, Huffman Tree, Mutual Info, Klein Bottle, Cross-Cap, Boy Surface, Solid Torus, Hopf Link, Unknot, Gamma Function, Error Function, Fresnel Integrals, Lambert W, Sinc Interpolation, Dirichlet Eta, AGM Mean, Twin Primes, Perfect Numbers, Napoleon Theorem, The Scariest Chart (Smith chart), Riemann Sphere, Bloch Sphere, Two Strands, The Noperthedron, The Lonely Runner, Mahler Volume, Torus Soap, Gaussian Moat, Moser Spindle, Ultraflat Polynomials, and Hot Spots, plus Awe Engine /
 Next Wave / universal wonder catalog rooms
 and games (Quiz, Munch, Arcade, Nim, Gauntlet, SETI, Aliens, Codebreaker, and
 kin), Studio, radio, Journey, Cairn, predict.

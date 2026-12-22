@@ -529,6 +529,8 @@ one; everything else draws on the CPU.
 ```
 cargo run --bin numinous -- rooms
 cargo run --bin numinous -- describe times-tables
+cargo run --bin numinous -- oracles --json
+cargo run --bin numinous -- pleccative --act 1
 cargo run --bin numinous -- render chaos-game --width 50 --height 25
 cargo run --bin numinous -- render mandelbrot --color --t 0.2   # 24-bit color in the terminal
 cargo run --bin numinous -- loop times-tables --out loop.png    # short looping APNG share
@@ -674,9 +676,10 @@ before JSON decoding.
 ## 6. What is done vs pending
 
 Done and verifiable now: 365 catalog rooms plus hidden content, 6 sims, 11+
-games, the Journey and its trophies, Studio, Visual Eras, GPU real-time
-fractals, live sound, and 44 MCP tools: 24 public play tools,
-19 private tools for progression, creation, study, or local state, and one
-local broadcast consent control. The 0.2 Flagship Proof and 0.3 Tactile Alpha
-exits are met on the agent-and-machine bar. What is next, and what is
-owner-blocked, is on the [roadmap's Now screen](https://github.com/blisspixel/numinous/blob/main/docs/ROADMAP.md#now).
+games, 24 core mathematical oracles (`numinous oracles`), the Journey and its
+trophies, Studio, Visual Eras, GPU real-time fractals, live sound, and 44 MCP tools:
+24 public play tools, 19 private tools for progression, creation, study, or local
+state, and one local broadcast consent control. The 0.2 Flagship Proof and 0.3
+Proof and 0.3 Tactile Alpha exits are met on the agent-and-machine bar. What is
+next, and what is owner-blocked, is on the
+[roadmap's Now screen](https://github.com/blisspixel/numinous/blob/main/docs/ROADMAP.md#now).

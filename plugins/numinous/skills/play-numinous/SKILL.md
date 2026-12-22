@@ -31,6 +31,12 @@ action, and goal before playing; it never prints the explanation. Then call
 profile kept exact room evidence, but no journal text was opened. Follow the
 cue's explicit `workspace` retrieval call only if you choose.
 
+`play_room`, `plot_expression`, and `watch_show` keep ASCII primary by
+default and omit optional image metadata unless you pass `image: true` to
+receive a 480x360 PNG image content block within the wire limit.
+Use `pleccative` to step through the five-act Pleccative Play sequence from
+three-ray arithmetic to Eisenstein `Z[omega]` and the 42-tree walk.
+
 ## Watch
 
 Use `watch_show` when you want Numinous to choose a bounded performance rather
@@ -102,7 +108,8 @@ changes reading size while the reader is open; brackets retain volume control.
 Settings > Interface Text uses those same sizes for Cabinet and room lettering.
 MCP study content is unchanged by either App preference.
 
-With shell access, `numinous settings --json` reads the App's Master, Radio,
+With shell access, `numinous oracles [--json]` verifies all 24 live core
+mathematical invariants, and `numinous settings --json` reads the App's Master, Radio,
 Room Sound, Effects, and mute without opening a window or sound device. Its
 `source` is `defaults` when no preference file exists or `saved` for a valid
 saved document, including shared legacy defaults. Damaged or unreadable files

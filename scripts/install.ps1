@@ -1569,10 +1569,27 @@ function Test-DownloadFirstProvenance {
         $hPlay = (Get-FileHash -LiteralPath $playFile -Algorithm SHA256).Hash.ToLowerInvariant()
         $hRel = (Get-FileHash -LiteralPath $relFile -Algorithm SHA256).Hash.ToLowerInvariant()
         $hBin = (Get-FileHash -LiteralPath $binFile -Algorithm SHA256).Hash.ToLowerInvariant()
-        [IO.File]::WriteAllText((Join-Path $pkgDir "$payloadRoot\MANIFEST.sha256"),
+        $manifestFile = Join-Path $pkgDir "$payloadRoot\MANIFEST.sha256"
+        [IO.File]::WriteAllText($manifestFile,
             "$hPlay  PLAY.md`n$hRel  RELEASE.json`n$hBin  bin/numinous.exe`n", $utf8NoBom)
         $fixturePayloadPath = Join-Path $dfBase "$payloadRoot.zip"
-        Compress-Archive -Path (Join-Path $pkgDir $payloadRoot) -DestinationPath $fixturePayloadPath
+        Add-Type -AssemblyName System.IO.Compression
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        $zip = [IO.Compression.ZipFile]::Open(
+            $fixturePayloadPath, [IO.Compression.ZipArchiveMode]::Create)
+        try {
+            foreach ($entry in @(
+                @{ File = $playFile; Name = "$payloadRoot/PLAY.md" },
+                @{ File = $relFile; Name = "$payloadRoot/RELEASE.json" },
+                @{ File = $manifestFile; Name = "$payloadRoot/MANIFEST.sha256" },
+                @{ File = $binFile; Name = "$payloadRoot/bin/numinous.exe" }
+            )) {
+                [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile(
+                    $zip, $entry.File, $entry.Name)
+            }
+        } finally {
+            $zip.Dispose()
+        }
         $payloadSha = (Get-FileHash -LiteralPath $fixturePayloadPath -Algorithm SHA256).Hash.ToLowerInvariant()
         [IO.File]::WriteAllText("$fixturePayloadPath.sha256", "$payloadSha  $payloadRoot.zip`n", $utf8NoBom)
 

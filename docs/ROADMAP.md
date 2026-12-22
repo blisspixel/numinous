@@ -13,9 +13,9 @@ in [history/ROADMAP_LEDGER.md](history/ROADMAP_LEDGER.md).
 
 ## Now
 
-Reviewed 2026-12-17.
+Reviewed 2026-12-21.
 
-**Current release state: 0.5.0-alpha.26, Sensory Alpha active with its exit
+**Current release state: 0.5.0-alpha.27, Sensory Alpha active with its exit
 open.** The 0.1 Public Foundation, 0.2 Flagship Proof, and 0.3 Tactile Alpha
 agent-and-machine exits are met and stay CI-locked. The package minor names
 the active milestone, not the oldest open gate. Understanding Alpha's external
@@ -26,7 +26,11 @@ Sensory Alpha. Its physical pacing receipts measure machines, not participants.
 
 **Breadth (Built).** 365 catalog rooms in 13 wings plus hidden content, 6
 lever-driven sims, 11+ games, three faces over one core, deterministic
-creation and persistence, and 44 MCP tools in all:
+creation and persistence, 24 core mathematical oracles (`crates/core/src/oracles.rs`,
+CLI `numinous oracles`), Pleccative Play across App/CLI/MCP, RAM-only Social Numinous
+session transport (`crates/broadcast/src/social.rs`, pending owner UX evaluation),
+and 44 MCP tools in all (ASCII by default, with opt-in `image: true` PNG and
+`audio: true` WAV):
 24 public play tools,
 19 private tools for progression, creation, study, or local state,
 and one local broadcast consent control. A deterministic matrix of
@@ -108,6 +112,14 @@ and checks when its foundations are ready. A large design menu is not a
 commitment to ship every paper as a room, and a research-lens disposition must
 retain the question that could make it useful later. Rust remains the default
 for implementation and maintained research tooling.
+
+Exploratory 10x backlog threads are tracked separately in GitHub issues without
+adding release gates: modular Studio signal patching (`#547`), model-based
+structural sonification (`#548`), opt-in verified interval arithmetic and proof
+receipts (`#549`), live conjecture and counterexample workbenches (`#550`),
+GPU-native 3D/non-Euclidean SDF raymarching (`#551`), deterministic
+gesture-score five-second performance capsules (`#552`), and a shared
+Matrix/Eigen-Operator core workbench (`#553`).
 
 ### The route to First Light
 
@@ -481,6 +493,24 @@ above without adding release gates or reordering **Next, in order**.
 
 One line per release; the release notes in `../CHANGELOG.md` carry the detail,
 and the owner doc carries the standing description.
+
+- **`v0.5.0-alpha.27` (2026-12-21):** Pleccative Play opens a five-act route
+  from three-ray arithmetic through Eisenstein `Z[omega]` to the 42-tree graph
+  across App, CLI, and MCP (`#544`), expanding MCP to 44 tools. Nine frontier
+  rooms (`two-strands`, `noperthedron`, `lonely-runner`, `mahler-volume`,
+  `torus-isoperimetric`, `gaussian-moat`, `moser-spindle`,
+  `littlewood-ultraflat`, and `hot-spots-eigenmode`) bring the catalog to 365
+  rooms with typed `numeric_readouts`, paired with ten additional core
+  mathematical oracles (24 total in `crates/core/src/oracles.rs`, exposed via
+  `numinous oracles [--json]`). Faster-tour regional flash fixes clear
+  `henon`, `multibrot`, and `zeckendorf` from `KNOWN_OVER_FLASH_AREA`, MCP adds
+  opt-in `image: true` 480x360 PNG attachments on `play_room`,
+  `plot_expression`, and `watch_show` (`#542`), Route Lab adds its discovery
+  view (`#546`), Studio notes unchanged parametric `y(t)` melodies (`#543`),
+  `crates/broadcast/src/social.rs` adds a RAM-only Social Numinous prototype
+  (`#545`), and `SessionBroadcast::stop` drains pending live viewer events before
+  sending `GuestStopped`. Sensory Alpha's physical exit and Understanding's
+  qualifying study stay open. See [release notes](releases/v0.5.0-alpha.27.md).
 
 - **`v0.5.0-alpha.26` (2026-12-17):** Same Song Twice sings `sin(x)` and
   `sin(9*x)`. Nine notes share every pitch. Seventeen notes split at the

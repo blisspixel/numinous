@@ -88,6 +88,7 @@ Selected `structuredContent` fields:
     "arguments": {
       "audio": false,
       "height": 32,
+      "image": false,
       "motion": "reduced",
       "position": 1,
       "seed": 0,
@@ -125,14 +126,14 @@ Request:
 Visible text reply:
 
 ```text
-356 rooms, three doors: Touch one astonishing thing (touch), Walk the Strange Loop (strange-loop), Wander by wing (wander). Follow each door's next field. Read structuredContent.chain for the Strange Loop walk, wings to wander, and rooms for the complete catalog. Look for frontHall to find curated starts and authoredMathematics for deeper reading.
+365 rooms, three doors: Touch one astonishing thing (touch), Walk the Strange Loop (strange-loop), Wander by wing (wander). Follow each door's next field. Read structuredContent.chain for the Strange Loop walk, wings to wander, and rooms for the complete catalog. Look for frontHall to find curated starts and authoredMathematics for deeper reading.
 ```
 
 Selected `structuredContent` fields:
 
 ```json
 {
-  "count": 356,
+  "count": 365,
   "threshold": {
     "doors": [
       {
