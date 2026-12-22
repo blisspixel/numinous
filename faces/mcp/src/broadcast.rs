@@ -1,6 +1,6 @@
 use numinous_broadcast::{
     ConsentMachine, ConsentState, ConsentTicket, HandshakeResponse, MAX_HANDSHAKE_ATTEMPTS,
-    PairingCode, PublicTool, PublicToolEvent, SessionId, configure_handshake_stream,
+    PairingCode, PublicTool, PublicToolEvent, SessionId, WriteError, configure_handshake_stream,
     configure_public_stream, numinous_compatibility, read_handshake_proof_stream,
     read_handshake_response_stream, write_handshake_request_stream,
 };
@@ -10,9 +10,10 @@ use std::io::Read;
 use std::net::{Shutdown, TcpStream};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread::{self, JoinHandle};
-use std::time::{Duration, Instant, SystemTime};
+use std::time::{Duration, SystemTime};
 
 const WRITER_POLL_INTERVAL: Duration = Duration::from_millis(50);
+const STOP_FLUSH_TIMEOUT: Duration = Duration::from_millis(500);
 
 #[derive(Debug)]
 struct SessionInner {
@@ -180,16 +181,7 @@ impl SessionBroadcast {
     pub fn stop(&self) -> Result<SessionSnapshot, SessionError> {
         let _lifecycle = self.lock_lifecycle();
         let machine = self.machine()?;
-        let deadline = Instant::now() + Duration::from_millis(250);
-        loop {
-            let st = machine.status();
-            let pending_live_flush = st.state == ConsentState::Live
-                && (st.queue.queued_events > 0 || st.pending_controls > 0 || st.writer_active);
-            if !pending_live_flush || Instant::now() >= deadline {
-                break;
-            }
-            std::thread::sleep(Duration::from_millis(2));
-        }
+        machine.wait_live_drained(STOP_FLUSH_TIMEOUT);
         machine.stop().map_err(|_| SessionError::InvalidState)?;
         self.join_workers()?;
         Ok(self.status())
@@ -383,11 +375,10 @@ const fn state_name(state: ConsentState) -> &'static str {
 fn writer_loop(stream: TcpStream, machine: Arc<ConsentMachine>) {
     loop {
         match machine.wait_lease(WRITER_POLL_INTERVAL) {
-            Ok(Some(lease)) => {
-                if lease.write_to_stream(&stream).is_err() {
-                    break;
-                }
-            }
+            Ok(Some(lease)) => match lease.write_to_stream(&stream) {
+                Ok(()) | Err(WriteError::Revoked) => {}
+                Err(WriteError::Io(_)) => break,
+            },
             Ok(None) if machine.status().state == ConsentState::Stopped => break,
             Ok(None) => {}
             Err(_) => {
@@ -918,20 +909,27 @@ mod tests {
                 let mut reader = BufReader::new(stream);
                 let mut events = Vec::new();
                 let mut stopped = false;
-                while let Ok(msg) = read_public_message::<_, PublicToolEvent>(&mut reader) {
-                    match msg {
-                        WireMessage::Event(ev) => events.push(ev),
-                        WireMessage::Control {
+                let mut read_error = None;
+                loop {
+                    match read_public_message::<_, PublicToolEvent>(&mut reader) {
+                        Ok(WireMessage::Event(ev)) => events.push(ev),
+                        Ok(WireMessage::Control {
                             marker: ControlMarker::Stopped,
                             ..
-                        } => {
+                        }) => {
                             stopped = true;
                             break;
                         }
-                        WireMessage::Control { .. } => {}
+                        Ok(WireMessage::Control { .. }) => {}
+                        Err(error) => {
+                            read_error = Some(error.to_string());
+                            break;
+                        }
                     }
                 }
-                rx_tx.send((events, stopped)).expect("report host events");
+                rx_tx
+                    .send((events, stopped, read_error))
+                    .expect("report host events");
             });
 
             let session = SessionBroadcast::new();
@@ -949,8 +947,12 @@ mod tests {
             let stopped = session.stop().expect("immediate stop");
             assert_eq!(stopped.state, "stopped");
             host.join().expect("host");
-            let (events, saw_stopped) = rx_rx.recv().expect("host results");
-            assert!(saw_stopped, "round {round}: missing Stopped control marker");
+            let (events, saw_stopped, read_error) = rx_rx.recv().expect("host results");
+            assert!(
+                saw_stopped,
+                "round {round}: missing Stopped control marker (events={}, err={read_error:?})",
+                events.len()
+            );
             assert_eq!(
                 events.len(),
                 1,

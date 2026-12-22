@@ -495,6 +495,7 @@ mod tests {
         let mut app = headless("vibe-seams");
         app.motion = Motion::Full;
         app.start_vibe();
+        app.radio_until = Some(std::time::Instant::now() + std::time::Duration::from_secs(60));
         let first_room = app.current;
         let phrase = app.vibe_track_profile().unwrap().phrase_seconds;
 
@@ -535,6 +536,7 @@ mod tests {
         let mut app = headless("vibe-reduced");
         app.motion = Motion::Reduced;
         app.start_vibe();
+        app.radio_until = Some(std::time::Instant::now() + std::time::Duration::from_secs(60));
         let first_room = app.current;
         let still_phase = app.t;
 
@@ -616,6 +618,7 @@ mod tests {
     fn vibe_screensaver_manners_suppress_chrome_after_title_fades() {
         let mut app = headless("vibe-screensaver");
         app.start_vibe();
+        app.radio_until = Some(std::time::Instant::now() + std::time::Duration::from_secs(60));
         app.show_info = true;
         // Fade out the brief track title card.
         app.advance_vibe(VIBE_TITLE_FADE_SECONDS + 1.0, VIBE_TITLE_FADE_SECONDS + 1.0);
@@ -638,6 +641,7 @@ mod tests {
     fn vibe_and_listen_suppress_spectrum_pokes_and_audio_hud() {
         let mut app = headless("vibe-listen-compose");
         app.start_vibe();
+        app.radio_until = Some(std::time::Instant::now() + std::time::Duration::from_secs(60));
         app.advance_vibe(VIBE_TITLE_FADE_SECONDS + 1.0, VIBE_TITLE_FADE_SECONDS + 1.0);
         let width = 320usize;
         let height = 200usize;
