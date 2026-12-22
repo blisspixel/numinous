@@ -489,8 +489,11 @@ pub(super) fn quiz_tool_at_level(args: &Value, level: u32) -> Value {
     let quiz = numinous_core::build_round_sized(seed, round, 54, 22, choice_count);
     match args.get("guess").and_then(Value::as_str) {
         Some(guess) => {
-            let letter = guess.trim().chars().next().map(|c| c.to_ascii_uppercase());
-            let correct = letter == Some(quiz.answer);
+            let letter = match numinous_core::parse_quiz_choice(guess, choice_count) {
+                Ok(letter) => letter,
+                Err(message) => return tool_error(&message),
+            };
+            let correct = letter == quiz.answer;
             let verdict = if correct { "Correct!" } else { "Not quite." };
             tool_structured(
                 &format!(
@@ -555,12 +558,17 @@ pub(super) fn munch_tool(args: &Value) -> Value {
     let board = numinous_core::build_board(seed, round);
     match args.get("bites").and_then(Value::as_array) {
         Some(raw) => {
-            let bites: Vec<usize> = raw
-                .iter()
-                .filter_map(Value::as_u64)
-                .filter(|&n| n >= 1)
-                .map(|n| (n - 1) as usize)
-                .collect();
+            let Some(one_based) = raw.iter().map(Value::as_u64).collect::<Option<Vec<u64>>>()
+            else {
+                return tool_error(&format!(
+                    "Each entry in 'bites' must be a whole cell number from 1 to {}.",
+                    board.numbers.len()
+                ));
+            };
+            let bites = match numinous_core::validate_munch_bites(&board, &one_based) {
+                Ok(bites) => bites,
+                Err(message) => return tool_error(&message),
+            };
             let outcome = numinous_core::grade_munch(&board, &bites);
             let perfect = numinous_core::munch_clean_win(&outcome);
             let verdict = if perfect { "PERFECT." } else { "Munched." };

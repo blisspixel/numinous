@@ -15,6 +15,8 @@ const MUNCH_MIX: u64 = 0x0EA7_0EA7_0EA7_0EA7;
 pub const COLS: usize = 6;
 /// Board rows.
 pub const ROWS: usize = 5;
+/// Total cells on a Munch board (`ROWS * COLS`).
+pub const BOARD_CELLS: usize = ROWS * COLS;
 /// Points for eating a number that fits the rule.
 pub const HIT_POINTS: i64 = 10;
 /// Points lost for biting a number that does not.
@@ -236,6 +238,46 @@ pub fn score_key(seed: u64, round: u64) -> String {
 #[must_use]
 pub fn clean_win(outcome: &Munched) -> bool {
     outcome.left_behind == 0 && outcome.bad_bites == 0 && outcome.hits > 0
+}
+
+/// Validate 1-based cell numbers against `board`, returning 0-based indices.
+///
+/// Rejects any cell number below `1` or above `board.numbers.len()`.
+pub fn validate_one_based_bites(board: &Board, one_based: &[u64]) -> Result<Vec<usize>, String> {
+    let max_cell = board.numbers.len() as u64;
+    let invalid: Vec<u64> = one_based
+        .iter()
+        .copied()
+        .filter(|&n| n < 1 || n > max_cell)
+        .collect();
+    if !invalid.is_empty() {
+        let listed: Vec<String> = invalid.iter().map(u64::to_string).collect();
+        let plural = if invalid.len() == 1 { "" } else { "s" };
+        return Err(format!(
+            "Cell number{plural} {} out of range; valid cells on this board are 1 to {max_cell}.",
+            listed.join(", ")
+        ));
+    }
+    Ok(one_based.iter().map(|&n| (n - 1) as usize).collect())
+}
+
+/// Parse whitespace-separated 1-based cell numbers from CLI input against `board`.
+///
+/// Empty/whitespace lines yield `Ok(Vec::new())`. Non-numeric tokens or cells
+/// outside `1..=board.numbers.len()` fail with an explicit range error.
+pub fn parse_one_based_bite_tokens(board: &Board, line: &str) -> Result<Vec<usize>, String> {
+    let max_cell = board.numbers.len();
+    let mut parsed = Vec::new();
+    for token in line.split_whitespace() {
+        let Ok(cell) = token.parse::<u64>() else {
+            return Err(format!(
+                "Invalid bite '{}'; enter cell numbers from 1 to {max_cell}.",
+                crate::echoable_id(token)
+            ));
+        };
+        parsed.push(cell);
+    }
+    validate_one_based_bites(board, &parsed)
 }
 
 /// Grade a set of bites (indices into the board, duplicates ignored).
@@ -471,6 +513,32 @@ mod tests {
             assert_eq!(label, expected);
             assert!(!label.contains("Eat the"), "no duplicate verb in {label}");
         }
+    }
+
+    #[test]
+    fn one_based_bite_validation_rejects_out_of_range_and_non_numeric_inputs() {
+        let board = build_board(7, 0);
+        assert_eq!(super::BOARD_CELLS, 30);
+        assert_eq!(
+            super::validate_one_based_bites(&board, &[1, 30]).unwrap(),
+            vec![0, 29]
+        );
+        let over = super::validate_one_based_bites(&board, &[3, 31]).unwrap_err();
+        assert!(over.contains("31"), "{over}");
+        assert!(over.contains("1 to 30"), "{over}");
+        let under = super::validate_one_based_bites(&board, &[0]).unwrap_err();
+        assert!(under.contains('0'), "{under}");
+        assert!(
+            super::parse_one_based_bite_tokens(&board, "")
+                .unwrap()
+                .is_empty()
+        );
+        assert!(super::parse_one_based_bite_tokens(&board, "999").is_err());
+        assert!(super::parse_one_based_bite_tokens(&board, "abc").is_err());
+        assert_eq!(
+            super::parse_one_based_bite_tokens(&board, " 1 15 30 ").unwrap(),
+            vec![0, 14, 29]
+        );
     }
 
     #[test]

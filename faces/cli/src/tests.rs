@@ -338,12 +338,52 @@ fn partial_departures_preserve_completed_round_ledgers() {
         wrong_fifteen.to_vec(),
         |journey, input| super::fifteen_with_input(1, 2, journey, input),
     );
+    let all_ids: Vec<&'static str> = numinous_core::all_rooms()
+        .iter()
+        .map(|r| r.meta().id)
+        .collect();
+    let quiz_truth = numinous_core::build_round_pool(1, 0, 40, 18, 4, &all_ids).answer;
+    let wrong_quiz = if quiz_truth == 'A' { b"B\n" } else { b"A\n" };
     check(
         "quiz",
         "quiz seed:1 rounds:1",
-        b"Z\n".to_vec(),
+        wrong_quiz.to_vec(),
         |journey, input| super::quiz_with_input(2, 1, 40, 18, 4, journey, input),
     );
+}
+
+#[test]
+fn munch_and_quiz_reject_out_of_range_cli_inputs_without_scoring() {
+    let scores = super::scores_path();
+    let _ = std::fs::remove_file(&scores);
+    let mut munch_journey = numinous_core::Journey::default();
+    assert_eq!(
+        super::munch_with_input(
+            7,
+            1,
+            &mut munch_journey,
+            &mut std::io::Cursor::new(b"999\n".to_vec()),
+        ),
+        std::process::ExitCode::FAILURE
+    );
+    assert_eq!(munch_journey.plays, 0);
+    assert!(super::load_scores().entries.is_empty());
+
+    let mut quiz_journey = numinous_core::Journey::default();
+    assert_eq!(
+        super::quiz_with_input(
+            1,
+            7,
+            40,
+            18,
+            4,
+            &mut quiz_journey,
+            &mut std::io::Cursor::new(b"Z\n".to_vec()),
+        ),
+        std::process::ExitCode::FAILURE
+    );
+    assert_eq!(quiz_journey.plays, 0);
+    assert!(super::load_scores().entries.is_empty());
 }
 
 #[test]

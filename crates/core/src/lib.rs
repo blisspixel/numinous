@@ -218,7 +218,8 @@ pub use motion::{
 };
 pub use munchers::{
     Board, FULL_DECK_ROUND, Munched, board_text, build_board, clean_win as munch_clean_win,
-    grade as grade_munch, score_key as munch_score_key,
+    grade as grade_munch, parse_one_based_bite_tokens as parse_munch_bite_tokens,
+    score_key as munch_score_key, validate_one_based_bites as validate_munch_bites,
 };
 pub use musicxml::{
     MUSICXML_BEATS_PER_MEASURE, MUSICXML_DIVISIONS, MUSICXML_TEMPO_BPM, musicxml_score,
@@ -276,7 +277,10 @@ pub use project::{
     ReceiptCheck, ResumePreview, RoomFact, RoomStatus,
 };
 pub use projection::PlanarProjection;
-pub use quiz::{ICONIC, QuizChoice, QuizRound, build_round, build_round_pool, build_round_sized};
+pub use quiz::{
+    ICONIC, QuizChoice, QuizRound, build_round, build_round_pool, build_round_sized,
+    parse_choice_letter as parse_quiz_choice, valid_choice_letters as quiz_choice_letters,
+};
 pub use radio::{STATIONS, Station, brief_for, length_for, station};
 pub use raster::{MarkRole, Raster};
 pub use readout::{DisplayNumber, NumericReadout, ReadoutId};

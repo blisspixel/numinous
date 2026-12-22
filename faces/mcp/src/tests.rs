@@ -2705,6 +2705,70 @@ fn munch_defaults_to_the_shared_complete_deck_round() {
 }
 
 #[test]
+fn munch_rejects_off_board_bite_numbers_with_explicit_range_error() {
+    for bites in [json!([999]), json!([3, 4, 31]), json!([0])] {
+        let reply = handle_request(&json!({
+            "jsonrpc":"2.0","id":612,"method":"tools/call",
+            "params":{"name":"munch","arguments":{"seed":7,"bites":bites}}
+        }))
+        .expect("tools/call must respond");
+        assert_eq!(reply["result"]["isError"], true, "bites={bites:?}");
+        let msg = reply["result"]["content"][0]["text"]
+            .as_str()
+            .unwrap_or_default();
+        assert!(
+            msg.contains("30") || msg.contains("1"),
+            "unexpected error for {bites:?}: {msg}"
+        );
+    }
+
+    let tools = handle_request(&json!({"jsonrpc":"2.0","id":613,"method":"tools/list"}))
+        .expect("tools/list must respond");
+    let munch = tools["result"]["tools"]
+        .as_array()
+        .and_then(|tools| tools.iter().find(|tool| tool["name"] == "munch"))
+        .expect("munch descriptor");
+    assert_eq!(
+        munch["inputSchema"]["properties"]["bites"]["items"]["maximum"],
+        30
+    );
+}
+
+#[test]
+fn quiz_rejects_non_choice_guesses_without_revealing_the_answer() {
+    let puzzle = handle_request(&json!({
+        "jsonrpc":"2.0","id":614,"method":"tools/call",
+        "params":{"name":"quiz","arguments":{"seed":7}}
+    }))
+    .expect("tools/call must respond");
+    let expected = numinous_core::build_round_sized(7, 0, 54, 22, 4);
+    assert_eq!(
+        puzzle["result"]["structuredContent"]["choices"]
+            .as_array()
+            .map(Vec::len),
+        Some(4)
+    );
+
+    for bad_guess in ["Z", "hello", "", "AB", "E", "1"] {
+        let reply = handle_request(&json!({
+            "jsonrpc":"2.0","id":615,"method":"tools/call",
+            "params":{"name":"quiz","arguments":{"seed":7,"guess":bad_guess}}
+        }))
+        .expect("tools/call must respond");
+        assert_eq!(reply["result"]["isError"], true, "guess={bad_guess}");
+        assert!(reply["result"].get("structuredContent").is_none());
+        let msg = reply["result"]["content"][0]["text"]
+            .as_str()
+            .unwrap_or_default();
+        assert!(msg.contains("A, B, C, D"), "guess={bad_guess}: {msg}");
+        assert!(
+            !msg.contains(expected.answer_title),
+            "answer leaked on invalid guess {bad_guess}: {msg}"
+        );
+    }
+}
+
+#[test]
 fn an_agent_earns_xp_and_sees_its_level() {
     // Hermetic: an explicit temp journey file, no environment involved.
     let path = std::env::temp_dir().join("numinous_mcp_journey_test.txt");

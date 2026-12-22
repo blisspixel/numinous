@@ -959,7 +959,7 @@ fn build_tools_catalog() -> Value {
                         "seed": { "type": "integer", "description": "Seed; the same seed and round give the same board." },
                         "daily": { "type": "boolean", "description": "Use today\'s shared seed instead; dailies chain into streaks." },
                         "round": { "type": "integer", "description": "Round number (default 4 for the complete rule deck; 0 through 3 are the gentle ramp)." },
-                        "bites": { "type": "array", "maxItems": 128, "items": { "type": "integer", "minimum": 1 }, "description": "The 1-based cell numbers you eat. Omit to see the board." }
+                        "bites": { "type": "array", "maxItems": 128, "items": { "type": "integer", "minimum": 1, "maximum": numinous_core::munchers::BOARD_CELLS }, "description": "The 1-based cell numbers (1-30) you eat. Omit to see the board." }
                     },
                     "additionalProperties": false
                 }
@@ -1193,7 +1193,7 @@ fn build_tools_catalog() -> Value {
                         "daily": { "type": "boolean", "description": "Use today\'s shared seed instead; dailies chain into streaks." },
                         "round": { "type": "integer", "description": "Round number (0, 1, 2, ...)." },
                         "choices": { "type": "integer", "minimum": 2, "maximum": 6, "description": "Number of answer choices, 2 through 6; default 4. Five-way and six-way rounds open at LV 3." },
-                        "guess": { "type": "string", "description": "Your answer letter (A, B, C, ...). Omit to see the puzzle." }
+                        "guess": { "type": "string", "description": "Your single answer letter (A-D, or up to A-F when choices > 4). Omit to see the puzzle." }
                     },
                     "additionalProperties": false
                 }

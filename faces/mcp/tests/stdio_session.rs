@@ -3536,3 +3536,48 @@ fn stdio_opt_in_image_png_attaches_on_play_and_studio_while_default_stays_ascii(
         );
     }
 }
+
+#[test]
+fn stdio_rejects_off_board_munch_bites_and_non_choice_quiz_guesses() {
+    let replies = run_session(&[
+        json!({
+            "jsonrpc":"2.0","id":0,"method":"initialize","params":{
+                "protocolVersion":"2025-06-18",
+                "capabilities":{},
+                "clientInfo":{"name":"validation-test","version":"1.0"}
+            }
+        }),
+        json!({"jsonrpc":"2.0","method":"notifications/initialized"}),
+        json!({
+            "jsonrpc":"2.0","id":1,"method":"tools/call",
+            "params":{"name":"munch","arguments":{"seed":7,"bites":[999]}}
+        }),
+        json!({
+            "jsonrpc":"2.0","id":2,"method":"tools/call",
+            "params":{"name":"munch","arguments":{"seed":7,"bites":[3,4,31]}}
+        }),
+        json!({
+            "jsonrpc":"2.0","id":3,"method":"tools/call",
+            "params":{"name":"quiz","arguments":{"seed":7,"guess":"Z"}}
+        }),
+        json!({
+            "jsonrpc":"2.0","id":4,"method":"tools/call",
+            "params":{"name":"quiz","arguments":{"seed":7,"guess":"hello"}}
+        }),
+    ]);
+    for id in [1, 2, 3, 4] {
+        let reply = replies
+            .iter()
+            .find(|r| r["id"] == id)
+            .unwrap_or_else(|| panic!("missing reply {id}"));
+        assert_eq!(reply["result"]["isError"], true, "id={id}: {reply}");
+        assert!(reply["result"].get("structuredContent").is_none());
+    }
+    let quiz_msg = replies
+        .iter()
+        .find(|r| r["id"] == 4)
+        .and_then(|r| r["result"]["content"][0]["text"].as_str())
+        .unwrap_or_default();
+    let expected = numinous_core::build_round_sized(7, 0, 54, 22, 4);
+    assert!(!quiz_msg.contains(expected.answer_title));
+}
