@@ -12,6 +12,7 @@ mod pairing;
 mod projection;
 mod queue;
 mod receiver;
+pub mod social;
 mod wire;
 
 pub use consent::{

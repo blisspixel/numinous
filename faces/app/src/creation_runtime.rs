@@ -291,13 +291,21 @@ impl App {
     pub(super) fn share_studio_creation(&mut self, identity: Option<ShareIdentity>) {
         match self.share_studio_creation_to(&postcard::default_postcard_dir(), identity) {
             Ok(Ok(dir)) => {
+                let song_unchanged = self
+                    .studio_panel
+                    .current_creation()
+                    .is_ok_and(|creation| creation.parametric_parent_song_unchanged());
                 self.report_export_outcome(
                     "studio share",
                     "SHARE FAILED  SEE .NUMINOUS-CRASH.LOG",
                     Ok(dir),
                 );
                 self.banner = Some(feedback::Banner::status(
-                    "SHARED  .NUM + LINK + PNG + MIDI",
+                    if song_unchanged {
+                        "SHARED  Y(T) UNCHANGED FROM PARENT, SAME SONG"
+                    } else {
+                        "SHARED  .NUM + LINK + PNG + MIDI"
+                    },
                     90,
                 ));
             }

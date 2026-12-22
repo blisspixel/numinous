@@ -2994,6 +2994,7 @@ fn controller_can_open_and_leave_every_menu_destination() {
         (MenuChoice::Overture, MenuItemId::Overture, false),
         (MenuChoice::Vibe, MenuItemId::Vibe, false),
         (MenuChoice::Listen, MenuItemId::Listen, false),
+        (MenuChoice::Pleccative, MenuItemId::Pleccative, false),
         (MenuChoice::RouteLab, MenuItemId::RouteLab, false),
         (MenuChoice::Studio, MenuItemId::Create, false),
         (MenuChoice::Journey, MenuItemId::Journey, false),
@@ -3035,6 +3036,7 @@ fn controller_can_open_and_leave_every_menu_destination() {
             MenuChoice::Overture => assert!(app.overture.is_some()),
             MenuChoice::Vibe => assert!(app.vibe.is_some()),
             MenuChoice::Listen => assert!(app.listen.is_some()),
+            MenuChoice::Pleccative => assert!(app.pleccative.is_some()),
             MenuChoice::RouteLab => {
                 assert_eq!(app.rooms[app.current].meta().id, "route-lab");
             }
@@ -3054,6 +3056,7 @@ fn controller_can_open_and_leave_every_menu_destination() {
             MenuChoice::Overture => "The Overture",
             MenuChoice::Vibe => "Vibe",
             MenuChoice::Listen => "Listen",
+            MenuChoice::Pleccative => "Pleccative Play",
             MenuChoice::RouteLab => "Route Lab",
             MenuChoice::Studio => "The Studio",
             MenuChoice::Journey => "Journey",
@@ -3076,7 +3079,7 @@ fn controller_can_open_and_leave_every_menu_destination() {
                 && app.nim.is_none()
                 && app.sunflower.is_none()
         );
-        assert!(app.gauntlet.is_none() && app.arcade.is_none());
+        assert!(app.gauntlet.is_none() && app.arcade.is_none() && app.pleccative.is_none());
         let _ = std::fs::remove_file(&app.journey_file);
         let _ = std::fs::remove_file(&app.scores_file);
     }

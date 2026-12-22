@@ -21,7 +21,7 @@ automatic merges.
 | `wgpu` | **30.0.1** | Current GPU stack. The migration preserves unbucketed adapter limits and handles mapped-range failures as typed errors. This patch removes a per-frame Vulkan validation failure and resolves Metal color-space constants dynamically. |
 | `winit`, `softbuffer` | **0.30.x, 0.4.x** | Current native window and software presentation path. |
 | `cpal` | **0.18.2** | Current native audio I/O. Every PCM format is converted from the shared float mix; DSD remains explicitly unsupported. |
-| `png`, `pollster`, `ureq` | **0.18.1, 1.0.1, 3.4.1** | Current image, blocking-future, and synchronous HTTP baselines. HTTP redirects remain disabled for the credentialed music request and error bodies remain bounded. |
+| `png`, `pollster`, `ureq` | **0.18.1, 1.0.1, 3.4.1** | Current image (also used in `faces/mcp` for opt-in `image: true` PNG), blocking-future, and synchronous HTTP baselines. HTTP redirects remain disabled for the credentialed music request and error bodies remain bounded. |
 | `gilrs` | **0.11.2** | Current cross-platform gamepad input. Linux CI installs `libudev-dev`. |
 | Study text | **cosmic-text 0.19.0**, **unicode-script 0.5.8**, **unicode-segmentation 1.13.3** | App-only shaping and grapheme handling, with explicit bundled Noto fonts. [Decision 1](decisions/0001-study-text.md) records costs and limits. |
 | Broadcast authentication | **hmac 0.13**, **sha2 0.11** | The shared broadcast crate uses the standard HMAC-SHA256 construction for fresh, role-separated pairing proofs. Authentication stays outside the dependency-free core. |

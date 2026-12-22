@@ -170,7 +170,7 @@ to use when reconciling a later survey.
 ### Experiences with depth
 
 The strongest proposals make mathematics tangible before asking for its name.
-The following are candidate experiences, not shipped additions. Family numbers
+The following are candidate experiences, not shipped additions, except where noted as built in `MATHEMATICS.md` (currently `gaussian-moat`, `littlewood-ultraflat`, `mahler-volume`, `torus-isoperimetric`, `hot-spots-eigenmode`, and `lonely-runner`, paired with classical theorems and citing `openai/math` 2026 Lean-formalized preprints honestly as under community review). Family numbers
 are lookup keys in the atlas. They are not a claim that every companion paper
 supports every feature in its row.
 

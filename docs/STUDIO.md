@@ -52,8 +52,11 @@ The sung MIDI voice also reads as a piano roll, pitch over time. Saved,
 opened, and forked creations carry the
 [readings](#readings-closure-tones-slope-and-partial) below. The sung melody
 exports as WAV, Standard MIDI File type 0, and MusicXML 4.0 partwise across
-CLI, MCP, and the App F4 share. Designed, not built: MIDI-in, raw shader
-authoring, and community rooms. `ROADMAP.md` is the status authority.
+CLI, MCP, and the App F4 share. When a parametric remix keeps the sung `y(t)` coordinate identical across
+edits (`x(t)` changed alone), Studio explicitly notes that the melody stays
+unchanged; `plot_expression` also supports opt-in `image: true` for a 480x360
+PNG alongside ASCII. Designed, not built: MIDI-in, raw shader authoring, and
+community rooms. `ROADMAP.md` is the status authority.
 
 CLI and MCP plot and melody calls resolve through core `PlotRequest` and
 `SingRequest` types. Those types own curated discovery, expression parsing,

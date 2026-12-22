@@ -181,6 +181,15 @@ impl App {
             return;
         }
         let (mx, my) = self.mouse;
+        if let Some(panel) = &mut self.pleccative {
+            let _ = my;
+            if mx < width as f64 * 0.5 {
+                panel.step_act(-1);
+            } else {
+                panel.step_act(1);
+            }
+            return;
+        }
         if let Some(play) = &mut self.sunflower {
             play.click(width, height, mx, my);
             return;
@@ -907,6 +916,7 @@ impl App {
             input_legend::MenuChoice::Overture => self.start_overture(),
             input_legend::MenuChoice::Vibe => self.start_vibe(),
             input_legend::MenuChoice::Listen => self.start_listen(),
+            input_legend::MenuChoice::Pleccative => self.pleccative_start(),
             input_legend::MenuChoice::RouteLab => self.enter_route_lab_door(),
             input_legend::MenuChoice::Studio => self.enter_studio(),
             input_legend::MenuChoice::Journey => self.toggle_journey(),
@@ -1028,6 +1038,42 @@ impl App {
                 gamepad::Command::CycleRadio => self.cycle_radio(),
                 gamepad::Command::Back => self.gamepad_back(),
                 gamepad::Command::Menu => self.gamepad_menu(),
+                _ => {}
+            }
+            return;
+        }
+        if let Some(panel) = &mut self.pleccative {
+            self.input_mode = input_legend::InputMode::Controller;
+            match command {
+                gamepad::Command::Left => panel.step_act(-1),
+                gamepad::Command::Right => panel.step_act(1),
+                gamepad::Command::PrimaryDown => panel.toggle_plane(),
+                gamepad::Command::Inspect => panel.toggle_preset(),
+                gamepad::Command::CycleRadio => panel.cycle_dial(),
+                gamepad::Command::PreviousRoom => panel.toggle_word(),
+                gamepad::Command::NextRoom => panel.reveal_graph(),
+                gamepad::Command::Reset => panel.reset(),
+                gamepad::Command::Back | gamepad::Command::Menu | gamepad::Command::Pause => {
+                    self.open_activity_menu(menu::ActivityKind::Pleccative);
+                }
+                _ => {}
+            }
+            return;
+        }
+        if let Some(panel) = &mut self.pleccative {
+            self.input_mode = input_legend::InputMode::Controller;
+            match command {
+                gamepad::Command::Left => panel.step_act(-1),
+                gamepad::Command::Right => panel.step_act(1),
+                gamepad::Command::PrimaryDown => panel.toggle_plane(),
+                gamepad::Command::Inspect => panel.toggle_preset(),
+                gamepad::Command::CycleRadio => panel.cycle_dial(),
+                gamepad::Command::PreviousRoom => panel.toggle_word(),
+                gamepad::Command::NextRoom => panel.reveal_graph(),
+                gamepad::Command::Reset => panel.reset(),
+                gamepad::Command::Back | gamepad::Command::Menu | gamepad::Command::Pause => {
+                    self.open_activity_menu(menu::ActivityKind::Pleccative);
+                }
                 _ => {}
             }
             return;

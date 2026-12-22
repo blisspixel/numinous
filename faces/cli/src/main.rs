@@ -29,6 +29,7 @@ mod game_input;
 mod game_runtime;
 mod live;
 mod local_state;
+mod pleccative;
 mod project;
 #[path = "../../shared/project_json.rs"]
 mod project_json;
@@ -74,7 +75,7 @@ use studio::{
     fork_studio_creation_extended, open_studio_report, overlay_or_graph_melody, parametric_report,
     parametric_report_with, parse_slider_specs, plot_report, plot_report_with, plot_request_error,
     resolve_plot_source, resolve_sing_input, save_field_creation, save_parametric_creation,
-    save_studio_creation_with_sliders,
+    save_studio_creation_with_sliders, sing_parent_song_unchanged,
 };
 #[cfg(test)]
 use studio::{fork_studio_creation, save_studio_creation};
@@ -109,6 +110,14 @@ enum Command {
         /// Export the current authored route capsule to a new file.
         #[arg(long)]
         out: Option<PathBuf>,
+    },
+    /// Five-act Pleccative Play from three-ray arithmetic to Eisenstein `Z[omega]`.
+    Pleccative(Box<pleccative::PleccativeArgs>),
+    /// Execute and verify all consolidated mathematical oracles against live core code.
+    Oracles {
+        /// Emit machine-readable JSON instead of the 80-column plain receipt.
+        #[arg(long)]
+        json: bool,
     },
     /// Show the accessibility switches and which of them are on right now.
     Access {
@@ -954,6 +963,7 @@ fn cli_main() -> ExitCode {
         Some(
             command @ (Command::Settings { .. }
             | Command::Completion { .. }
+            | Command::Oracles { .. }
             | Command::Sunflower(_)),
         ) => {
             return run(command, &mut Journey::default());
@@ -964,6 +974,9 @@ fn cli_main() -> ExitCode {
                 json,
                 out.as_deref(),
             ));
+        }
+        Some(Command::Pleccative(args)) => {
+            return emit(pleccative::report(*args, color_allowed()));
         }
         Some(Command::Study {
             room,
@@ -1920,6 +1933,8 @@ fn run(command: Command, journey: &mut Journey) -> ExitCode {
             json,
             out.as_deref(),
         )),
+        Command::Pleccative(args) => emit(pleccative::report(*args, color_allowed())),
+        Command::Oracles { json } => emit(oracles_report(json)),
         Command::Completion { shell } => {
             print!(
                 "{}",
@@ -2887,17 +2902,23 @@ Or name a room to watch it as ASCII: numinous play lorenz"
                             })?)
                         }
                     };
-                    sing_to_path(
+                    let effective_scale = scale.map(Into::into).unwrap_or(stored_scale);
+                    let mut message = sing_to_path(
                         &source,
                         xmin,
                         xmax,
                         notes,
                         a,
-                        scale.map(Into::into).unwrap_or(stored_scale),
+                        effective_scale,
                         &sliders,
                         reading,
                         &out,
-                    )
+                    )?;
+                    if sing_parent_song_unchanged(&expr, xmin, xmax, a, effective_scale, &sliders) {
+                        message.push_str(numinous_core::PARAMETRIC_SONG_UNCHANGED_NOTE);
+                        message.push('\n');
+                    }
+                    Ok(message)
                 },
             );
             if sung.is_ok() {
@@ -3837,6 +3858,39 @@ fn sim_run(id: &str, sets: &[String], width: usize, height: usize) -> Result<Str
     let mut canvas = Canvas::new(width, height);
     sim.render(&mut canvas, &params);
     Ok(format!("{}\n{}\n", canvas.to_text(), sim.readout(&params)))
+}
+
+/// Verify all consolidated mathematical oracles against live core code.
+fn oracles_report(as_json: bool) -> Result<String, String> {
+    let results = numinous_core::oracles::run_all_oracles();
+    let total = results.len();
+    let passed = results.iter().filter(|item| item.passed).count();
+    let all_passed = passed == total;
+    let output = if as_json {
+        let entries: Vec<serde_json::Value> = results
+            .iter()
+            .map(|item| {
+                serde_json::json!({
+                    "id": item.id,
+                    "target": item.target,
+                    "invariant": item.invariant,
+                    "citation": item.citation,
+                    "detail": item.detail,
+                    "passed": item.passed,
+                })
+            })
+            .collect();
+        let payload = serde_json::json!({
+            "allPassed": all_passed,
+            "passedCount": passed,
+            "totalCount": total,
+            "oracles": entries,
+        });
+        format!("{}\n", to_pretty(&payload))
+    } else {
+        numinous_core::oracles::format_oracle_receipt(&results)
+    };
+    if all_passed { Ok(output) } else { Err(output) }
 }
 
 /// Print a report to stdout, or its error to stderr, and map to an exit code.

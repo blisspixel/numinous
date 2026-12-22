@@ -219,12 +219,12 @@ pub(super) fn attach(mut result: Value, audio: Value) -> Value {
 }
 
 /// How many bytes `len` raw bytes become once encoded.
-fn base64_len(len: usize) -> usize {
+pub(super) fn base64_len(len: usize) -> usize {
     len.div_ceil(3).saturating_mul(4)
 }
 
 /// Standard base64 with padding, written here so this path needs no dependency.
-fn base64(bytes: &[u8]) -> String {
+pub(super) fn base64(bytes: &[u8]) -> String {
     const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let mut out = String::with_capacity(base64_len(bytes.len()));
     for group in bytes.chunks(3) {

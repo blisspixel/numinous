@@ -19,7 +19,7 @@ use crate::room_input::{gesture_json, parse_room_inputs, render_room_observation
 use crate::temporal::{
     self, dwell_evidence_json, evidence_json as temporal_evidence_json, render_delta_json,
 };
-use crate::{audible, journal, tool_error, tool_structured, unknown_room};
+use crate::{audible, journal, tool_error, tool_structured, unknown_room, visual};
 use numinous_broadcast::{
     PLAY_ROOM_DEFAULT_HEIGHT as DEFAULT_HEIGHT, PLAY_ROOM_DEFAULT_WIDTH as DEFAULT_WIDTH,
     PLAY_ROOM_MAX_HEIGHT as MAX_TOOL_HEIGHT, PLAY_ROOM_MAX_WIDTH as MAX_TOOL_WIDTH,
@@ -959,7 +959,20 @@ pub(super) fn play_room_tool_for_journey(args: &Value, journey: &numinous_core::
                     Err(message) => return tool_error(&message),
                 }
             }
-            tool_structured(&text, structured)
+            let png = match visual::Png::requested_from_raster(args, m.accent, |raster| {
+                render_room_observation(room.as_ref(), raster, t, accepted_inputs);
+                Ok(())
+            }) {
+                Ok(png) => png,
+                Err(message) => return tool_error(&message),
+            };
+            let mut text = text;
+            if let Some(notice) = png.notice() {
+                text.push('\n');
+                text.push_str(notice);
+            }
+            png.write_structured_fields(&mut structured);
+            png.attach(tool_structured(&text, structured))
         }
         None => tool_error(&unknown_room(id)),
     }

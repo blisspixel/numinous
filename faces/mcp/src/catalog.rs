@@ -258,6 +258,7 @@ fn build_tools_catalog() -> Value {
             super::show::catalog_entry(),
             super::study::catalog_entry(),
             super::route_tools::catalog_entry(),
+            super::pleccative_tools::catalog_entry(),
             {
                 "name": "describe_room",
                 "description": "Safely describe one room: its title, wing, action, goal, and nonspoiling doorway. This never returns the revelation. A room that is still over the photosensitivity budget also names that limit, in the text and in structuredContent.flashLimit. When exact current-room evidence exists in the local player journal, structuredContent.journalCue says only that it is available and names the explicit workspace retrieval call; no journal text is opened. Use list_rooms first to find valid ids.",
@@ -355,6 +356,10 @@ fn build_tools_catalog() -> Value {
                         "receipt": {
                             "type": "boolean",
                             "description": "Optional. Pass true to receive a Numinous Encounter Receipt in structuredContent.encounter: a versioned replay proof of this exact play. Two identical plays produce the same artifact. Asking does not write the journal or keep the play. Omit the flag, or pass false, to leave the structured result unchanged."
+                        },
+                        "image": {
+                            "type": "boolean",
+                            "description": "Optional. Also return the rendered frame as a 480x360 PNG image content block when it fits the encoded attachment budget. Off by default so ASCII stays primary."
                         }
                     },
                     "required": ["id"],
@@ -714,6 +719,10 @@ fn build_tools_catalog() -> Value {
                         "tmax": { "type": "number", "description": "Right edge of parametric time (default tau)." },
                         "a": { "type": "number", "description": "Value of the knob a (default 1)." },
                         "sliders": sliders_schema(),
+                        "image": {
+                            "type": "boolean",
+                            "description": "Optional. Also return the plotted Studio picture as a 480x360 PNG image content block when it fits the encoded attachment budget. Off by default."
+                        }
                     },
                     "additionalProperties": false
                 }

@@ -12,7 +12,17 @@ use numinous_core::Surface;
 /// Help groups, in the order a player reads them.
 const GROUPS: &[(&str, &[&str])] = &[
     ("Start here", &["tour", "watch", "play"]),
-    ("Play", &["render", "describe", "reveal", "rooms", "call"]),
+    (
+        "Play",
+        &[
+            "render",
+            "describe",
+            "reveal",
+            "rooms",
+            "call",
+            "pleccative",
+        ],
+    ),
     (
         "Games",
         &[
@@ -49,7 +59,10 @@ const GROUPS: &[(&str, &[&str])] = &[
             "route-lab",
         ],
     ),
-    ("Study", &["study", "sims", "sim", "jokes", "access"]),
+    (
+        "Study",
+        &["study", "oracles", "sims", "sim", "jokes", "access"],
+    ),
     (
         "Your journey",
         &["journey", "scores", "trophies", "choose", "answer"],

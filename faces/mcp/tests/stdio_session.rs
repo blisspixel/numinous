@@ -1274,7 +1274,7 @@ fn modern_stateless_discovery_tools_and_prediction_work_over_real_stdio() {
     assert_eq!(by_id(2)["result"]["resultType"], "complete");
     assert_eq!(
         by_id(2)["result"]["tools"].as_array().map(Vec::len),
-        Some(43)
+        Some(44)
     );
     assert_eq!(by_id(3)["result"]["resultType"], "input_required");
     assert_eq!(
@@ -2469,7 +2469,7 @@ fn a_full_agent_session_walks_every_tool() {
     assert_eq!(by_id(1)["result"]["serverInfo"]["name"], "numinous");
     assert_eq!(
         by_id(2)["result"]["tools"].as_array().map(Vec::len),
-        Some(43)
+        Some(44)
     );
     assert!(text_of(by_id(3)).contains("times-tables"));
     assert!(text_of(by_id(4)).contains("Fractals"));
@@ -2810,7 +2810,7 @@ fn creation_capsules_cross_real_stdio_with_lineage_and_v2_journal_migration() {
         reply_by_id(&replies, 2)["result"]["tools"]
             .as_array()
             .map(Vec::len),
-        Some(43)
+        Some(44)
     );
     let saved = &reply_by_id(&replies, 3)["result"]["structuredContent"];
     assert_eq!(saved["numFile"], parent.to_num_file());
@@ -3475,4 +3475,64 @@ fn project_chain_survives_two_processes_and_resume_next_opens() {
     );
     assert!(!journal.exists());
     std::fs::remove_dir_all(&root).expect("remove project root");
+}
+
+#[test]
+fn stdio_opt_in_image_png_attaches_on_play_and_studio_while_default_stays_ascii() {
+    let call = |id: u64, name: &str, arguments: Value| {
+        json!({
+            "jsonrpc": "2.0",
+            "id": id,
+            "method": "tools/call",
+            "params": {"name": name, "arguments": arguments}
+        })
+    };
+    let replies = run_session(&[
+        json!({"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"image-test","version":"1"}}}),
+        json!({"jsonrpc":"2.0","method":"notifications/initialized"}),
+        call(2, "play_room", json!({"id": "times-tables", "t": 0.25})),
+        call(
+            3,
+            "play_room",
+            json!({"id": "times-tables", "t": 0.25, "image": true}),
+        ),
+        call(
+            4,
+            "plot_expression",
+            json!({"expr": "sin(2*x)", "image": true}),
+        ),
+        call(
+            5,
+            "watch_show",
+            json!({"show": "overture", "motion": "reduced", "image": true}),
+        ),
+    ]);
+    let reply_for = |id: u64| -> &Value {
+        replies
+            .iter()
+            .find(|r| r["id"] == id)
+            .unwrap_or_else(|| panic!("missing reply id {id}"))
+    };
+    let default_play = reply_for(2);
+    assert_eq!(
+        default_play["result"]["content"].as_array().unwrap().len(),
+        1
+    );
+    assert!(default_play["result"]["structuredContent"]["image"].is_null());
+
+    for id in [3, 4, 5] {
+        let reply = reply_for(id);
+        assert_eq!(reply["result"]["isError"], false, "id={id}: {reply}");
+        let content = reply["result"]["content"].as_array().unwrap();
+        assert_eq!(content.len(), 2, "id={id}");
+        assert_eq!(content[1]["type"], "image", "id={id}");
+        assert_eq!(content[1]["mimeType"], "image/png", "id={id}");
+        assert!(
+            content[1]["data"]
+                .as_str()
+                .unwrap()
+                .starts_with("iVBORw0KGgo"),
+            "id={id}"
+        );
+    }
 }

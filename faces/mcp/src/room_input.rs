@@ -1,6 +1,6 @@
 //! Bounded room interaction input for the MCP face.
 
-use numinous_core::{Canvas, Room, RoomInput};
+use numinous_core::{Room, RoomInput};
 use serde_json::{Value, json};
 
 #[derive(Debug)]
@@ -179,14 +179,14 @@ pub(crate) fn gesture_json(gesture: &[RoomInput]) -> Value {
 
 pub(crate) fn render_room_observation(
     room: &dyn Room,
-    canvas: &mut Canvas,
+    surface: &mut dyn numinous_core::Surface,
     t: f64,
     inputs: &[RoomInput],
 ) {
     if inputs.is_empty() {
-        room.render(canvas, t);
+        room.render(surface, t);
     } else {
-        room.render_input(canvas, t, inputs);
+        room.render_input(surface, t, inputs);
     }
 }
 

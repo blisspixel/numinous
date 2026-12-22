@@ -45,6 +45,7 @@ EXPECTED_TOOL_NAMES = frozenset(
         "open_creation",
         "party",
         "play_room",
+        "pleccative",
         "plot_expression",
         "predict",
         "project",

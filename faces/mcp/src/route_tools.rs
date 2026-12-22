@@ -35,8 +35,23 @@ fn output_schema() -> Value {
         json!({"first":integer,"second":integer,"delta":{"type":"integer"},"tour":tour}),
         &["first", "second", "delta", "tour"],
     );
+    let longest_leg = object_schema(
+        json!({"from":bounded_index(),"to":bounded_index(),"cost":integer}),
+        &["from", "to", "cost"],
+    );
+    let clues = object_schema(
+        json!({"canImprove":{"type":"boolean"},"isMinimum":{"type":"boolean"},"revisitedJunctions":{"type":"array","items":bounded_index()},"longestLeg":{"oneOf":[{"type":"null"},longest_leg]},"nonvisualClues":{"type":"array","items":{"type":"string"}}}),
+        &[
+            "canImprove",
+            "isMinimum",
+            "revisitedJunctions",
+            "longestLeg",
+            "nonvisualClues",
+        ],
+    );
     let comparison = json!({"oneOf":[
         object_schema(json!({"status":{"type":"string","enum":["feasible"]},"current":tour,"greedy":tour,"exact":object_schema(json!({"tour":tour,"statesCompleted":integer}),&["tour","statesCompleted"]),"proposal":{"oneOf":[{"type":"null"},proposal]},"nearestStatement":{"type":"string"}}),&["status","current","greedy","exact","proposal","nearestStatement"]),
+        object_schema(json!({"status":{"type":"string","enum":["discovery"]},"revealed":{"type":"boolean","enum":[false]},"current":tour,"clues":clues}),&["status","revealed","current","clues"]),
         object_schema(json!({"status":{"type":"string","enum":["infeasible"]},"diagnosis":{"type":"string"},"diagnostic":diagnostic_schema()}),&["status","diagnosis","diagnostic"])
     ]});
     let distance = json!({"type":"integer","minimum":0,"description":"Cumulative path cost from the search starting junction, not the individual road cost."});
@@ -125,7 +140,18 @@ fn output_schema() -> Value {
 pub(super) fn tool(arguments: &Value) -> Value {
     match route_json::response(arguments) {
         Ok(result) => {
-            let mut text = if result["comparison"]["status"] == "feasible" {
+            let mut text = if result["comparison"]["status"] == "discovery" {
+                let mut parts = vec![format!(
+                    "Route Lab discovery view (exact answer withheld). Round-trip cost: {}.",
+                    result["comparison"]["current"]["cost"]
+                )];
+                if let Some(clues) = result["comparison"]["clues"]["nonvisualClues"].as_array() {
+                    for clue in clues.iter().filter_map(Value::as_str) {
+                        parts.push(clue.to_string());
+                    }
+                }
+                parts.join(" ")
+            } else if result["comparison"]["status"] == "feasible" {
                 format!(
                     "Route Lab round-trip cost: yours {}, nearest next {}, minimum {}. Each delivery leg follows the cheapest open road path.",
                     result["comparison"]["current"]["cost"],
@@ -302,6 +328,11 @@ fn request_schema() -> Value {
                 "minLength": 1,
                 "maxLength": MAX_ROUTE_CAPSULE_BYTES,
                 "description": "Canonical NUMINOUS_ROUTE 1 text used with action open or remix, or passed alongside save to retain parent identity."
+            },
+            "view": {
+                "type": "string",
+                "enum": ["study", "discovery"],
+                "description": "Comparison view: study (default) reveals exact minimum, nearest-next, and swap offers; discovery withholds exact/suggested routes and returns non-spoiling clues."
             },
             "action": {
                 "description": "One route editing, evaluation, search playback, or creation action to apply to the street network.",

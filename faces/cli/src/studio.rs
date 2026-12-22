@@ -671,6 +671,22 @@ pub(super) fn resolve_sing_input(
     ))
 }
 
+/// Whether a CLI `sing` input names a parametric child whose sung `y(t)`
+/// and effective melody settings match its recorded parent link.
+pub(super) fn sing_parent_song_unchanged(
+    input: &str,
+    xmin: f64,
+    xmax: f64,
+    a: f64,
+    scale: StudioScale,
+    sliders: &[StudioSlider],
+) -> bool {
+    names_a_studio_creation(input)
+        && load_studio_creation(input).is_ok_and(|creation| {
+            creation.parametric_parent_song_unchanged_with(xmin, xmax, a, scale, sliders)
+        })
+}
+
 /// The terminal maker's remix verb.
 #[cfg(test)]
 pub(super) fn fork_studio_creation(
@@ -747,12 +763,17 @@ pub(super) fn fork_studio_creation_extended(
         .with_credit_override(edits.identity.credit)
         .map_err(|error| format!("{error}\n"))?;
     write_create_new(out, fork.to_num_file().as_bytes())?;
-    Ok(format!(
+    let mut output = format!(
         "forked from {}\nsaved Studio creation: {}\nlink: {}\n",
         parent.to_link(),
         terminal_safe_path(out),
         fork.to_link()
-    ))
+    );
+    if fork.parametric_song_unchanged_from(&parent) {
+        output.push_str(numinous_core::PARAMETRIC_SONG_UNCHANGED_NOTE);
+        output.push('\n');
+    }
+    Ok(output)
 }
 
 pub(super) fn load_studio_creation(input: &str) -> Result<StudioCreation, String> {

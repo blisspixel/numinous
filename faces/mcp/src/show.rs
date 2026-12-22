@@ -92,6 +92,11 @@ pub(super) fn catalog_entry() -> Value {
                     "type": "boolean",
                     "default": false,
                     "description": "Attach one WAV of the sound at the cue's still when it fits the encoded attachment budget. Notation and exact note facts are always returned; segment.sound.audioOmission explains an oversized WAV, and continuation still works."
+                },
+                "image": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Attach one 480x360 PNG image of the cue's still look when it fits the encoded attachment budget. Off by default; ASCII looks and visual alternatives remain complete."
                 }
             },
             "additionalProperties": false
@@ -366,9 +371,43 @@ fn output_schema() -> Value {
                         },
                         "required": ["phase", "durationSeconds", "noteCount", "returnedNoteCount", "truncated", "motif", "notes", "description", "octaveLock", "audio", "audioOmission"],
                         "additionalProperties": false
+                    },
+                    "image": {
+                        "oneOf": [
+                            {"type": "null"},
+                            {
+                                "type": "object",
+                                "properties": {
+                                    "mimeType": {"type": "string", "enum": ["image/png"]},
+                                    "width": {"type": "integer", "minimum": 1},
+                                    "height": {"type": "integer", "minimum": 1},
+                                    "encodedBytes": {"type": "integer", "minimum": 1}
+                                },
+                                "required": ["mimeType", "width", "height", "encodedBytes"],
+                                "additionalProperties": false
+                            }
+                        ]
+                    },
+                    "imageOmission": {
+                        "oneOf": [
+                            {"type": "null"},
+                            {
+                                "type": "object",
+                                "properties": {
+                                    "reason": {"type": "string", "enum": ["encoded_size_limit"]},
+                                    "width": {"type": "integer", "minimum": 1},
+                                    "height": {"type": "integer", "minimum": 1},
+                                    "requestedEncodedBytes": {"type": "integer", "minimum": super::visual::MAX_WIRE_IMAGE_BYTES + 1},
+                                    "limitEncodedBytes": {"type": "integer", "enum": [super::visual::MAX_WIRE_IMAGE_BYTES]},
+                                    "message": {"type": "string"}
+                                },
+                                "required": ["reason", "width", "height", "requestedEncodedBytes", "limitEncodedBytes", "message"],
+                                "additionalProperties": false
+                            }
+                        ]
                     }
                 },
-                "required": ["room", "title", "wing", "blurb", "question", "action", "variation", "looks", "held", "sound"],
+                "required": ["room", "title", "wing", "blurb", "question", "action", "variation", "looks", "held", "sound", "image", "imageOmission"],
                 "additionalProperties": false
             },
             "delivery": {
@@ -380,9 +419,12 @@ fn output_schema() -> Value {
                     "audioRequested": {"type": "boolean"},
                     "audioContentIndex": {"oneOf": [{"type": "null"}, {"type": "integer", "minimum": 1}]},
                     "hearingClaim": {"type": "null"},
-                    "observerAudioOmitted": {"type": "boolean"}
+                    "observerAudioOmitted": {"type": "boolean"},
+                    "imageRequested": {"type": "boolean"},
+                    "imageContentIndex": {"oneOf": [{"type": "null"}, {"type": "integer", "minimum": 1}]},
+                    "observerImageOmitted": {"type": "boolean"}
                 },
-                "required": ["visual", "colorUsed", "ansiUsed", "audioRequested", "audioContentIndex", "hearingClaim", "observerAudioOmitted"],
+                "required": ["visual", "colorUsed", "ansiUsed", "audioRequested", "audioContentIndex", "hearingClaim", "observerAudioOmitted", "imageRequested", "imageContentIndex", "observerImageOmitted"],
                 "additionalProperties": false
             },
             "effects": {
@@ -424,9 +466,10 @@ fn replay_arguments_schema() -> Value {
             "width": {"type": "integer", "minimum": 1, "maximum": super::MAX_TOOL_WIDTH},
             "height": {"type": "integer", "minimum": 1, "maximum": super::MAX_TOOL_HEIGHT},
             "motion": {"type": "string", "enum": ["sampled", "reduced"]},
-            "audio": {"type": "boolean"}
+            "audio": {"type": "boolean"},
+            "image": {"type": "boolean"}
         },
-        "required": ["show", "position", "seed", "width", "height", "motion", "audio"],
+        "required": ["show", "position", "seed", "width", "height", "motion", "audio", "image"],
         "additionalProperties": false
     })
 }
@@ -474,6 +517,10 @@ pub(super) fn tool(arguments: &Value) -> Value {
         Some(_) => return super::tool_error("Argument 'motion' must be sampled or reduced."),
     };
     let audio_requested = match super::audible::requested(arguments) {
+        Ok(requested) => requested,
+        Err(message) => return super::tool_error(&message),
+    };
+    let image_requested = match super::visual::requested(arguments) {
         Ok(requested) => requested,
         Err(message) => return super::tool_error(&message),
     };
@@ -586,6 +633,18 @@ pub(super) fn tool(arguments: &Value) -> Value {
         Ok(delivery) => delivery,
         Err(message) => return super::tool_error(&message),
     };
+    let still_phase = cue.looks().last().map_or(sound_phase, |look| look.phase());
+    let visual = match super::visual::Png::requested_from_raster(arguments, meta.accent, |raster| {
+        room.render(raster, still_phase);
+        Ok(())
+    }) {
+        Ok(delivery) => delivery,
+        Err(message) => return super::tool_error(&message),
+    };
+    let image_content_index =
+        visual
+            .is_attached()
+            .then_some(if audible.is_attached() { 2 } else { 1 });
     let sound_description = format!(
         "The sound at the cue's still lasts {:.2} seconds and contains {}. Up to {MAX_RETURNED_NOTES} exact note facts follow whether or not audio was requested; returnedNoteCount and truncated state the boundary.",
         sound_spec.duration,
@@ -607,6 +666,12 @@ pub(super) fn tool(arguments: &Value) -> Value {
     if audible.is_attached() {
         text.push_str(" A WAV follows. Whether a client surfaces it as sound is outside this result; the notation and note facts remain complete.");
     }
+    if let Some(notice) = visual.notice() {
+        text.push_str(&format!(" {notice}"));
+    }
+    if visual.is_attached() {
+        text.push_str(" A 480x360 PNG of the still look follows; ASCII looks remain complete.");
+    }
     let octave_lock = cue
         .octave_lock()
         .map(|steps| octave_lock_json(room.as_ref(), steps));
@@ -624,6 +689,7 @@ pub(super) fn tool(arguments: &Value) -> Value {
         height,
         motion,
         audio: audio_requested,
+        image: image_requested,
     };
     let replay_arguments = call.arguments(position);
     let next = match cue.handoff() {
@@ -682,7 +748,9 @@ pub(super) fn tool(arguments: &Value) -> Value {
                 "octaveLock": octave_lock,
                 "audio": audible.descriptor(),
                 "audioOmission": audible.omission(),
-            }
+            },
+            "image": visual.descriptor(),
+            "imageOmission": visual.omission(),
         },
         "delivery": {
             "visual": "ascii",
@@ -692,6 +760,9 @@ pub(super) fn tool(arguments: &Value) -> Value {
             "audioContentIndex": audible.is_attached().then_some(1),
             "hearingClaim": Value::Null,
             "observerAudioOmitted": false,
+            "imageRequested": image_requested,
+            "imageContentIndex": image_content_index,
+            "observerImageOmitted": false,
         },
         "effects": {
             "continuationStored": false,
@@ -708,7 +779,7 @@ pub(super) fn tool(arguments: &Value) -> Value {
         "leave": {"tool": "list_rooms", "arguments": {}},
     });
     let result = super::tool_structured(&text, structured);
-    audible.attach(result)
+    visual.attach(audible.attach(result))
 }
 
 /// The replayable request shape every continuation of one call shares.
@@ -719,6 +790,7 @@ struct Call {
     height: usize,
     motion: ShowMotion,
     audio: bool,
+    image: bool,
 }
 
 impl Call {
@@ -731,6 +803,7 @@ impl Call {
             "height": self.height,
             "motion": self.motion.as_str(),
             "audio": self.audio,
+            "image": self.image,
         })
     }
 }
@@ -898,6 +971,13 @@ pub(super) fn viewer_result(result: &Value) -> Value {
     projected["structuredContent"]["delivery"]["audioContentIndex"] = Value::Null;
     projected["structuredContent"]["delivery"]["observerAudioOmitted"] =
         Value::Bool(audio_requested);
+    let image_requested = projected["structuredContent"]["delivery"]["imageRequested"]
+        .as_bool()
+        .unwrap_or(false);
+    projected["structuredContent"]["segment"]["image"] = Value::Null;
+    projected["structuredContent"]["delivery"]["imageContentIndex"] = Value::Null;
+    projected["structuredContent"]["delivery"]["observerImageOmitted"] =
+        Value::Bool(image_requested);
     projected
 }
 

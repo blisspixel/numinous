@@ -209,6 +209,51 @@ pub fn concept(id: &str) -> Option<&'static str> {
              math is a convergent series. Watch the runner close the distance \
              without a final leap."
         }
+        "two-strands" => {
+            "THE CONCEPT: projection versus 3D invariance. Many distinct 3D curves \
+             collapse onto the exact same 2D shadow when their difference lies along \
+             the viewing ray. Parallax changes only your vantage point, never the object."
+        }
+        "noperthedron" => {
+            "THE CONCEPT: extremal convex geometry and counterexamples. Centuries \
+             of intuition assumed any convex solid can tunnel through an identical \
+             copy until Steininger and Yurkevich's 90-vertex Noperthedron proved otherwise."
+        }
+        "lonely-runner" => {
+            "THE CONCEPT: Diophantine separation on a circle. Distinct integer speeds \
+             create quasiperiodic beats; critical Rational breakpoints guarantee every \
+             runner finds a simultaneous gap of at least 1/n from the crowd."
+        }
+        "mahler-volume" => {
+            "THE CONCEPT: Polar duality and affine invariance. Inverting a convex norm swaps \
+             sharp corners for flat faces and scales area inversely so Area(K)*Area(K^o) \
+             stays invariant under every area-preserving shear in [8, pi^2]."
+        }
+        "torus-isoperimetric" => {
+            "THE CONCEPT: Topological phase transitions of least area. On the cubic 3-torus, \
+             small pockets fold into balls (below 4*pi/81), mid-volumes wrap into cylinders \
+             (up to 1/pi), and large slabs flatten into two parallel coordinate sheets."
+        }
+        "gaussian-moat" => {
+            "THE CONCEPT: Bounded-step percolation on primes. Even though infinitely many primes \
+             lie in Z[i], growing gaps between primes trap short-step prime walks around the \
+             origin inside completely finite composite-bordered islands."
+        }
+        "moser-spindle" => {
+            "THE CONCEPT: Geometric chromatic obstacles. Seven hinged unit-length rods force a \
+             monochromatic collision in any 3-coloring, while a periodic 7-color hexagonal lattice \
+             separates equal-colored regions past unit distance across the plane."
+        }
+        "littlewood-ultraflat" => {
+            "THE CONCEPT: Parseval conservation and spectral flattening. Any binary +-1 polynomial \
+             keeps fixed mean-square energy N around the unit circle; spreading energy evenly suppresses \
+             both crest spikes and aperiodic autocorrelation sidelobes toward flat Barker rings."
+        }
+        "hot-spots-eigenmode" => {
+            "THE CONCEPT: Neumann boundary maximum principle. Under insulating boundaries du/dn = 0, \
+             the first radial Bessel mode J_1 climbs strictly out to the zero of its slope on the rim, \
+             driving every nonzero interior gradient outward to boundary hot and cold extrema."
+        }
 
         _ => return None,
     })

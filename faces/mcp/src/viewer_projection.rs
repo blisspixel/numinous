@@ -24,7 +24,7 @@ pub(super) fn viewer_policy(name: &str) -> Option<ViewerPolicy> {
     }
     match name {
         // Reading and language selection stay with the reading participant.
-        "study_room" | "route_lab" => Some(ViewerPolicy::Private),
+        "study_room" | "route_lab" | "pleccative" => Some(ViewerPolicy::Private),
         "cairn" | "forget" | "scores" | "journey" | "choose" | "trophies" | "read_journal"
         | "record_journal" | "correct_journal" | "export_journal" | "erase_journal" | "project"
         | "workspace" | "save_creation" | "open_creation" | "fork_creation" => {
@@ -119,8 +119,31 @@ pub(super) fn viewer_result(tool: PublicTool, arguments: &Value, result: &Value)
         PublicTool::Quiz => {
             quiz_tool_at_level(arguments, level_the_arguments_require(tool, arguments))
         }
-        _ => result.clone(),
+        _ => strip_binary_media(result.clone()),
     }
+}
+
+fn strip_binary_media(mut result: Value) -> Value {
+    if let Some(content) = result.get_mut("content").and_then(Value::as_array_mut) {
+        content.retain(|block| {
+            !matches!(
+                block.get("type").and_then(Value::as_str),
+                Some("image" | "audio")
+            )
+        });
+    }
+    if let Some(structured) = result
+        .get_mut("structuredContent")
+        .and_then(Value::as_object_mut)
+    {
+        if structured.contains_key("image") {
+            structured.insert("image".to_string(), Value::Null);
+        }
+        if structured.contains_key("audio") {
+            structured.insert("audio".to_string(), Value::Null);
+        }
+    }
+    result
 }
 
 pub(super) fn replay_arguments(mut arguments: Value) -> Value {

@@ -1505,7 +1505,7 @@ dependencies = [
 
 [[package]]
 name = "numinous-app"
-version = "0.5.0-alpha.26"
+version = "0.5.0-alpha.27"
 dependencies = [
  "cosmic-text",
  "getrandom 0.4.4",
@@ -1529,7 +1529,7 @@ dependencies = [
 
 [[package]]
 name = "numinous-audio"
-version = "0.5.0-alpha.26"
+version = "0.5.0-alpha.27"
 dependencies = [
  "cpal",
  "hound",
@@ -1537,7 +1537,7 @@ dependencies = [
 
 [[package]]
 name = "numinous-broadcast"
-version = "0.5.0-alpha.26"
+version = "0.5.0-alpha.27"
 dependencies = [
  "getrandom 0.4.4",
  "hmac",
@@ -1550,7 +1550,7 @@ dependencies = [
 
 [[package]]
 name = "numinous-cli"
-version = "0.5.0-alpha.26"
+version = "0.5.0-alpha.27"
 dependencies = [
  "clap",
  "clap_complete",
@@ -1570,11 +1570,11 @@ dependencies = [
 
 [[package]]
 name = "numinous-core"
-version = "0.5.0-alpha.26"
+version = "0.5.0-alpha.27"
 
 [[package]]
 name = "numinous-gpu"
-version = "0.5.0-alpha.26"
+version = "0.5.0-alpha.27"
 dependencies = [
  "bytemuck",
  "numinous-core",
@@ -1588,11 +1588,12 @@ dependencies = [
 
 [[package]]
 name = "numinous-mcp"
-version = "0.5.0-alpha.26"
+version = "0.5.0-alpha.27"
 dependencies = [
  "numinous-app",
  "numinous-broadcast",
  "numinous-core",
+ "png",
  "serde_json",
  "sha2",
 ]

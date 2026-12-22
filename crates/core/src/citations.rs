@@ -315,6 +315,33 @@ pub fn for_room(id: &str) -> &'static str {
         "the-lens" | "the-magnet" | "the-stretch" => {
             "See also: geometric transformations; linear algebra visual texts."
         }
+        "two-strands" => {
+            "See also: orthogonal projection kernels and parallax depth recovery in 3D geometry."
+        }
+        "noperthedron" => {
+            "See also: J. Steininger & S. Yurkevich, A convex polyhedron without Rupert's property (Aug 2025, arXiv:2508.18475); Prince Rupert's Cube."
+        }
+        "lonely-runner" => {
+            "See also: M. Rosenfeld (Sep 2025, arXiv:2509.14111, n=8) and T. Trakulthongchai (Nov 2025, arXiv:2511.22427, n=9,10) on the Lonely Runner Conjecture."
+        }
+        "mahler-volume" => {
+            "See also: Mahler (1939) on polar volume products; Blaschke-Santalo inequality; openai/math Family 087 (2026 preprint under review)."
+        }
+        "torus-isoperimetric" => {
+            "See also: Ritore & Ros on minimal surfaces in flat 3-tori; openai/math Family 354 (2026 preprint under review)."
+        }
+        "gaussian-moat" => {
+            "See also: Gordon (1962) Gaussian moat problem; Gethner, Wagon & Wick (1998); openai/math Family 028 (2026 preprint under review)."
+        }
+        "moser-spindle" => {
+            "See also: Moser & Moser (1961); de Grey (2018) on the chromatic number of the plane; openai/math Family 158 (2026 preprint under review)."
+        }
+        "littlewood-ultraflat" => {
+            "See also: Littlewood polynomials, Rudin-Shapiro bounds, and Barker sequences; openai/math Family 076 (2026 preprint under review)."
+        }
+        "hot-spots-eigenmode" => {
+            "See also: Rauch (1974) hot spots conjecture; Burdzy-Werner; openai/math Family 369 (2026 preprint under review)."
+        }
         other if other.contains("prime") => {
             "See also: Hardy & Wright, An Introduction to the Theory of Numbers."
         }

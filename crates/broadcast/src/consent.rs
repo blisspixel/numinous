@@ -279,6 +279,20 @@ impl ConsentMachine {
         self.lease_inner(inner)
     }
 
+    /// Waits up to `timeout` while live queued, control, or leased frames drain.
+    pub fn wait_live_drained(&self, timeout: Duration) {
+        let inner = self.lock();
+        let _ = self
+            .available
+            .wait_timeout_while(inner, timeout, |state| {
+                state.state == ConsentState::Live
+                    && (state.queue.status().queued_events > 0
+                        || !state.controls.is_empty()
+                        || state.lease.is_some())
+            })
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+    }
+
     /// Returns state, epoch, sequencing, drops, and bounded queue occupancy.
     #[must_use]
     pub fn status(&self) -> ConsentStatus {
@@ -1342,6 +1356,63 @@ mod tests {
                 .is_none()
         );
         assert!(started.elapsed() < Duration::from_millis(100));
+    }
+
+    #[test]
+    fn wait_live_drained_waits_for_unwritten_lease_and_wakes_on_ack_or_stop() {
+        let empty = live();
+        let started = Instant::now();
+        empty.wait_live_drained(Duration::from_secs(5));
+        assert!(started.elapsed() < Duration::from_millis(100));
+
+        let drained = std::sync::Arc::new(live());
+        let ticket = drained.capture().expect("ticket");
+        drained
+            .commit(ticket, PreparedEvent::new(&1).expect("prepare"))
+            .expect("commit");
+        let lease = drained.lease().expect("lease").expect("event lease");
+        let status = drained.status();
+        assert_eq!(status.queue.queued_events, 0);
+        assert!(!status.writer_active);
+
+        let waiter_machine = std::sync::Arc::clone(&drained);
+        let (done_tx, done_rx) = mpsc::channel();
+        let waiter = thread::spawn(move || {
+            waiter_machine.wait_live_drained(Duration::from_secs(5));
+            done_tx.send(()).expect("notify drained");
+        });
+        thread::sleep(Duration::from_millis(20));
+        assert!(done_rx.try_recv().is_err());
+
+        lease.write_to(&mut Vec::new()).expect("write leased event");
+        done_rx
+            .recv_timeout(Duration::from_secs(1))
+            .expect("wait_live_drained wakes after ack");
+        waiter.join().expect("waiter");
+        assert_eq!(drained.status().dropped_public_events, 0);
+
+        let ticket = drained.capture().expect("ticket2");
+        drained
+            .commit(ticket, PreparedEvent::new(&2).expect("prepare2"))
+            .expect("commit2");
+        let revoked = drained.lease().expect("lease2").expect("event lease2");
+        let waiter_machine = std::sync::Arc::clone(&drained);
+        let (stopped_tx, stopped_rx) = mpsc::channel();
+        let stop_waiter = thread::spawn(move || {
+            waiter_machine.wait_live_drained(Duration::from_secs(5));
+            stopped_tx.send(()).expect("notify stopped");
+        });
+        thread::sleep(Duration::from_millis(20));
+        assert!(stopped_rx.try_recv().is_err());
+        drained.stop().expect("stop revokes unwritten lease");
+        stopped_rx
+            .recv_timeout(Duration::from_secs(1))
+            .expect("wait_live_drained wakes on stop");
+        stop_waiter.join().expect("stop waiter");
+        assert!(matches!(
+            revoked.write_to(&mut Vec::new()),
+            Err(WriteError::Revoked)
+        ));
     }
 
     #[test]

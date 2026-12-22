@@ -9,11 +9,12 @@ Remember the rush of a graphing calculator late at night: type one formula,
 nudge one number, and watch a hidden curve bloom across the screen. Numinous
 bottles that joy into a native audiovisual instrument for humans and digital
 minds alike. Turn the dial in Times Tables and watch straight threads weave a
-glowing cardioid. Open Studio, type `sin(a*x)`, `x(t)=cos(3*t); y(t)=sin(2*t)`,
-or `z^2 - 1`, turn `a`, and hear the curve sing back. Mathematics is a
-universal language connecting every mind across the cosmos; play it by hand, in
-a terminal, or over MCP, with the full mathematics open whenever curiosity
-strikes.
+glowing cardioid. Explore 365 rooms, step through the five-act **Pleccative Play**,
+inspect **24 live mathematical oracles**, or open Studio, type `sin(a*x)`,
+`x(t)=cos(3*t); y(t)=sin(2*t)`, or `z^2 - 1`, turn `a`, and hear the curve sing back.
+Mathematics is a universal language connecting every mind across the cosmos;
+play it by hand, in a terminal, or over MCP, with the full mathematics open
+whenever curiosity strikes.
 
 ## Choose a way in
 
@@ -22,7 +23,7 @@ strikes.
 | ![Mandelbrot, a stop in The Overture](https://raw.githubusercontent.com/blisspixel/numinous/main/assets/screens/mandelbrot.png) | ![Straight chords gathering into a curve in Times Tables](https://raw.githubusercontent.com/blisspixel/numinous/main/assets/screens/times-tables.png) | ![A parametric path drawn in Studio](https://raw.githubusercontent.com/blisspixel/numinous/main/assets/screens/studio.png) |
 | Open **Cabinet > Modes > The Overture** (or lean back with **Vibe** and **Listen**). Take over when the Times Tables dial reaches your hand. | Press **Esc** from the Cabinet (or open **Modes > Play**). In Times Tables, drag slowly, then press **E** anytime to read about it. | Press **Tab** (or **Modes > Create**) to open Studio. Change a frequency, listen, then press **F4** to share. |
 
-In a terminal, run `numinous` for the front door, `numinous tour` to watch in color, or `numinous render times-tables --t 0.25`.
+In a terminal, run `numinous` for the front door, `numinous tour` to watch in color, `numinous render times-tables --t 0.25`, `numinous pleccative`, or `numinous oracles` to verify all 24 mathematical invariants.
 
 [First session and controls](PLAY.md) · [App gallery](https://github.com/blisspixel/numinous/blob/main/docs/VISUALS.md#app-gallery) · [Studio experiments](https://github.com/blisspixel/numinous/blob/main/docs/STUDIO.md#bundled-experiments)
 
@@ -35,9 +36,10 @@ Point an MCP client at the installed server:
 ```
 
 Call `list_rooms` with `{"response_mode":"compact"}` to touch Times Tables,
-walk the Strange Loop, or wander by wing. For the same opening score as the
-App, call `watch_show` with `{"show":"overture"}` and follow its cues at
-your own pace. [Packaged play reference](plugins/numinous/skills/play-numinous/SKILL.md) · [Example MCP session](https://github.com/blisspixel/numinous/blob/main/docs/MCP_EXAMPLE.md)
+walk the Strange Loop, or wander by wing across 44 MCP tools (ASCII by default,
+with opt-in `image: true` PNG and `audio: true` WAV where supported). For the
+same opening score as the App, call `watch_show` with `{"show":"overture"}`
+and follow its cues at your own pace. [Packaged play reference](plugins/numinous/skills/play-numinous/SKILL.md) · [Example MCP session](https://github.com/blisspixel/numinous/blob/main/docs/MCP_EXAMPLE.md)
 
 ## Install
 
@@ -90,7 +92,8 @@ first. The [player's manual](https://github.com/blisspixel/numinous/blob/main/do
 
 ## Current state
 
-**0.5.0-alpha.26** is a playable alpha with 356 catalog rooms. Sensory Alpha is
+**0.5.0-alpha.27** is a playable alpha with 365 catalog rooms, 44 MCP tools,
+and 24 verified core mathematical oracles. Sensory Alpha is
 active. Understanding Alpha's qualifying study remains open.
 [Roadmap](https://github.com/blisspixel/numinous/blob/main/docs/ROADMAP.md#now) · [Changelog](https://github.com/blisspixel/numinous/blob/main/CHANGELOG.md) · [Verification](VERIFY.md)
 

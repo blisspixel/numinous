@@ -2,6 +2,8 @@
 //!
 //! DRAG: TUNE N. See `docs/ROOMS.md`.
 
+use std::f64::consts::TAU;
+
 use crate::room::{MAX_ROOM_POKES, Room, RoomInput};
 use crate::surface::Surface;
 
@@ -28,7 +30,9 @@ fn max_n(t: f64, hand: Option<(f64, f64)>, seed: u64) -> u64 {
     let base = if let Some((x, _)) = hand {
         20.0 + x * 120.0
     } else {
-        30.0 + phase_unit(t) * 100.0
+        // Stay inside one Fibonacci digit width (68..86) with smooth wrap so columns never snap.
+        let u = 0.5 * (1.0 - (TAU * phase_unit(t)).cos());
+        68.0 + u * 18.0
     };
     (base as u64 + s).clamp(12, 160)
 }

@@ -7179,3 +7179,197 @@ fn local_soundtrack_import_and_zero_network_cancel_and_unavailable_provider_proo
     );
     assert!(!radio_dir.join("chill-002.wav").exists());
 }
+
+#[test]
+fn parametric_fork_and_sing_note_when_y_is_unchanged_and_omit_when_y_or_scale_changes() {
+    let dir = std::env::temp_dir().join(format!("numinous_cli_param_note_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("temp dir");
+
+    let parent_wav = dir.join("parent.wav");
+    let child_same_num = dir.join("child-same.num");
+    let child_same_wav = dir.join("child-same.wav");
+    let child_diff_y_num = dir.join("child-diff-y.num");
+    let child_major_num = dir.join("child-major.num");
+
+    let parent = numinous_core::studio_experiment("circle-to-ellipse").expect("circle-to-ellipse");
+    let parent_link = parent.to_link();
+
+    let fork_same = super::fork_studio_creation_extended(
+        "circle-to-ellipse",
+        super::ForkEdits {
+            expr: None,
+            x_expr: Some("a*cos(3*t)"),
+            y_expr: Some("sin(t)"),
+            scale: None,
+            sliders: &[],
+            identity: super::CreationIdentity {
+                title: None,
+                author: None,
+                credit: None,
+            },
+        },
+        &child_same_num,
+    )
+    .expect("fork same y");
+    assert!(
+        fork_same.contains(numinous_core::PARAMETRIC_SONG_UNCHANGED_NOTE),
+        "{fork_same}"
+    );
+    assert!(
+        fork_same.contains(&format!("forked from {parent_link}")),
+        "{fork_same}"
+    );
+
+    let (source, xmin, xmax, a, scale, sliders, reading) =
+        super::resolve_sing_input(&child_same_num.to_string_lossy(), None, None, None)
+            .expect("resolve sing child");
+    let sing_msg = super::sing_to_path(
+        &source,
+        xmin,
+        xmax,
+        16,
+        a,
+        scale,
+        &sliders,
+        reading,
+        &child_same_wav,
+    )
+    .expect("sing child");
+    assert!(sing_msg.contains("from y = sin(t)"), "{sing_msg}");
+    assert!(super::studio::sing_parent_song_unchanged(
+        &child_same_num.to_string_lossy(),
+        xmin,
+        xmax,
+        a,
+        scale,
+        &sliders,
+    ));
+    assert!(!super::studio::sing_parent_song_unchanged(
+        &child_same_num.to_string_lossy(),
+        xmin,
+        xmax,
+        a,
+        numinous_core::StudioScale::Major,
+        &sliders,
+    ));
+
+    let (p_src, p_xmin, p_xmax, p_a, p_scale, p_sliders, p_reading) =
+        super::resolve_sing_input("circle-to-ellipse", None, None, None).expect("resolve parent");
+    super::sing_to_path(
+        &p_src,
+        p_xmin,
+        p_xmax,
+        16,
+        p_a,
+        p_scale,
+        &p_sliders,
+        p_reading,
+        &parent_wav,
+    )
+    .expect("sing parent");
+    assert_eq!(
+        std::fs::read(&parent_wav).unwrap(),
+        std::fs::read(&child_same_wav).unwrap(),
+        "WAV output must remain byte-identical when y(t) is unchanged"
+    );
+
+    let fork_diff_y = super::fork_studio_creation_extended(
+        "circle-to-ellipse",
+        super::ForkEdits {
+            expr: None,
+            x_expr: Some("a*cos(t)"),
+            y_expr: Some("sin(2*t)"),
+            scale: None,
+            sliders: &[],
+            identity: super::CreationIdentity {
+                title: None,
+                author: None,
+                credit: None,
+            },
+        },
+        &child_diff_y_num,
+    )
+    .expect("fork diff y");
+    assert!(!fork_diff_y.contains(numinous_core::PARAMETRIC_SONG_UNCHANGED_NOTE));
+
+    let fork_major = super::fork_studio_creation_extended(
+        "circle-to-ellipse",
+        super::ForkEdits {
+            expr: None,
+            x_expr: Some("a*cos(3*t)"),
+            y_expr: Some("sin(t)"),
+            scale: Some(numinous_core::StudioScale::Major),
+            sliders: &[],
+            identity: super::CreationIdentity {
+                title: None,
+                author: None,
+                credit: None,
+            },
+        },
+        &child_major_num,
+    )
+    .expect("fork major scale");
+    assert!(!fork_major.contains(numinous_core::PARAMETRIC_SONG_UNCHANGED_NOTE));
+
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn cli_pleccative_reports_splits_plane_and_42_tree_walk() {
+    let report = super::pleccative::report(
+        super::pleccative::PleccativeArgs {
+            act: Some(2),
+            width: 64,
+            height: 24,
+            ..Default::default()
+        },
+        false,
+    )
+    .expect("act 2 report");
+    assert!(report.contains("Act 2: The Parenthesis Split"), "{report}");
+    assert!(
+        report.contains("Left  (-3 + +5) + P4 = +2 + P4 = P2"),
+        "{report}"
+    );
+    assert!(
+        report.contains("Right -3 + (+5 + P4) = -3 + +1 = -2"),
+        "{report}"
+    );
+    assert!(
+        report.contains("Plane Z[omega]: both groupings = (1, -1)"),
+        "{report}"
+    );
+
+    let abc_json = super::pleccative::report(
+        super::pleccative::PleccativeArgs {
+            act: Some(4),
+            preset: Some("unit_rays".into()),
+            json: true,
+            width: 64,
+            height: 24,
+            ..Default::default()
+        },
+        false,
+    )
+    .expect("act 4 abc json");
+    let v: serde_json::Value = serde_json::from_str(&abc_json).expect("valid json");
+    assert_eq!(v["grouping"]["leftResult"], "P1");
+    assert_eq!(v["grouping"]["rightResult"], "+1");
+    assert_eq!(v["grouping"]["planeResult"], "(0, 0) [1,w]");
+    assert_eq!(v["challenge"]["totalTrees"], 42);
+}
+
+#[test]
+fn cli_oracles_reports_all_twenty_four_oracles_in_text_and_json() {
+    let text = super::oracles_report(false).expect("oracles plain receipt");
+    assert!(text.contains("NUMINOUS MATHEMATICAL ORACLES RECEIPT"));
+    assert!(text.contains("SUMMARY: 24/24 oracles passed"), "{text}");
+
+    let raw_json = super::oracles_report(true).expect("oracles json");
+    let v: serde_json::Value = serde_json::from_str(&raw_json).expect("valid json");
+    assert_eq!(v["allPassed"], true);
+    assert_eq!(v["passedCount"], 24);
+    assert_eq!(v["totalCount"], 24);
+    assert_eq!(v["oracles"].as_array().unwrap().len(), 24);
+}

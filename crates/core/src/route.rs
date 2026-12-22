@@ -457,6 +457,22 @@ impl RouteMetric {
         &self.distances
     }
 
+    /// Shortest-path cost for each scheduled leg in `order`, including return.
+    pub fn leg_costs(&self, order: &[usize]) -> Result<Vec<(usize, usize, u32)>, RouteError> {
+        let indices = self.order_indices(order)?;
+        let mut legs = Vec::with_capacity(indices.len());
+        for i in 0..indices.len() {
+            let from = indices[i];
+            let to = indices[(i + 1) % indices.len()];
+            legs.push((
+                order[i],
+                order[(i + 1) % order.len()],
+                self.distances[from][to],
+            ));
+        }
+        Ok(legs)
+    }
+
     fn order_indices(&self, order: &[usize]) -> Result<Vec<usize>, RouteError> {
         let stops = self.problem.stops();
         if order.len() != stops.len() || order.first() != stops.first() {

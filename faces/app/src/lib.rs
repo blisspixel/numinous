@@ -7,6 +7,7 @@
 //! implementations.
 
 pub mod nim_render;
+pub mod pleccative_panel;
 #[allow(missing_docs)]
 pub mod route_authoring;
 pub mod session_viewer;

@@ -6,8 +6,8 @@ use numinous_core::route::{
 use numinous_core::route_creation::RouteCreation;
 use numinous_core::route_workbench::{
     EditableRoad, MAX_ROUTE_UNDO, RouteChoiceSnapshot, RouteEdit, RouteSearchState,
-    RouteSearchView, RouteTownSnapshot, RouteTraceSnapshot, RouteWorkbench, RouteWorkbenchSnapshot,
-    nearest_statement,
+    RouteSearchView, RouteTownSnapshot, RouteTraceSnapshot, RouteViewMode, RouteWorkbench,
+    RouteWorkbenchSnapshot, nearest_statement,
 };
 use serde_json::{Map, Value, json};
 
@@ -239,7 +239,15 @@ pub fn response(request: &Value) -> Result<Value, String> {
     {
         return Err(format!("Route request exceeds {MAX_REQUEST_BYTES} bytes."));
     }
-    let args = object(request, &["snapshot", "action", "capsule"], &[])?;
+    let args = object(request, &["snapshot", "action", "capsule", "view"], &[])?;
+    let view_mode = match args.get("view") {
+        None | Some(Value::Null) => RouteViewMode::Study,
+        Some(value) => match value.as_str() {
+            Some("study") => RouteViewMode::Study,
+            Some("discovery") => RouteViewMode::Discovery,
+            _ => return Err("Route view must be 'study' or 'discovery'.".into()),
+        },
+    };
     let creation_action = args.get("action").and_then(Value::as_str);
     let capsule = args
         .get("capsule")
@@ -404,23 +412,51 @@ pub fn response(request: &Value) -> Result<Value, String> {
             workbench.apply(edit).map_err(|error| error.to_string())?
         }
     };
-    let comparison = workbench.compare();
-    let offered = comparison
-        .as_ref()
-        .ok()
-        .and_then(|result| result.proposal.as_ref())
-        .is_some();
-    let nearest_verdict = comparison
-        .as_ref()
-        .ok()
-        .map(|result| nearest_statement(result.greedy.cost, result.exact.tour.cost));
-    let comparison_json = match comparison {
-        Ok(result) => {
-            json!({"status":"feasible","current":tour_json(&result.current),"greedy":tour_json(&result.greedy),"exact":{"tour":tour_json(&result.exact.tour),"statesCompleted":result.exact.states_completed},"proposal":result.proposal.map(|proposal|json!({"first":proposal.first,"second":proposal.second,"delta":proposal.delta,"tour":tour_json(&proposal.tour)})),"nearestStatement":nearest_statement(result.greedy.cost, result.exact.tour.cost)})
-        }
-        Err(error) => {
-            json!({"status":"infeasible","diagnostic":diagnostic_json(&error),"diagnosis":error.to_string()})
-        }
+    let (comparison_json, offered, nearest_verdict) = if view_mode == RouteViewMode::Discovery {
+        let comparison_json = match workbench.discovery_clues() {
+            Ok(clues) => json!({
+                "status": "discovery",
+                "revealed": false,
+                "current": tour_json(&clues.current),
+                "clues": {
+                    "canImprove": clues.can_improve,
+                    "isMinimum": clues.is_minimum,
+                    "revisitedJunctions": clues.revisited_junctions,
+                    "longestLeg": clues.longest_leg.map(|(from, to, cost)| json!({
+                        "from": from,
+                        "to": to,
+                        "cost": cost
+                    })),
+                    "nonvisualClues": clues.nonvisual_clues
+                }
+            }),
+            Err(error) => json!({
+                "status": "infeasible",
+                "diagnostic": diagnostic_json(&error),
+                "diagnosis": error.to_string()
+            }),
+        };
+        (comparison_json, false, None)
+    } else {
+        let comparison = workbench.compare();
+        let offered = comparison
+            .as_ref()
+            .ok()
+            .and_then(|result| result.proposal.as_ref())
+            .is_some();
+        let nearest_verdict = comparison
+            .as_ref()
+            .ok()
+            .map(|result| nearest_statement(result.greedy.cost, result.exact.tour.cost));
+        let comparison_json = match comparison {
+            Ok(result) => {
+                json!({"status":"feasible","current":tour_json(&result.current),"greedy":tour_json(&result.greedy),"exact":{"tour":tour_json(&result.exact.tour),"statesCompleted":result.exact.states_completed},"proposal":result.proposal.map(|proposal|json!({"first":proposal.first,"second":proposal.second,"delta":proposal.delta,"tour":tour_json(&proposal.tour)})),"nearestStatement":nearest_statement(result.greedy.cost, result.exact.tour.cost)})
+            }
+            Err(error) => {
+                json!({"status":"infeasible","diagnostic":diagnostic_json(&error),"diagnosis":error.to_string()})
+            }
+        };
+        (comparison_json, offered, nearest_verdict)
     };
     let snapshot = snapshot_json(&workbench.snapshot());
     let trace = workbench.trace().map(|trace| json!({"from":trace.snapshot().from,"to":trace.snapshot().to,"cursor":trace.cursor(),"eventCount":trace.events().len(),"completed":trace.completed(),"events":trace.visible_events().iter().map(event_json).collect::<Vec<_>>(),"view":search_view_json(&trace.view()),"result":trace.result().map(|result|match result { Ok(path)=>json!({"status":"reachable","junctions":path.junctions,"cost":path.cost}), Err(error)=>json!({"status":"unreachable","diagnostic":diagnostic_json(error),"diagnosis":error.to_string()}) })}));
@@ -446,7 +482,11 @@ pub fn response(request: &Value) -> Result<Value, String> {
     } else {
         json!({"type":"trace","from":workbench.town().stops[0],"to":workbench.town().stops.get(1).copied().unwrap_or(workbench.town().stops[0])})
     };
-    let mut result = json!({"schema":"numinous.route-workbench","schemaVersion":1,"changed":changed,"snapshot":snapshot,"comparison":comparison_json,"trace":trace,"choices":choices,"next":{"tool":"route_lab","arguments":{"snapshot":snapshot,"action":next_action}}});
+    let mut next_arguments = json!({"snapshot":snapshot,"action":next_action});
+    if view_mode == RouteViewMode::Discovery {
+        next_arguments["view"] = json!("discovery");
+    }
+    let mut result = json!({"schema":"numinous.route-workbench","schemaVersion":1,"changed":changed,"snapshot":snapshot,"comparison":comparison_json,"trace":trace,"choices":choices,"next":{"tool":"route_lab","arguments":next_arguments}});
     if let Some(creation) = creation {
         let capsule = creation.to_capsule();
         let parent = creation.parent_identity().map(|digest| {
@@ -768,5 +808,38 @@ mod tests {
         assert!(response(&json!({"snapshot":snapshot})).is_err());
         let huge = json!({"action":{"type":"x".repeat(MAX_REQUEST_BYTES)}});
         assert!(response(&huge).unwrap_err().contains("exceeds"));
+    }
+
+    #[test]
+    fn discovery_view_withholds_answers_preserves_mode_and_allows_explicit_study_reveal() {
+        let discovery = response(&json!({"view":"discovery"})).unwrap();
+        assert_eq!(discovery["comparison"]["status"], "discovery");
+        assert_eq!(discovery["comparison"]["revealed"], false);
+        assert!(discovery["comparison"].get("exact").is_none());
+        assert!(discovery["comparison"].get("greedy").is_none());
+        assert!(discovery["comparison"].get("proposal").is_none());
+        assert!(discovery["comparison"].get("nearestStatement").is_none());
+        assert_eq!(discovery["comparison"]["clues"]["canImprove"], true);
+        assert_eq!(
+            discovery["comparison"]["clues"]["revisitedJunctions"],
+            json!([2])
+        );
+        assert_eq!(discovery["next"]["arguments"]["view"], "discovery");
+        assert_ne!(discovery["next"]["arguments"]["action"]["type"], "improve");
+
+        // Following next keeps discovery view without leaking answers.
+        let mut cursor = response(&discovery["next"]["arguments"]).unwrap();
+        assert_eq!(cursor["comparison"]["status"], "discovery");
+        assert!(cursor["comparison"].get("exact").is_none());
+        cursor = response(
+            &json!({"snapshot":cursor["snapshot"],"view":"discovery","action":{"type":"choices"}}),
+        )
+        .unwrap();
+        assert!(cursor["choices"]["nearestStatement"].is_null());
+
+        // Switching explicitly to study reveals exact comparison without penalty.
+        let revealed = response(&json!({"snapshot":cursor["snapshot"],"view":"study"})).unwrap();
+        assert_eq!(revealed["comparison"]["status"], "feasible");
+        assert_eq!(revealed["comparison"]["exact"]["tour"]["cost"], 8);
     }
 }
