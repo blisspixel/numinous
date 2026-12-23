@@ -31,6 +31,7 @@ import re
 import subprocess
 import sys
 import tempfile
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -295,7 +296,7 @@ def main() -> int:
     except GateError as error:
         print(f"game-truth: {error}", file=sys.stderr)
         return 1
-    checks = (
+    checks: tuple[tuple[str, Callable[[], None]], ...] = (
         ("fifteen keeps its partial score", lambda: check_fifteen_partial(cli)),
         ("an abandoned bench posts no composite", lambda: check_bench_abandoned(cli)),
         (

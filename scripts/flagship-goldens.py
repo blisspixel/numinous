@@ -27,7 +27,7 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -185,7 +185,10 @@ def capture_room(
 def load_manifest() -> dict[str, Any]:
     if not MANIFEST.is_file():
         raise RuntimeError(f"missing golden manifest: {MANIFEST}")
-    return json.loads(MANIFEST.read_text(encoding="utf-8"))
+    data = json.loads(MANIFEST.read_text(encoding="utf-8"))
+    if not isinstance(data, dict):
+        raise RuntimeError(f"malformed golden manifest (expected object): {MANIFEST}")
+    return cast(dict[str, Any], data)
 
 
 def finite_metric(value: object) -> float | None:

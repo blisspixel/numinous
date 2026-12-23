@@ -9,6 +9,7 @@ is `creator-parity.py`, which CI runs against real binaries.
 from __future__ import annotations
 
 import importlib.util
+from typing import Any
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -54,7 +55,7 @@ class PlotBodyTests(unittest.TestCase):
 
 
 class GeometryTests(unittest.TestCase):
-    def response(self, width: object = 12, height: object = 4) -> dict:
+    def response(self, width: object = 12, height: object = 4) -> dict[str, Any]:
         return {
             "content": [{"text": "x(t) = cos(t)    y(t) = sin(t)\n\n\n    ##\n    ##\n\n"}],
             "structuredContent": {"width": width, "height": height},

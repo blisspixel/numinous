@@ -8,8 +8,8 @@ code to be.
 Linting is applied to all of them at once, because the whole directory is clean
 and keeping it clean costs nothing.
 
-Typing is a ratchet rather than a sweep. Thirty-six of the fifty-four scripts do
-not pass `mypy --strict` today, and retrofitting them in one pass would mean
+Typing is a ratchet rather than a sweep. Twenty-two of the sixty-two scripts do
+not pass `mypy --strict` yet, and retrofitting them in one pass would mean
 hundreds of hurried annotations and ignore comments, which buys the appearance
 of rigor and none of it. So the strict set below starts with every file that
 already passes and can only grow:
@@ -57,24 +57,38 @@ STRICT: Final[frozenset[str]] = frozenset(
         "agent-hallway.py",
         "agent-interoperability.py",
         "agent-tactile.py",
+        "am-soak.py",
+        "catalog-scorecard.py",
         "clean-machine-release.py",
+        "creator-parity.py",
+        "creator-roundtrip.py",
+        "flagship-goldens.py",
+        "game-truth.py",
         "gate_cli.py",
         "mcp-example.py",
+        "no-color.py",
         "python-quality.py",
+        "reduced-motion.py",
         "release-engagement-smoke.py",
         "run-exact-test.py",
         "sensory-platform-set.py",
+        "study-parity.py",
         "test-agent-interoperability.py",
         "test-agent-plugin.py",
         "test-am-soak.py",
         "test-catalog-scorecard.py",
         "test-clean-machine-release.py",
+        "test-creator-parity.py",
         "test-game-truth.py",
         "test-gate-cli.py",
+        "test-ignored-tests-run-somewhere.py",
         "test-no-color.py",
         "test-python-quality.py",
+        "test-reduced-motion.py",
         "test-release-engagement-smoke.py",
+        "test-run-exact-test.py",
         "test-uninstall-roundtrip.py",
+        "test-workflow-pins.py",
         "understanding-am-auditor.py",
         "understanding-am-pipeline.py",
         "understanding-source.py",

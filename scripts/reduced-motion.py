@@ -453,7 +453,7 @@ def main() -> int:
     results.append(check_show(cli))
     results.append(check_recording(cli))
     failed = [item for item in results if not item["passed"]]
-    summary = {
+    summary: dict[str, Any] = {
         "suite": "reduced-motion",
         "passed": not failed,
         "check_count": len(results),

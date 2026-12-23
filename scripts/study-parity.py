@@ -13,9 +13,16 @@ import os
 from pathlib import Path
 import subprocess
 import tempfile
+from typing import Any, cast
 
 
-def cli_call(binary, arguments, environment, *, as_json):
+def cli_call(
+    binary: Path,
+    arguments: dict[str, str],
+    environment: dict[str, str],
+    *,
+    as_json: bool,
+) -> subprocess.CompletedProcess[bytes]:
     command = [str(binary), "study", arguments["room"]]
     for key in ("locale", "depth", "block"):
         if key in arguments:
@@ -27,7 +34,9 @@ def cli_call(binary, arguments, environment, *, as_json):
     )
 
 
-def mcp_call(binary, arguments, environment):
+def mcp_call(
+    binary: Path, arguments: dict[str, str], environment: dict[str, str]
+) -> dict[str, Any]:
     messages = [
         {
             "jsonrpc": "2.0", "id": 1, "method": "initialize",
@@ -51,11 +60,13 @@ def mcp_call(binary, arguments, environment):
     assert not output.stderr, output.stderr.decode("utf-8")
     replies = [json.loads(line) for line in output.stdout.decode("utf-8").splitlines()]
     response = next(reply for reply in replies if reply.get("id") == 2)
-    assert "result" in response, response
-    return response["result"]
+    assert "result" in response and isinstance(response["result"], dict), response
+    return cast(dict[str, Any], response["result"])
 
 
-def compare(cli, mcp, arguments, environment):
+def compare(
+    cli: Path, mcp: Path, arguments: dict[str, str], environment: dict[str, str]
+) -> dict[str, Any]:
     command = cli_call(cli, arguments, environment, as_json=True)
     assert command.returncode == 0, command.stderr.decode("utf-8")
     assert not command.stderr, command.stderr.decode("utf-8")
@@ -80,7 +91,8 @@ def compare(cli, mcp, arguments, environment):
     else:
         assert not sep, (arguments, next_block)
     assert text.stdout.decode("utf-8") == mcp_body, arguments
-    return structured
+    assert isinstance(structured, dict), arguments
+    return cast(dict[str, Any], structured)
 
 
 # Rooms with an authored mathematics treatment, mirroring the core registry.
@@ -95,7 +107,7 @@ AUTHORED_MATHEMATICS_ROOMS = [
 ]
 
 
-def run(cli, mcp):
+def run(cli: Path, mcp: Path) -> None:
     cases = [
         {"room": "lissajous"},
         {"room": "lissajous", "locale": "ja"},
@@ -111,7 +123,7 @@ def run(cli, mcp):
         names = ("JOURNEY", "SCORES", "CAIRN", "JOURNAL", "PREFERENCES")
         for name in names:
             environment[f"NUMINOUS_{name}"] = str(state / name.lower())
-        outputs = []
+        outputs: list[dict[str, Any]] = []
         for arguments in cases:
             outputs.append(compare(cli, mcp, arguments, environment))
             assert not state.exists(), "a study call created player state"

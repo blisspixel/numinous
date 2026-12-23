@@ -272,7 +272,7 @@ def main() -> int:
         )
 
     failed = [c for c in checks if not c["passed"]]
-    summary = {
+    summary: dict[str, Any] = {
         "suite": "am-soak",
         "passed": not failed,
         "check_count": len(checks),
