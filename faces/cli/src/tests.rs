@@ -7510,3 +7510,56 @@ fn cli_wave4_workbenches_report_and_fail_closed() {
     assert!(super::score_report("times-tables", 120, 0, 0, None, "tempo:9.0", true).is_err());
     assert!(super::score_report("times-tables", 400, 0, 0, None, "original", true).is_err());
 }
+
+#[test]
+fn workbenches_bound_inputs_and_sanitize_control_chars_in_errors() {
+    let m_err = super::matrix_report(2, "1,\x1b[31mbad", None, None, None, true)
+        .expect_err("invalid float");
+    assert!(!m_err.contains('\x1b'));
+    assert!(m_err.contains("bad"));
+
+    let s_err = super::matrix_report(2, "1,0,0,1", None, None, Some("\x1b[2Jbad"), true)
+        .expect_err("bad stability");
+    assert!(!s_err.contains('\x1b'));
+
+    let too_many_entries = vec!["1"; 20].join(",");
+    assert!(super::matrix_report(3, &too_many_entries, None, None, None, true).is_err());
+
+    let c_err = super::conjecture_report("\x1b[31mbad", "1,2", true).expect_err("bad family");
+    assert!(!c_err.contains('\x1b'));
+
+    let too_many_speeds = (1..=30)
+        .map(|v| v.to_string())
+        .collect::<Vec<_>>()
+        .join(",");
+    assert!(super::conjecture_report("lonely-runner", &too_many_speeds, true).is_err());
+
+    let too_many_coeffs = vec!["1"; 80].join(",");
+    assert!(super::conjecture_report("littlewood", &too_many_coeffs, true).is_err());
+
+    let sc_err = super::score_report(
+        "times-tables",
+        120,
+        0,
+        0,
+        Some("\x1b[31mbad"),
+        "original",
+        true,
+    )
+    .expect_err("bad fixture");
+    assert!(!sc_err.contains('\x1b'));
+
+    let p_err = super::score_report("times-tables", 120, 0, 0, None, "\x1b[31mbad", true)
+        .expect_err("pace");
+    assert!(!p_err.contains('\x1b'));
+}
+
+#[test]
+fn gallery_refuses_invalid_dimensions_before_creating_directory() {
+    let dir = std::env::temp_dir().join(format!("numinous-gallery-guard-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(super::gallery(&dir, 0, 64).is_err());
+    assert!(!dir.exists());
+    assert!(super::gallery(&dir, 99_999, 64).is_err());
+    assert!(!dir.exists());
+}

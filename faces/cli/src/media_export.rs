@@ -6,7 +6,9 @@ use std::path::Path;
 
 use numinous_core::{Raster, Surface, all_rooms, draw_text};
 
-use super::render_input::{RoomRenderInput, validate_render_request, visible_status};
+use super::render_input::{
+    RoomRenderInput, validate_render_dimensions, validate_render_request, visible_status,
+};
 use super::{
     SonifyLayer, accepted_inputs, find_room_with_variation, not_found_message, render_guidance,
     terminal_safe_path,
@@ -501,6 +503,7 @@ pub(super) fn write_wav(
 
 /// Render every room to `<dir>/<id>.png`, returning a status message.
 pub(super) fn gallery(dir: &Path, width: usize, height: usize) -> Result<String, String> {
+    validate_render_dimensions(width, height)?;
     std::fs::create_dir_all(dir)
         .map_err(|e| format!("could not create {}: {e}", terminal_safe_path(dir)))?;
     let mut count = 0usize;

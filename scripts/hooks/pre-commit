@@ -54,7 +54,7 @@ bash scripts/check-style.sh
 # Rust file that breaks the build cannot skip the gate. quotePath-off and NUL
 # delimiting keep non-ASCII paths readable to grep.
 if git -c core.quotePath=false diff --cached --name-only --diff-filter=ACMRD -z \
-    | grep -zqE '\.rs$|(^|/)Cargo\.(toml|lock)$|\.wgsl$'; then
+    | grep -zqE '\.rs$|(^|/)Cargo\.(toml|lock)$|\.wgsl$|^(clippy|rust-toolchain)\.toml$'; then
   echo "== fmt =="
   cargo fmt --all --check
   echo "== clippy =="

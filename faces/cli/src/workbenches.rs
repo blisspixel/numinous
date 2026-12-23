@@ -1,6 +1,6 @@
 //! CLI mathematical oracle, matrix, conjecture, patch, and gesture-score reports.
 
-use super::to_pretty;
+use super::{terminal_safe, to_pretty};
 
 /// Verify all consolidated mathematical oracles against live core code.
 pub(super) fn oracles_report(as_json: bool) -> Result<String, String> {
@@ -69,11 +69,21 @@ pub(super) fn matrix_report(
     pred_stability: Option<&str>,
     as_json: bool,
 ) -> Result<String, String> {
-    let entries: Vec<f64> = raw_entries
+    let raw_tokens: Vec<&str> = raw_entries
         .split(',')
         .map(str::trim)
         .filter(|s| !s.is_empty())
-        .map(|s| s.parse::<f64>().map_err(|_| format!("invalid float '{s}'")))
+        .take(10)
+        .collect();
+    if raw_tokens.len() > 9 {
+        return Err("matrix expects at most 9 entries (2x2 or 3x3)".to_string());
+    }
+    let entries: Vec<f64> = raw_tokens
+        .into_iter()
+        .map(|s| {
+            s.parse::<f64>()
+                .map_err(|_| format!("invalid float '{}'", terminal_safe(s)))
+        })
         .collect::<Result<_, _>>()?;
     if pred_trace.is_some_and(|v| !v.is_finite()) || pred_det.is_some_and(|v| !v.is_finite()) {
         return Err("predicted trace and determinant must be finite".to_string());
@@ -81,10 +91,12 @@ pub(super) fn matrix_report(
     let spec = numinous_core::MatrixSpec::from_row_major(dim, &entries)?;
     let analysis = numinous_core::analyze_matrix(&spec)?;
     let stab = pred_stability.and_then(numinous_core::StabilityKind::parse);
-    if pred_stability.is_some() && stab.is_none() {
+    if let Some(raw_stability) = pred_stability
+        && stab.is_none()
+    {
         return Err(format!(
             "unknown stability regime '{}'",
-            pred_stability.unwrap_or_default()
+            terminal_safe(raw_stability)
         ));
     }
     let grade = if pred_trace.is_some() || pred_det.is_some() || stab.is_some() {
@@ -140,13 +152,17 @@ pub(super) fn conjecture_report(
 ) -> Result<String, String> {
     match family {
         "lonely-runner" => {
-            let speeds: Vec<u64> = input
+            let raw_tokens: Vec<&str> = input
                 .split(',')
                 .map(str::trim)
                 .filter(|s| !s.is_empty())
+                .take(numinous_core::MAX_LONELY_RUNNERS + 1)
+                .collect();
+            let speeds: Vec<u64> = raw_tokens
+                .into_iter()
                 .map(|s| {
                     s.parse::<u64>()
-                        .map_err(|_| format!("invalid integer speed '{s}'"))
+                        .map_err(|_| format!("invalid integer speed '{}'", terminal_safe(s)))
                 })
                 .collect::<Result<_, _>>()?;
             let eval = numinous_core::evaluate_lonely_runner(&speeds)?;
@@ -180,13 +196,17 @@ pub(super) fn conjecture_report(
             }
         }
         "littlewood" => {
-            let coeffs: Vec<i8> = input
+            let raw_tokens: Vec<&str> = input
                 .split(',')
                 .map(str::trim)
                 .filter(|s| !s.is_empty())
+                .take(numinous_core::MAX_LITTLEWOOD_LEN + 1)
+                .collect();
+            let coeffs: Vec<i8> = raw_tokens
+                .into_iter()
                 .map(|s| {
                     s.parse::<i8>()
-                        .map_err(|_| format!("invalid coefficient '{s}'"))
+                        .map_err(|_| format!("invalid coefficient '{}'", terminal_safe(s)))
                 })
                 .collect::<Result<_, _>>()?;
             let eval = numinous_core::evaluate_littlewood(&coeffs)?;
@@ -218,7 +238,10 @@ pub(super) fn conjecture_report(
                 ))
             }
         }
-        other => Err(format!("unknown conjecture family '{other}'")),
+        other => Err(format!(
+            "unknown conjecture family '{}'",
+            terminal_safe(other)
+        )),
     }
 }
 
@@ -283,16 +306,19 @@ fn parse_timeline_pacing(raw: &str) -> Result<numinous_core::TimelinePacing, Str
         return Ok(numinous_core::TimelinePacing::Even);
     }
     if let Some(rest) = trimmed.strip_prefix("tempo:") {
-        let factor: f64 = rest
-            .trim()
-            .parse()
-            .map_err(|_| format!("invalid tempo factor '{rest}'; expected finite 0.25..=4.0"))?;
+        let factor: f64 = rest.trim().parse().map_err(|_| {
+            format!(
+                "invalid tempo factor '{}'; expected finite 0.25..=4.0",
+                terminal_safe(rest)
+            )
+        })?;
         let pacing = numinous_core::TimelinePacing::Tempo(factor);
         pacing.label()?;
         return Ok(pacing);
     }
     Err(format!(
-        "unknown pacing '{trimmed}'; expected original, even, or tempo:<factor>"
+        "unknown pacing '{}'; expected original, even, or tempo:<factor>",
+        terminal_safe(trimmed)
     ))
 }
 
@@ -315,7 +341,8 @@ pub(super) fn score_report(
         }
         Some(other) => {
             return Err(format!(
-                "unknown fixture '{other}'; supported fixtures: times-tables"
+                "unknown fixture '{}'; supported fixtures: times-tables",
+                terminal_safe(other)
             ));
         }
         None => {
