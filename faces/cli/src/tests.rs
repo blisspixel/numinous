@@ -7428,6 +7428,8 @@ fn cli_wave4_workbenches_report_and_fail_closed() {
     assert_eq!(mv["dim"], 2);
     assert!((mv["trace"].as_f64().unwrap() - 2.0).abs() < 1e-12);
     assert!(super::matrix_report(2, "nan,0,0,1", None, None, None, true).is_err());
+    assert!(super::matrix_report(2, "1,0,0,1", Some(f64::NAN), None, None, true).is_err());
+    assert!(super::matrix_report(2, "1,0,0,1", None, None, Some("bogus"), true).is_err());
 
     let c_json = super::conjecture_report("lonely-runner", "1,2,3", true).expect("conjecture");
     let cv: serde_json::Value = serde_json::from_str(&c_json).unwrap();

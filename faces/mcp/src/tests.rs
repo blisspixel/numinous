@@ -11990,4 +11990,45 @@ fn wave4_new_workbench_mcp_tools_validate_and_emit_verbatim_next() {
         )["result"]["isError"],
         true
     );
+
+    // Wave 6 hardening regressions: direct handlers reject overflowing u16/multi-char/bad predictions
+    // and Lonely Runner at MAX_LONELY_SPEED still emits a non-colliding replayable Next.
+    let edge_conj = crate::conjecture_tools::tool(&json!({
+        "family": "lonely-runner",
+        "speeds": [1, numinous_core::MAX_LONELY_SPEED, numinous_core::MAX_LONELY_SPEED - 1]
+    }));
+    assert_eq!(edge_conj["isError"], false, "{edge_conj}");
+    let next_conj = &edge_conj["structuredContent"]["next"]["arguments"];
+    assert_eq!(
+        call("conjecture", next_conj.clone())["result"]["isError"],
+        false
+    );
+
+    assert_eq!(
+        crate::score_tools::tool(&json!({"room": "times-tables", "total_frames": 99_999}))["isError"],
+        true
+    );
+    assert_eq!(
+        crate::score_tools::tool(&json!({
+            "room": "times-tables",
+            "events": [{"frame": 0, "kind": "key", "ch": "abc"}]
+        }))["isError"],
+        true
+    );
+    assert_eq!(
+        crate::matrix_tools::tool(&json!({
+            "dim": 2,
+            "entries": [1.0, 0.0, 0.0, 1.0],
+            "width": 8
+        }))["isError"],
+        true
+    );
+    assert_eq!(
+        crate::matrix_tools::tool(&json!({
+            "dim": 2,
+            "entries": [1.0, 0.0, 0.0, 1.0],
+            "predicted_stability": "unknown_regime"
+        }))["isError"],
+        true
+    );
 }

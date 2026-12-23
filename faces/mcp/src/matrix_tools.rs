@@ -92,10 +92,19 @@ pub(super) fn catalog_entry() -> Value {
 }
 
 pub(super) fn tool(args: &Value) -> Value {
-    let dim = args.get("dim").and_then(Value::as_u64).unwrap_or(2) as usize;
+    let dim = match args.get("dim") {
+        None => 2,
+        Some(v) => match v.as_u64().and_then(|n| usize::try_from(n).ok()) {
+            Some(d) => d,
+            None => return tool_error("Matrix 'dim' must be 2 or 3."),
+        },
+    };
     let Some(raw_entries) = args.get("entries").and_then(Value::as_array) else {
         return tool_error("Missing required array argument 'entries'.");
     };
+    if raw_entries.len() > 9 {
+        return tool_error("Matrix 'entries' accepts at most 9 numbers.");
+    }
     let mut entries = Vec::with_capacity(raw_entries.len());
     for item in raw_entries {
         let Some(num) = item.as_f64().filter(|v| v.is_finite()) else {
@@ -111,17 +120,44 @@ pub(super) fn tool(args: &Value) -> Value {
         Ok(analysis) => analysis,
         Err(err) => return tool_error(&err),
     };
-    let width = args.get("width").and_then(Value::as_u64).unwrap_or(56) as usize;
-    let height = args.get("height").and_then(Value::as_u64).unwrap_or(24) as usize;
+    let width = match args.get("width") {
+        None => 56,
+        Some(v) => match v.as_u64().and_then(|n| usize::try_from(n).ok()) {
+            Some(w) if (24..=160).contains(&w) => w,
+            _ => return tool_error("Matrix canvas width must be an integer in 24..=160."),
+        },
+    };
+    let height = match args.get("height") {
+        None => 24,
+        Some(v) => match v.as_u64().and_then(|n| usize::try_from(n).ok()) {
+            Some(h) if (12..=80).contains(&h) => h,
+            _ => return tool_error("Matrix canvas height must be an integer in 12..=80."),
+        },
+    };
     let ascii = render_matrix_ascii(&analysis, width, height);
     let sound = matrix_sound(&analysis);
 
-    let pred_trace = args.get("predicted_trace").and_then(Value::as_f64);
-    let pred_det = args.get("predicted_det").and_then(Value::as_f64);
-    let pred_stab = args
-        .get("predicted_stability")
-        .and_then(Value::as_str)
-        .and_then(StabilityKind::parse);
+    let pred_trace = match args.get("predicted_trace") {
+        None => None,
+        Some(v) => match v.as_f64().filter(|n| n.is_finite()) {
+            Some(n) => Some(n),
+            None => return tool_error("'predicted_trace' must be a finite number."),
+        },
+    };
+    let pred_det = match args.get("predicted_det") {
+        None => None,
+        Some(v) => match v.as_f64().filter(|n| n.is_finite()) {
+            Some(n) => Some(n),
+            None => return tool_error("'predicted_det' must be a finite number."),
+        },
+    };
+    let pred_stab = match args.get("predicted_stability") {
+        None => None,
+        Some(v) => match v.as_str().and_then(StabilityKind::parse) {
+            Some(s) => Some(s),
+            None => return tool_error("Unknown 'predicted_stability' value."),
+        },
+    };
     let grade = if pred_trace.is_some() || pred_det.is_some() || pred_stab.is_some() {
         Some(grade_matrix_prediction(
             &analysis, pred_trace, pred_det, pred_stab,

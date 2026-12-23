@@ -4052,6 +4052,9 @@ fn matrix_report(
         .filter(|s| !s.is_empty())
         .map(|s| s.parse::<f64>().map_err(|_| format!("invalid float '{s}'")))
         .collect::<Result<_, _>>()?;
+    if pred_trace.is_some_and(|v| !v.is_finite()) || pred_det.is_some_and(|v| !v.is_finite()) {
+        return Err("predicted trace and determinant must be finite".to_string());
+    }
     let spec = numinous_core::MatrixSpec::from_row_major(dim, &entries)?;
     let analysis = numinous_core::analyze_matrix(&spec)?;
     let stab = pred_stability.and_then(numinous_core::StabilityKind::parse);

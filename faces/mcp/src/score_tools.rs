@@ -86,6 +86,12 @@ fn parse_events(raw: Option<&Value>) -> Result<Vec<ScoreEvent>, String> {
     let Some(items) = raw.and_then(Value::as_array) else {
         return Ok(Vec::new());
     };
+    if items.len() > numinous_core::MAX_SCORE_EVENTS {
+        return Err(format!(
+            "gesture score accepts at most {} events",
+            numinous_core::MAX_SCORE_EVENTS
+        ));
+    }
     let mut events = Vec::with_capacity(items.len());
     for item in items {
         let Some(obj) = item.as_object() else {
@@ -122,11 +128,15 @@ fn parse_events(raw: Option<&Value>) -> Result<Vec<ScoreEvent>, String> {
             }
             "cancel" => RoomInput::PointerCancel,
             "key" => {
-                let ch = obj
+                let raw_ch = obj
                     .get("ch")
                     .and_then(Value::as_str)
-                    .and_then(|s| s.chars().next())
                     .ok_or("key event missing ch")?;
+                let mut chars = raw_ch.chars();
+                let ch = match (chars.next(), chars.next()) {
+                    (Some(c), None) => c,
+                    _ => return Err("key event ch must be a single character".to_string()),
+                };
                 RoomInput::Key { ch }
             }
             other => return Err(format!("unknown event kind '{other}'")),
@@ -136,21 +146,52 @@ fn parse_events(raw: Option<&Value>) -> Result<Vec<ScoreEvent>, String> {
     Ok(events)
 }
 
+fn parse_opt_u16(args: &Value, field: &str, default: Option<u16>) -> Result<Option<u16>, String> {
+    match args.get(field) {
+        None => Ok(default),
+        Some(v) => v
+            .as_u64()
+            .and_then(|n| u16::try_from(n).ok())
+            .map(Some)
+            .ok_or_else(|| format!("'{field}' must be an unsigned 16-bit integer")),
+    }
+}
+
+fn parse_opt_usize(args: &Value, field: &str, default: usize) -> Result<usize, String> {
+    match args.get(field) {
+        None => Ok(default),
+        Some(v) => v
+            .as_u64()
+            .and_then(|n| usize::try_from(n).ok())
+            .ok_or_else(|| format!("'{field}' must be an unsigned integer")),
+    }
+}
+
 pub(super) fn tool(args: &Value) -> Value {
     let Some(room) = args.get("room").and_then(Value::as_str) else {
         return tool_error("Missing required string argument 'room'.");
     };
-    let variation = args.get("variation").and_then(Value::as_u64).unwrap_or(0);
-    let total_frames = args
-        .get("total_frames")
-        .and_then(Value::as_u64)
-        .and_then(|v| u16::try_from(v).ok())
-        .unwrap_or(120);
-    let frame = args
-        .get("frame")
-        .and_then(Value::as_u64)
-        .and_then(|v| u16::try_from(v).ok())
-        .unwrap_or(0);
+    let variation = match args.get("variation") {
+        None => 0,
+        Some(v) => match v.as_u64() {
+            Some(n) => n,
+            None => return tool_error("'variation' must be an unsigned integer."),
+        },
+    };
+    let total_frames = match parse_opt_u16(args, "total_frames", Some(120)) {
+        Ok(Some(n)) => n,
+        Ok(None) => 120,
+        Err(err) => return tool_error(&err),
+    };
+    let frame = match parse_opt_u16(args, "frame", Some(0)) {
+        Ok(Some(n)) => n,
+        Ok(None) => 0,
+        Err(err) => return tool_error(&err),
+    };
+    let split_frame = match parse_opt_u16(args, "split_frame", None) {
+        Ok(s) => s,
+        Err(err) => return tool_error(&err),
+    };
     let events = match parse_events(args.get("events")) {
         Ok(ev) => ev,
         Err(err) => return tool_error(&err),
@@ -168,11 +209,7 @@ pub(super) fn tool(args: &Value) -> Value {
         .and_then(Value::as_str)
         .map(str::to_string);
 
-    let score = if let Some(split) = args
-        .get("split_frame")
-        .and_then(Value::as_u64)
-        .and_then(|v| u16::try_from(v).ok())
-    {
+    let score = if let Some(split) = split_frame {
         let base_events: Vec<ScoreEvent> = events
             .iter()
             .filter(|e| e.frame <= split)
@@ -204,8 +241,14 @@ pub(super) fn tool(args: &Value) -> Value {
         }
     };
 
-    let width = args.get("width").and_then(Value::as_u64).unwrap_or(64) as usize;
-    let height = args.get("height").and_then(Value::as_u64).unwrap_or(24) as usize;
+    let width = match parse_opt_usize(args, "width", 64) {
+        Ok(w) => w,
+        Err(err) => return tool_error(&err),
+    };
+    let height = match parse_opt_usize(args, "height", 24) {
+        Ok(h) => h,
+        Err(err) => return tool_error(&err),
+    };
     let rendered = match score.render_frame(frame, width, height) {
         Ok(r) => r,
         Err(err) => return tool_error(&err),

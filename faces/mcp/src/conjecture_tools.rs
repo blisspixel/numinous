@@ -74,6 +74,12 @@ pub(super) fn tool(args: &Value) -> Value {
             let Some(raw) = args.get("speeds").and_then(Value::as_array) else {
                 return tool_error("lonely-runner requires integer array 'speeds'.");
             };
+            if raw.len() > numinous_core::MAX_LONELY_RUNNERS {
+                return tool_error(&format!(
+                    "lonely-runner accepts at most {} speeds.",
+                    numinous_core::MAX_LONELY_RUNNERS
+                ));
+            }
             let mut speeds = Vec::with_capacity(raw.len());
             for v in raw {
                 let Some(s) = v.as_u64() else {
@@ -86,16 +92,14 @@ pub(super) fn tool(args: &Value) -> Value {
                 Err(err) => return tool_error(&err),
             };
             let mut alt_speeds = eval.speeds.clone();
-            if let Some(last_pos) = alt_speeds.len().checked_sub(1)
-                && alt_speeds[last_pos] < numinous_core::MAX_LONELY_SPEED
-            {
-                let mut next_last = alt_speeds[last_pos] + 1;
-                while alt_speeds[..last_pos].contains(&next_last)
-                    && next_last < numinous_core::MAX_LONELY_SPEED
-                {
-                    next_last += 1;
+            if let Some(last_pos) = alt_speeds.len().checked_sub(1) {
+                let cur = alt_speeds[last_pos];
+                let replacement = ((cur + 1)..=numinous_core::MAX_LONELY_SPEED)
+                    .chain((1..cur).rev())
+                    .find(|candidate| !alt_speeds[..last_pos].contains(candidate));
+                if let Some(next_last) = replacement {
+                    alt_speeds[last_pos] = next_last;
                 }
-                alt_speeds[last_pos] = next_last;
             }
             let text = format!(
                 "Lonely Runner ({} runners) | min_sep={:.6} vs 1/{}={:.6} | holds={} | scope={} | digest={}\n\n{}",
@@ -138,6 +142,12 @@ pub(super) fn tool(args: &Value) -> Value {
             let Some(raw) = args.get("coeffs").and_then(Value::as_array) else {
                 return tool_error("littlewood requires integer array 'coeffs' of -1 or 1.");
             };
+            if raw.len() > numinous_core::MAX_LITTLEWOOD_LEN {
+                return tool_error(&format!(
+                    "littlewood accepts at most {} coefficients.",
+                    numinous_core::MAX_LITTLEWOOD_LEN
+                ));
+            }
             let mut coeffs = Vec::with_capacity(raw.len());
             for v in raw {
                 let Some(n) = v.as_i64() else {
