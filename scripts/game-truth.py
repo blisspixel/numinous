@@ -130,14 +130,14 @@ def check_bomb_charges_no_wire_for_junk(cli: Path) -> None:
     seed = ["gauntlet", "--seed", "11"]
     # Learn the fixed seed's code by losing once: five wrong wires reveal it.
     with tempfile.TemporaryDirectory(prefix="numinous-game-truth-") as raw:
-        lost = run_game(cli, Path(raw), seed, "0\nA\nA\n" + "0000\n" * 5)
+        lost = run_game(cli, Path(raw), seed, "\nA\nA\n" + "0000\n" * 5)
         code = parse_bomb_code(lost.stdout)
     # Two runs identical through stage three; the noisy one asks for help and
     # mistypes twice before the same first real guess.
     with tempfile.TemporaryDirectory(prefix="numinous-game-truth-") as raw:
-        clean = run_game(cli, Path(raw), seed, f"0\nA\nA\n{code}\n")
+        clean = run_game(cli, Path(raw), seed, f"\nA\nA\n{code}\n")
     with tempfile.TemporaryDirectory(prefix="numinous-game-truth-") as raw:
-        noisy = run_game(cli, Path(raw), seed, f"0\nA\nA\n?\nabc\n12\n{code}\n")
+        noisy = run_game(cli, Path(raw), seed, f"\nA\nA\n?\nabc\n12\n{code}\n")
     clean_total = parse_total(clean.stdout)
     noisy_total = parse_total(noisy.stdout)
     if clean_total != noisy_total:
