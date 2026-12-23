@@ -479,7 +479,7 @@ fn modern_tool_catalog_is_cacheable_deterministic_and_explicitly_2020_12() {
     assert_eq!(result["ttlMs"], super::TOOLS_CACHE_TTL_MS);
     assert_eq!(result["cacheScope"], "public");
     let tools = result["tools"].as_array().expect("tool array");
-    assert_eq!(tools.len(), 44);
+    assert_eq!(tools.len(), 47);
     assert!(
         tools
             .iter()
@@ -831,7 +831,7 @@ fn tools_list_has_the_expected_tools() {
     let tools = resp["result"]["tools"]
         .as_array()
         .expect("tools is an array");
-    assert_eq!(tools.len(), 44);
+    assert_eq!(tools.len(), 47);
     assert!(
         tools
             .iter()
@@ -867,6 +867,9 @@ fn tools_list_has_the_expected_tools() {
     assert!(names.contains(&"erase_journal"));
     assert!(names.contains(&"project"));
     assert!(names.contains(&"workspace"));
+    assert!(names.contains(&"matrix_lab"));
+    assert!(names.contains(&"conjecture"));
+    assert!(names.contains(&"gesture_score"));
     let save_creation = tools
         .iter()
         .find(|tool| tool["name"] == "save_creation")
@@ -1201,7 +1204,7 @@ fn every_declared_tool_has_one_exhaustive_viewer_policy() {
         }
     }
     assert_eq!(public, numinous_broadcast::ALL_PUBLIC_TOOLS.len());
-    assert_eq!(private, 19);
+    assert_eq!(private, 22);
     assert_eq!(
         super::viewer_policy("study_room"),
         Some(super::ViewerPolicy::Private)
@@ -11906,4 +11909,85 @@ fn wave3_first_contact_profile_is_compact_private_and_dead_end_free() {
         }
     }
     let _ = std::fs::remove_file(&journey);
+}
+
+#[test]
+fn wave4_new_workbench_mcp_tools_validate_and_emit_verbatim_next() {
+    for (tool, args) in [
+        (
+            "matrix_lab",
+            json!({"dim": 2, "entries": [1.0, 1.5, 0.0, 1.0], "predicted_trace": 2.0}),
+        ),
+        (
+            "conjecture",
+            json!({"family": "lonely-runner", "speeds": [1, 2, 3]}),
+        ),
+        (
+            "conjecture",
+            json!({"family": "littlewood", "coeffs": [1, 1, 1, 1, 1, -1, -1, 1, 1, -1, 1, -1, 1]}),
+        ),
+        (
+            "gesture_score",
+            json!({
+                "room": "times-tables",
+                "total_frames": 120,
+                "frame": 15,
+                "split_frame": 10,
+                "title": "Wave four solo",
+                "author": "a visitor",
+                "events": [
+                    {"frame": 0, "kind": "down", "x": 0.25, "y": 0.3, "t": 0.1},
+                    {"frame": 20, "kind": "move", "x": 0.75, "y": 0.7, "t": 0.5}
+                ]
+            }),
+        ),
+    ] {
+        let reply = call(tool, args.clone());
+        assert_eq!(reply["result"]["isError"], false, "{tool} {args}: {reply}");
+        let text = reply["result"]["content"][0]["text"]
+            .as_str()
+            .expect("text");
+        let next = &reply["result"]["structuredContent"]["next"];
+        let next_tool = next["tool"].as_str().expect("next tool");
+        let next_args = &next["arguments"];
+        let expected_line = format!(
+            "Next: {next_tool} {}",
+            serde_json::to_string(next_args).unwrap()
+        );
+        assert!(
+            text.lines().any(|l| l == expected_line),
+            "{tool} missing {expected_line}"
+        );
+        let replayed = call(next_tool, next_args.clone());
+        assert_eq!(
+            replayed["result"]["isError"], false,
+            "{expected_line} failed: {replayed}"
+        );
+    }
+
+    assert_eq!(
+        call("matrix_lab", json!({"dim": 2, "entries": [1.0]}))["result"]["isError"],
+        true
+    );
+    assert_eq!(
+        call(
+            "matrix_lab",
+            json!({"dim": 2, "entries": [1.0, 2.0, 3.0, 4.0], "width": 8})
+        )["result"]["isError"],
+        true
+    );
+    assert_eq!(
+        call(
+            "conjecture",
+            json!({"family": "lonely-runner", "speeds": [1]})
+        )["result"]["isError"],
+        true
+    );
+    assert_eq!(
+        call(
+            "gesture_score",
+            json!({"room": "times-tables", "total_frames": 301})
+        )["result"]["isError"],
+        true
+    );
 }

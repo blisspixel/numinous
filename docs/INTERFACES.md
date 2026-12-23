@@ -391,7 +391,7 @@ This section covers the *mechanism* (the UX of the tool surface). The *spirit*, 
 - **Current protocol surface:** modern clients use `server/discover`,
   `tools/list`, and `tools/call` over stdio with version and client capability
   metadata on every request. Legacy 2025-11-25 and 2025-06-18 clients retain
-  `initialize`, `tools/list`, `tools/call`, and `ping`. The 44 tools include
+  `initialize`, `tools/list`, `tools/call`, and `ping`. The 47 tools include
   `list_rooms`, `watch_show`, `describe_room`, `play_room`, `listen_room`, `reveal_room`,
   `challenge`, `predict`, `list_sims`, `run_sim`, `pleccative`, `plot_expression`,
   `sing_expression`, `save_creation`, `open_creation`, `fork_creation`, `route_lab`,

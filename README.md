@@ -36,7 +36,7 @@ Point an MCP client at the installed server:
 ```
 
 Call `list_rooms` with `{"response_mode":"compact"}` to touch Times Tables,
-walk the Strange Loop, or wander by wing across 44 MCP tools (ASCII by default,
+walk the Strange Loop, or wander by wing across 47 MCP tools (ASCII by default,
 with opt-in `image: true` PNG and `audio: true` WAV where supported). For the
 same opening score as the App, call `watch_show` with `{"show":"overture"}`
 and follow its cues at your own pace. [Packaged play reference](plugins/numinous/skills/play-numinous/SKILL.md) · [Example MCP session](https://github.com/blisspixel/numinous/blob/main/docs/MCP_EXAMPLE.md)
@@ -92,7 +92,7 @@ first. The [player's manual](https://github.com/blisspixel/numinous/blob/main/do
 
 ## Current state
 
-**0.5.0-alpha.27** is a playable alpha with 365 catalog rooms, 44 MCP tools,
+**0.5.0-alpha.27** is a playable alpha with 365 catalog rooms, 47 MCP tools,
 and 24 verified core mathematical oracles. Sensory Alpha is
 active. Understanding Alpha's qualifying study remains open.
 [Roadmap](https://github.com/blisspixel/numinous/blob/main/docs/ROADMAP.md#now) · [Changelog](https://github.com/blisspixel/numinous/blob/main/CHANGELOG.md) · [Verification](VERIFY.md)

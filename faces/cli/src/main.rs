@@ -15,7 +15,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command as ProcessCommand, ExitCode, Stdio};
 use std::time::Duration;
 
-use clap::{CommandFactory, Parser, Subcommand, ValueEnum};
+use clap::{Args, CommandFactory, Parser, Subcommand, ValueEnum};
 use numinous_core::{
     CUT_LEVELS, Canvas, Journey, PlotRequest, Raster, Room, RoomMeta, Surface, all_rooms,
     draw_text, hidden_room_by_id, room_by_id,
@@ -119,6 +119,14 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
+    /// Analyze a 2x2 or 3x3 linear matrix operator (trace, det, eigenvalues, SVD, stability).
+    Matrix(Box<MatrixArgs>),
+    /// Evaluate bounded candidate inputs against lonely-runner or littlewood conjectures.
+    Conjecture(Box<ConjectureArgs>),
+    /// Evaluate a deterministic two-node Studio signal patch between rooms.
+    Patch(Box<PatchArgs>),
+    /// Replay a deterministic 5-second clock-locked gesture performance capsule.
+    Score(Box<ScoreArgs>),
     /// Show the accessibility switches and which of them are on right now.
     Access {
         /// Look up measured flashing in the automatic tour of one catalog room.
@@ -818,6 +826,88 @@ enum RadioCommand {
     },
 }
 
+#[derive(Args)]
+struct MatrixArgs {
+    /// Dimension: 2 or 3.
+    #[arg(long, default_value_t = 2)]
+    dim: usize,
+    /// Comma-separated finite real row-major entries.
+    #[arg(long, default_value = "1,0.5,0,1")]
+    entries: String,
+    /// Optional predicted trace to grade.
+    #[arg(long)]
+    pred_trace: Option<f64>,
+    /// Optional predicted determinant to grade.
+    #[arg(long)]
+    pred_det: Option<f64>,
+    /// Optional predicted stability regime.
+    #[arg(long)]
+    pred_stability: Option<String>,
+    /// Emit structured JSON.
+    #[arg(long)]
+    json: bool,
+}
+
+#[derive(Args)]
+struct ConjectureArgs {
+    /// Conjecture family: lonely-runner or littlewood.
+    #[arg(long, default_value = "lonely-runner")]
+    family: String,
+    /// Comma-separated integers (speeds for lonely-runner, +-1 coeffs for littlewood).
+    #[arg(long, default_value = "1,2,3")]
+    input: String,
+    /// Emit structured JSON.
+    #[arg(long)]
+    json: bool,
+}
+
+#[derive(Args)]
+struct PatchArgs {
+    /// Source room with numeric_readouts.
+    #[arg(long, default_value = "hot-spots-eigenmode")]
+    source: String,
+    /// Target room driven by scaled phase.
+    #[arg(long, default_value = "times-tables")]
+    target: String,
+    /// Affine gain.
+    #[arg(long, default_value_t = 0.45)]
+    gain: f64,
+    /// Affine bias.
+    #[arg(long, default_value_t = 0.1)]
+    bias: f64,
+    /// Number of frames (1..=120).
+    #[arg(long, default_value_t = 24)]
+    frames: usize,
+    /// Canvas width (16..=160).
+    #[arg(long, default_value_t = 56)]
+    width: usize,
+    /// Canvas height (8..=64).
+    #[arg(long, default_value_t = 24)]
+    height: usize,
+    /// Emit structured JSON.
+    #[arg(long)]
+    json: bool,
+}
+
+#[derive(Args)]
+struct ScoreArgs {
+    /// Catalog room id.
+    #[arg(long, default_value = "times-tables")]
+    room: String,
+    /// Total frames at 60 FPS (1..=300).
+    #[arg(long, default_value_t = 120)]
+    frames: u16,
+    /// Zero-based frame to render (default 0).
+    #[arg(long, default_value_t = 0)]
+    frame: u16,
+    /// Per-visit variation seed.
+    #[arg(long, default_value_t = 0)]
+    variation: u64,
+    /// Emit structured JSON.
+    #[arg(long)]
+    json: bool,
+}
+
 #[derive(Subcommand)]
 enum ProjectCommand {
     /// Keep an authored route capsule and its question in the project chain.
@@ -964,6 +1054,10 @@ fn cli_main() -> ExitCode {
             command @ (Command::Settings { .. }
             | Command::Completion { .. }
             | Command::Oracles { .. }
+            | Command::Matrix(_)
+            | Command::Conjecture(_)
+            | Command::Patch(_)
+            | Command::Score(_)
             | Command::Sunflower(_)),
         ) => {
             return run(command, &mut Journey::default());
@@ -1935,6 +2029,32 @@ fn run(command: Command, journey: &mut Journey) -> ExitCode {
         )),
         Command::Pleccative(args) => emit(pleccative::report(*args, color_allowed())),
         Command::Oracles { json } => emit(oracles_report(json)),
+        Command::Matrix(args) => emit(matrix_report(
+            args.dim,
+            &args.entries,
+            args.pred_trace,
+            args.pred_det,
+            args.pred_stability.as_deref(),
+            args.json,
+        )),
+        Command::Conjecture(args) => emit(conjecture_report(&args.family, &args.input, args.json)),
+        Command::Patch(args) => emit(patch_report(
+            &args.source,
+            &args.target,
+            args.gain,
+            args.bias,
+            args.frames,
+            args.width,
+            args.height,
+            args.json,
+        )),
+        Command::Score(args) => emit(score_report(
+            &args.room,
+            args.frames,
+            args.frame,
+            args.variation,
+            args.json,
+        )),
         Command::Completion { shell } => {
             print!(
                 "{}",
@@ -3880,17 +4000,304 @@ fn oracles_report(as_json: bool) -> Result<String, String> {
                 })
             })
             .collect();
+        let witnesses: Vec<serde_json::Value> = numinous_core::default_interval_witnesses()
+            .into_iter()
+            .map(|w| {
+                serde_json::json!({
+                    "schema": w.schema,
+                    "schemaVersion": w.schema_version,
+                    "id": w.id,
+                    "system": w.system,
+                    "parameters": w.parameters,
+                    "initialX": [w.initial_x.lo, w.initial_x.hi],
+                    "initialY": [w.initial_y.lo, w.initial_y.hi],
+                    "finalX": [w.final_x.lo, w.final_x.hi],
+                    "finalY": [w.final_y.lo, w.final_y.hi],
+                    "divergenceStep": w.divergence_step,
+                    "maxSteps": w.max_steps,
+                    "threshold": w.threshold,
+                    "finalWidth": w.final_width,
+                    "diverged": w.diverged,
+                    "scopeNote": w.scope_note,
+                    "citations": w.citations,
+                    "digest": w.digest,
+                })
+            })
+            .collect();
         let payload = serde_json::json!({
             "allPassed": all_passed,
             "passedCount": passed,
             "totalCount": total,
             "oracles": entries,
+            "intervalWitnesses": witnesses,
         });
         format!("{}\n", to_pretty(&payload))
     } else {
         numinous_core::oracles::format_oracle_receipt(&results)
     };
     if all_passed { Ok(output) } else { Err(output) }
+}
+
+fn matrix_report(
+    dim: usize,
+    raw_entries: &str,
+    pred_trace: Option<f64>,
+    pred_det: Option<f64>,
+    pred_stability: Option<&str>,
+    as_json: bool,
+) -> Result<String, String> {
+    let entries: Vec<f64> = raw_entries
+        .split(',')
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(|s| s.parse::<f64>().map_err(|_| format!("invalid float '{s}'")))
+        .collect::<Result<_, _>>()?;
+    let spec = numinous_core::MatrixSpec::from_row_major(dim, &entries)?;
+    let analysis = numinous_core::analyze_matrix(&spec)?;
+    let stab = pred_stability.and_then(numinous_core::StabilityKind::parse);
+    if pred_stability.is_some() && stab.is_none() {
+        return Err(format!(
+            "unknown stability regime '{}'",
+            pred_stability.unwrap_or_default()
+        ));
+    }
+    let grade = if pred_trace.is_some() || pred_det.is_some() || stab.is_some() {
+        Some(numinous_core::grade_matrix_prediction(
+            &analysis, pred_trace, pred_det, stab,
+        ))
+    } else {
+        None
+    };
+    let ascii = numinous_core::render_matrix_ascii(&analysis, 56, 24);
+    let sound = numinous_core::matrix_sound(&analysis);
+    if as_json {
+        let payload = serde_json::json!({
+            "schema": numinous_core::MATRIX_LAB_SCHEMA,
+            "schemaVersion": numinous_core::MATRIX_LAB_VERSION,
+            "dim": analysis.spec.dim(),
+            "entries": analysis.spec.entries(),
+            "trace": analysis.trace,
+            "determinant": analysis.determinant,
+            "eigenvalues": analysis.eigenvalues.iter().map(|e| serde_json::json!({"re": e.re, "im": e.im})).collect::<Vec<_>>(),
+            "realEigenvectors": analysis.real_eigenvectors,
+            "stability": analysis.stability.as_str(),
+            "orientation": analysis.orientation.as_str(),
+            "digest": analysis.digest,
+            "soundNotes": sound.notes.len(),
+            "grade": grade.as_ref().map(|g| serde_json::json!({
+                "traceError": g.trace_error,
+                "determinantError": g.determinant_error,
+                "stabilityMatch": g.stability_match,
+                "score": g.score,
+            })),
+            "render": ascii,
+        });
+        Ok(format!("{}\n", to_pretty(&payload)))
+    } else {
+        Ok(format!(
+            "Matrix {}x{} | tr={:.4} | det={:.4} | stability={} | orientation={} | digest={}\n\n{ascii}",
+            analysis.spec.dim(),
+            analysis.spec.dim(),
+            analysis.trace,
+            analysis.determinant,
+            analysis.stability.as_str(),
+            analysis.orientation.as_str(),
+            &analysis.digest[..12],
+        ))
+    }
+}
+
+fn conjecture_report(family: &str, input: &str, as_json: bool) -> Result<String, String> {
+    match family {
+        "lonely-runner" => {
+            let speeds: Vec<u64> = input
+                .split(',')
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(|s| {
+                    s.parse::<u64>()
+                        .map_err(|_| format!("invalid integer speed '{s}'"))
+                })
+                .collect::<Result<_, _>>()?;
+            let eval = numinous_core::evaluate_lonely_runner(&speeds)?;
+            if as_json {
+                let payload = serde_json::json!({
+                    "schema": eval.schema,
+                    "schemaVersion": eval.schema_version,
+                    "family": "lonely-runner",
+                    "epistemicScope": eval.epistemic_scope,
+                    "speeds": eval.speeds,
+                    "totalRunners": eval.total_runners,
+                    "threshold": eval.threshold,
+                    "witnessT": eval.witness_t,
+                    "minSeparation": eval.min_separation,
+                    "margin": eval.margin,
+                    "holds": eval.holds,
+                    "digest": eval.digest,
+                    "render": eval.ascii_render,
+                });
+                Ok(format!("{}\n", to_pretty(&payload)))
+            } else {
+                Ok(format!(
+                    "Lonely Runner ({} runners) | min_sep={:.6} | holds={} | scope={} | digest={}\n\n{}",
+                    eval.total_runners,
+                    eval.min_separation,
+                    eval.holds,
+                    eval.epistemic_scope,
+                    &eval.digest[..12],
+                    eval.ascii_render,
+                ))
+            }
+        }
+        "littlewood" => {
+            let coeffs: Vec<i8> = input
+                .split(',')
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(|s| {
+                    s.parse::<i8>()
+                        .map_err(|_| format!("invalid coefficient '{s}'"))
+                })
+                .collect::<Result<_, _>>()?;
+            let eval = numinous_core::evaluate_littlewood(&coeffs)?;
+            if as_json {
+                let payload = serde_json::json!({
+                    "schema": eval.schema,
+                    "schemaVersion": eval.schema_version,
+                    "family": "littlewood",
+                    "epistemicScope": eval.epistemic_scope,
+                    "coeffs": eval.coeffs,
+                    "length": eval.length,
+                    "crestFactor": eval.crest_factor,
+                    "meritFactor": eval.merit_factor,
+                    "maxSidelobe": eval.max_sidelobe,
+                    "digest": eval.digest,
+                    "render": eval.ascii_render,
+                });
+                Ok(format!("{}\n", to_pretty(&payload)))
+            } else {
+                Ok(format!(
+                    "Littlewood (N={}) | crest={:.4} | merit={:.4} | sidelobe={} | scope={} | digest={}\n\n{}",
+                    eval.length,
+                    eval.crest_factor,
+                    eval.merit_factor,
+                    eval.max_sidelobe,
+                    eval.epistemic_scope,
+                    &eval.digest[..12],
+                    eval.ascii_render,
+                ))
+            }
+        }
+        other => Err(format!("unknown conjecture family '{other}'")),
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn patch_report(
+    source: &str,
+    target: &str,
+    gain: f64,
+    bias: f64,
+    frames: usize,
+    width: usize,
+    height: usize,
+    as_json: bool,
+) -> Result<String, String> {
+    let patch = numinous_core::StudioPatch {
+        source_room: source.to_string(),
+        target_room: target.to_string(),
+        gain,
+        bias,
+        frames,
+        width,
+        height,
+    };
+    let res = numinous_core::evaluate_patch(&patch)?;
+    if as_json {
+        let payload = serde_json::json!({
+            "schema": res.schema,
+            "schemaVersion": res.schema_version,
+            "sourceRoom": res.source_room,
+            "targetRoom": res.target_room,
+            "gain": res.gain,
+            "bias": res.bias,
+            "sourceReadouts": res.source_readouts,
+            "targetPhases": res.target_phases,
+            "peakFlashesPerSecond": res.peak_flashes_per_second,
+            "withinFlashBudget": res.within_flash_budget,
+            "digest": res.digest,
+            "render": res.final_ascii,
+        });
+        Ok(format!("{}\n", to_pretty(&payload)))
+    } else {
+        Ok(format!(
+            "Patch {} -> {} | gain={:.3} bias={:.3} | within_flash_budget={} ({:.2}/s) | digest={}\n\n{}",
+            res.source_room,
+            res.target_room,
+            res.gain,
+            res.bias,
+            res.within_flash_budget,
+            res.peak_flashes_per_second,
+            &res.digest[..12],
+            res.final_ascii,
+        ))
+    }
+}
+
+fn score_report(
+    room: &str,
+    total_frames: u16,
+    frame: u16,
+    variation: u64,
+    as_json: bool,
+) -> Result<String, String> {
+    let events = vec![
+        numinous_core::ScoreEvent {
+            frame: 0,
+            input: numinous_core::RoomInput::PointerDown {
+                x: 0.25,
+                y: 0.35,
+                t: 0.1,
+            },
+        },
+        numinous_core::ScoreEvent {
+            frame: total_frames / 2,
+            input: numinous_core::RoomInput::PointerMove {
+                x: 0.75,
+                y: 0.65,
+                t: 0.5,
+            },
+        },
+    ];
+    let score =
+        numinous_core::GestureScore::new(room, variation, total_frames, events, None, None, None)?;
+    let rendered = score.render_frame(frame, 64, 24)?;
+    if as_json {
+        let payload = serde_json::json!({
+            "schema": score.schema,
+            "schemaVersion": score.schema_version,
+            "room": score.room_id,
+            "totalFrames": score.total_frames,
+            "frame": rendered.frame,
+            "phase": rendered.phase,
+            "digest": score.digest,
+            "frameDigest": rendered.frame_digest,
+            "noteCount": rendered.note_count,
+            "render": rendered.ascii,
+        });
+        Ok(format!("{}\n", to_pretty(&payload)))
+    } else {
+        Ok(format!(
+            "GestureScore {} | frame {}/{} (t={:.3}) | digest={} | frameDigest={}\n\n{}",
+            score.room_id,
+            rendered.frame,
+            score.total_frames,
+            rendered.phase,
+            &score.digest[..12],
+            &rendered.frame_digest[..12],
+            rendered.ascii,
+        ))
+    }
 }
 
 /// Print a report to stdout, or its error to stderr, and map to an exit code.

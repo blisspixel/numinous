@@ -1351,7 +1351,7 @@ fn modern_stateless_discovery_tools_and_prediction_work_over_real_stdio() {
     assert_eq!(by_id(2)["result"]["resultType"], "complete");
     assert_eq!(
         by_id(2)["result"]["tools"].as_array().map(Vec::len),
-        Some(44)
+        Some(47)
     );
     assert_eq!(by_id(3)["result"]["resultType"], "input_required");
     assert_eq!(
@@ -2546,7 +2546,7 @@ fn a_full_agent_session_walks_every_tool() {
     assert_eq!(by_id(1)["result"]["serverInfo"]["name"], "numinous");
     assert_eq!(
         by_id(2)["result"]["tools"].as_array().map(Vec::len),
-        Some(44)
+        Some(47)
     );
     assert!(text_of(by_id(3)).contains("times-tables"));
     assert!(text_of(by_id(4)).contains("Fractals"));
@@ -2887,7 +2887,7 @@ fn creation_capsules_cross_real_stdio_with_lineage_and_v2_journal_migration() {
         reply_by_id(&replies, 2)["result"]["tools"]
             .as_array()
             .map(Vec::len),
-        Some(44)
+        Some(47)
     );
     let saved = &reply_by_id(&replies, 3)["result"]["structuredContent"];
     assert_eq!(saved["numFile"], parent.to_num_file());

@@ -29,10 +29,10 @@ lever-driven sims, 11+ games, three faces over one core, deterministic
 creation and persistence, 24 core mathematical oracles (`crates/core/src/oracles.rs`,
 CLI `numinous oracles`), Pleccative Play across App/CLI/MCP, RAM-only Social Numinous
 session transport (`crates/broadcast/src/social.rs`, pending owner UX evaluation),
-and 44 MCP tools in all (ASCII by default, with opt-in `image: true` PNG and
+and 47 MCP tools in all (ASCII by default, with opt-in `image: true` PNG and
 `audio: true` WAV):
 24 public play tools,
-19 private tools for progression, creation, study, or local state,
+22 private tools for progression, creation, study, or local state,
 and one local broadcast consent control. A deterministic matrix of
 3153 screens covers every catalog room plus the shared game, overlay, Show,
 Studio, and audio-state branches. Breadth is not a substitute for depth.
@@ -320,7 +320,7 @@ licensed source.
 data, not arbitrary paths. `open_creation` accepts canonical `.num`
 text or a native link, and `fork_creation` continues it with exact lineage.
 The caller decides whether to read a file and pass its contents. The pinned
-inventory is now 44 MCP tools.
+inventory is now 47 MCP tools.
 
 **8. App footer visibility (resolved).** The footer chooses its scale from the
 complete status and controls, reducing scale before truncation. Widening no

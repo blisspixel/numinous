@@ -352,11 +352,8 @@ impl Room for HotSpotsEigenmode {
     }
 
     fn sound(&self, t: f64) -> SoundSpec {
-        let (r_probe, _, _) = view_params(t, None, self.seed);
-        let temp = bessel_j1(J1_PRIME_FIRST_ZERO * r_probe);
-        let base = 174.61_f32;
-        let peak = base * (1.0 + 0.9 * temp as f32);
-        SoundSpec::arpeggio(&[base, peak, base * 1.5], 1.2, 0.18)
+        let (r_probe, alpha, _) = view_params(t, None, self.seed);
+        crate::structural_audio::hot_spots_eigenmode_sound(r_probe, alpha)
     }
 
     fn reveal(&self) -> &'static str {

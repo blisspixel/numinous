@@ -17,12 +17,14 @@ mod catalog;
 #[path = "../../shared/catalog_json.rs"]
 mod catalog_json;
 mod challenge_tools;
+mod conjecture_tools;
 mod encounter;
 mod flagship_aha;
 mod game_tools;
 mod journal;
 mod journey_tools;
 mod local_state;
+mod matrix_tools;
 mod pleccative_tools;
 mod portable;
 mod progress;
@@ -39,6 +41,7 @@ mod room_tools;
 mod route_json;
 mod route_tools;
 mod schema;
+mod score_tools;
 mod show;
 mod sim_tools;
 mod studio_tools;
@@ -575,6 +578,9 @@ fn call_tool_with_profile(
         "study_room" => study::tool_for_profile(&domain_args, allow_extra_doors),
         "route_lab" => route_tools::tool(&domain_args),
         "pleccative" => pleccative_tools::tool(&domain_args),
+        "matrix_lab" => matrix_tools::tool(&domain_args),
+        "conjecture" => conjecture_tools::tool(&domain_args),
+        "gesture_score" => score_tools::tool(&domain_args),
         "play_room" => play_room_tool(&domain_args, journey_file),
         "challenge" => challenge_tool(&domain_args),
         "predict" => predict_tool(&domain_args),

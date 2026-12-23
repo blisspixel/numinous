@@ -7412,4 +7412,47 @@ fn cli_oracles_reports_all_twenty_four_oracles_in_text_and_json() {
     assert_eq!(v["passedCount"], 24);
     assert_eq!(v["totalCount"], 24);
     assert_eq!(v["oracles"].as_array().unwrap().len(), 24);
+    let witnesses = v["intervalWitnesses"]
+        .as_array()
+        .expect("intervalWitnesses array");
+    assert_eq!(witnesses.len(), 2);
+    assert_eq!(witnesses[0]["diverged"], true);
+    assert_eq!(witnesses[1]["diverged"], true);
+}
+
+#[test]
+fn cli_wave4_workbenches_report_and_fail_closed() {
+    let m_json = super::matrix_report(2, "1,1.5,0,1", Some(2.0), Some(1.0), None, true)
+        .expect("matrix json");
+    let mv: serde_json::Value = serde_json::from_str(&m_json).unwrap();
+    assert_eq!(mv["dim"], 2);
+    assert!((mv["trace"].as_f64().unwrap() - 2.0).abs() < 1e-12);
+    assert!(super::matrix_report(2, "nan,0,0,1", None, None, None, true).is_err());
+
+    let c_json = super::conjecture_report("lonely-runner", "1,2,3", true).expect("conjecture");
+    let cv: serde_json::Value = serde_json::from_str(&c_json).unwrap();
+    assert_eq!(cv["holds"], true);
+    assert!(super::conjecture_report("littlewood", "1,2,-1", true).is_err());
+
+    let p_json = super::patch_report(
+        "hot-spots-eigenmode",
+        "times-tables",
+        0.45,
+        0.1,
+        16,
+        48,
+        24,
+        true,
+    )
+    .expect("patch");
+    let pv: serde_json::Value = serde_json::from_str(&p_json).unwrap();
+    assert_eq!(pv["withinFlashBudget"], true);
+    assert!(
+        super::patch_report("logistic-map", "times-tables", 0.5, 0.1, 8, 48, 24, true).is_err()
+    );
+
+    let s_json = super::score_report("times-tables", 120, 30, 0, true).expect("score");
+    let sv: serde_json::Value = serde_json::from_str(&s_json).unwrap();
+    assert_eq!(sv["frame"], 30);
+    assert!(super::score_report("times-tables", 400, 0, 0, true).is_err());
 }

@@ -523,7 +523,7 @@ class McpPlayCommandTests(unittest.TestCase):
         result = self.run_driver("tools")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("totals.", result.stdout)
-        self.assertIn("44 tools.", result.stdout)
+        self.assertIn("47 tools.", result.stdout)
         self.assertIn("Read optional room study directly.", result.stdout)
         self.assertIn("route_lab\n", result.stdout)
         self.assertIn("Editing state stays private and caller-carried.", result.stdout)

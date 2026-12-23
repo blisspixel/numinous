@@ -11,7 +11,7 @@ active line, with its machine qualification still open. Understanding Alpha's
 qualifying study remains open independently. Human playtests are optional. The headless core, CLI, MCP
 server, windowed App, GPU and audio adapters, 365 catalog rooms plus hidden
 content, 6 sims, 11+ games, 24 core mathematical oracles (CLI `numinous oracles`),
-Pleccative Play, 44 MCP tools, Journey, standard-controller input, Studio (with
+Pleccative Play, 47 MCP tools, Journey, standard-controller input, Studio (with
 WAV, MIDI, and MusicXML 4.0 export), Vibe, Listen, and a built-in 42-track
 radio are built.
 

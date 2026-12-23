@@ -332,10 +332,7 @@ impl Room for LittlewoodUltraflat {
     fn sound(&self, t: f64) -> SoundSpec {
         let (blend, _, _) = view_params(t, None);
         let (weights, _) = blended_profile(blend, self.seed);
-        let crest = crest_factor_real(&weights, 128);
-        let base = 261.63_f32;
-        let top = base * (1.0 + 0.18 * crest as f32);
-        SoundSpec::arpeggio(&[base, top, base * 1.5], 1.2, 0.18)
+        crate::structural_audio::littlewood_ultraflat_sound(&weights)
     }
 
     fn reveal(&self) -> &'static str {
