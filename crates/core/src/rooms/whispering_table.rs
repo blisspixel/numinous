@@ -56,13 +56,15 @@ impl WhisperingTable {
 
 impl Room for WhisperingTable {
     fn render(&self, canvas: &mut dyn Surface, t: f64) {
-        let th = phase_unit(t) * TAU
+        let u = phase_unit(t);
+        let th = 0.28
+            + u * 0.28
             + if self.seed == 0 {
                 0.0
             } else {
                 (self.seed % 7) as f64 * 0.3
             };
-        let aim = 0.4 + phase_unit(t) * 0.5;
+        let aim = 0.56 + u * 0.28;
         let path = trajectory(th, aim);
         draw(canvas, &path);
     }

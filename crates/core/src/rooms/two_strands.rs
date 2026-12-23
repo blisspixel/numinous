@@ -15,6 +15,9 @@ use crate::surface::Surface;
 const SAMPLES: usize = 160;
 const DEPTH_AMPLITUDE: f64 = 0.65;
 
+/// Maximum bounded off-axis eye/frustum shear offset along X and Y.
+pub const MAX_VIEW_OFFSET: f64 = 0.65;
+
 /// Evaluate the two invariant 3D strands at parameter `u in [0, 1]` and seed offset.
 ///
 /// Along `(0, 0, 1)`, projecting `(x, y, z) -> (x, y)` collapses `strand_a` and
@@ -57,6 +60,42 @@ pub fn shadow_residual(yaw: f64, pitch: f64, seed: u64) -> f64 {
         let pa = project_with_parallax(a, yaw, pitch);
         let pb = project_with_parallax(b, yaw, pitch);
         let dist = (crate::fmath::powi(pa.0 - pb.0, 2) + crate::fmath::powi(pa.1 - pb.1, 2)).sqrt();
+        if dist > max_dist {
+            max_dist = dist;
+        }
+    }
+    max_dist
+}
+
+/// Project an invariant 3D point via bounded off-axis frustum shear `(vx, vy)`
+/// keeping the `z = 0` focal plane identically fixed.
+#[must_use]
+pub fn project_frustum_shear(p: (f64, f64, f64), vx: f64, vy: f64) -> (f64, f64, f64) {
+    let vx = if vx.is_finite() {
+        vx.clamp(-MAX_VIEW_OFFSET, MAX_VIEW_OFFSET)
+    } else {
+        0.0
+    };
+    let vy = if vy.is_finite() {
+        vy.clamp(-MAX_VIEW_OFFSET, MAX_VIEW_OFFSET)
+    } else {
+        0.0
+    };
+    (p.0 - vx * p.2, p.1 - vy * p.2, p.2)
+}
+
+/// Maximum planar shadow discrepancy between `strand_a` and `strand_b` under
+/// bounded off-axis frustum shear `(vx, vy)`.
+#[must_use]
+pub fn frustum_shadow_residual(vx: f64, vy: f64, seed: u64) -> f64 {
+    let mut max_dist = 0.0_f64;
+    for i in 0..=SAMPLES {
+        let u = i as f64 / SAMPLES as f64;
+        let (a, b) = strand_pair_3d(u, seed);
+        let pa = project_frustum_shear(a, vx, vy);
+        let pb = project_frustum_shear(b, vx, vy);
+        let dist =
+            (crate::fmath::powi(pa.0 - pb.0, 2) + crate::fmath::powi(pa.1 - pb.1, 2)).sqrt();
         if dist > max_dist {
             max_dist = dist;
         }
@@ -118,7 +157,77 @@ fn parallax_angles(t: f64, hand: Option<(f64, f64)>) -> (f64, f64, bool) {
     }
 }
 
-fn draw(canvas: &mut dyn Surface, yaw: f64, pitch: f64, seed: u64, phase: f64) {
+fn frustum_offset_from_inputs(inputs: &[RoomInput]) -> Option<(f64, f64)> {
+    let mut offset: Option<(f64, f64)> = None;
+    let mut vx = 0.0_f64;
+    let mut vy = 0.0_f64;
+    for input in inputs {
+        match *input {
+            RoomInput::PointerDown { x, y, .. } | RoomInput::PointerMove { x, y, .. }
+                if x.is_finite() && y.is_finite() =>
+            {
+                let cx = x.clamp(0.0, 1.0);
+                let cy = y.clamp(0.0, 1.0);
+                if cx < 0.08 && cy < 0.08 {
+                    vx = 0.0;
+                    vy = 0.0;
+                } else {
+                    let raw_vx = (cx - 0.5) * (2.0 * MAX_VIEW_OFFSET);
+                    let raw_vy = (cy - 0.5) * (2.0 * MAX_VIEW_OFFSET);
+                    if raw_vx.abs() < 0.05 && raw_vy.abs() < 0.05 {
+                        vx = 0.42;
+                        vy = 0.22;
+                    } else {
+                        vx = raw_vx.clamp(-MAX_VIEW_OFFSET, MAX_VIEW_OFFSET);
+                        vy = raw_vy.clamp(-MAX_VIEW_OFFSET, MAX_VIEW_OFFSET);
+                    }
+                }
+                offset = Some((vx, vy));
+            }
+            RoomInput::Key { ch, .. } => {
+                let mut handled = true;
+                match ch {
+                    'a' | 'A' | 'h' | 'H' => {
+                        vx = (vx - 0.18).clamp(-MAX_VIEW_OFFSET, MAX_VIEW_OFFSET);
+                    }
+                    'd' | 'D' | 'l' | 'L' => {
+                        vx = (vx + 0.18).clamp(-MAX_VIEW_OFFSET, MAX_VIEW_OFFSET);
+                    }
+                    'w' | 'W' | 'k' | 'K' => {
+                        vy = (vy + 0.18).clamp(-MAX_VIEW_OFFSET, MAX_VIEW_OFFSET);
+                    }
+                    's' | 'S' | 'j' | 'J' => {
+                        vy = (vy - 0.18).clamp(-MAX_VIEW_OFFSET, MAX_VIEW_OFFSET);
+                    }
+                    '0' | 'r' | 'R' => {
+                        vx = 0.0;
+                        vy = 0.0;
+                    }
+                    _ => handled = false,
+                }
+                if handled {
+                    offset = Some((vx, vy));
+                }
+            }
+            RoomInput::PointerUp { .. }
+            | RoomInput::PointerCancel
+            | RoomInput::PointerDown { .. }
+            | RoomInput::PointerMove { .. }
+            | RoomInput::Wheel { .. } => {}
+        }
+    }
+    offset
+}
+
+fn draw_projected<F>(
+    canvas: &mut dyn Surface,
+    seed: u64,
+    phase: f64,
+    aligned: bool,
+    project: F,
+) where
+    F: Fn((f64, f64, f64)) -> (f64, f64, f64),
+{
     let (w, h) = canvas.draw_bounds();
     if w < 4 || h < 4 {
         return;
@@ -131,25 +240,22 @@ fn draw(canvas: &mut dyn Surface, yaw: f64, pitch: f64, seed: u64, phase: f64) {
     // Reference ground plane axes (`z = 0`).
     let mut prev_ref: Option<(i32, i32)> = None;
     for i in 0..=36 {
-        let px = cx + (-1.0 + 2.0 * (i as f64 / 36.0)) * scale_x;
-        let (x, y, _) = project_with_parallax(((-1.0 + 2.0 * (i as f64 / 36.0)), 0.0, 0.0), yaw, pitch);
+        let (x, y, _) = project((-1.0 + 2.0 * (i as f64 / 36.0), 0.0, 0.0));
         let sx = (cx + x * scale_x).round() as i32;
         let sy = (cy - y * scale_y).round() as i32;
-        let _ = px;
         if let Some((ox, oy)) = prev_ref {
             canvas.line(ox, oy, sx, sy, '.');
         }
         prev_ref = Some((sx, sy));
     }
 
-    let aligned = shadow_residual(yaw, pitch, seed) < 1e-6;
     let mut prev_a: Option<(i32, i32)> = None;
     let mut prev_b: Option<(i32, i32)> = None;
     for i in 0..=SAMPLES {
         let u = (i as f64 / SAMPLES as f64 + 0.05 * crate::fmath::sin(TAU * phase)).rem_euclid(1.0);
         let (a, b) = strand_pair_3d(u, seed);
-        let pa = project_with_parallax(a, yaw, pitch);
-        let pb = project_with_parallax(b, yaw, pitch);
+        let pa = project(a);
+        let pb = project(b);
         let ax = (cx + pa.0 * scale_x).round() as i32;
         let ay = (cy - pa.1 * scale_y).round() as i32;
         let bx = (cx + pb.0 * scale_x).round() as i32;
@@ -165,6 +271,20 @@ fn draw(canvas: &mut dyn Surface, yaw: f64, pitch: f64, seed: u64, phase: f64) {
         prev_a = Some((ax, ay));
         prev_b = Some((bx, by));
     }
+}
+
+fn draw(canvas: &mut dyn Surface, yaw: f64, pitch: f64, seed: u64, phase: f64) {
+    let aligned = shadow_residual(yaw, pitch, seed) < 1e-6;
+    draw_projected(canvas, seed, phase, aligned, |p| {
+        project_with_parallax(p, yaw, pitch)
+    });
+}
+
+fn draw_frustum(canvas: &mut dyn Surface, vx: f64, vy: f64, seed: u64, phase: f64) {
+    let aligned = frustum_shadow_residual(vx, vy, seed) < 1e-6;
+    draw_projected(canvas, seed, phase, aligned, |p| {
+        project_frustum_shear(p, vx, vy)
+    });
 }
 
 /// Two Strands, One Shadow room.
@@ -229,21 +349,31 @@ impl Room for TwoStrands {
 
     fn render_poked(&self, canvas: &mut dyn Surface, t: f64, pokes: &[(f64, f64)]) {
         let hands = finite_pokes(pokes);
-        let (yaw, pitch, _) = parallax_angles(t, hands.last().copied());
-        draw(canvas, yaw, pitch, self.seed, phase_unit(t));
+        let inputs: Vec<RoomInput> = hands
+            .into_iter()
+            .map(|(x, y)| RoomInput::PointerDown { x, y, t })
+            .collect();
+        self.render_input(canvas, t, &inputs);
+    }
+
+    fn render_input(&self, canvas: &mut dyn Surface, t: f64, inputs: &[RoomInput]) {
+        if let Some((vx, vy)) = frustum_offset_from_inputs(inputs) {
+            draw_frustum(canvas, vx, vy, self.seed, phase_unit(t));
+        } else {
+            self.render(canvas, t);
+        }
     }
 
     fn status_input(&self, t: f64, inputs: &[RoomInput]) -> Option<String> {
-        let pokes = crate::pokes_from_inputs(inputs);
-        let hands = finite_pokes(&pokes);
-        if hands.is_empty() {
-            return self.status(t);
+        if let Some((vx, vy)) = frustum_offset_from_inputs(inputs) {
+            let res = frustum_shadow_residual(vx, vy, self.seed);
+            let sep = depth_separation(self.seed);
+            let tag = if res < 1e-6 { "ALIGNED" } else { "PEEK" };
+            return Some(format!(
+                "{tag} vx={vx:.2} vy={vy:.2} dz={sep:.2} gap2d={res:.3}"
+            ));
         }
-        let (yaw, pitch, peeked) = parallax_angles(t, hands.last().copied());
-        let res = shadow_residual(yaw, pitch, self.seed);
-        let sep = depth_separation(self.seed);
-        let tag = if peeked { "PEEK" } else { "ALIGNED" };
-        Some(format!("{tag} yaw={yaw:.2} dz={sep:.2} gap2d={res:.3}"))
+        self.status(t)
     }
 
     fn reveal(&self) -> &'static str {
@@ -285,5 +415,40 @@ mod tests {
         let mut reset = Canvas::new(64, 24);
         r.render_poked(&mut reset, 0.0, &[(0.02, 0.02)]);
         assert_eq!(reset.to_text(), center.to_text());
+
+        // z = 0 plane remains fixed under bounded frustum shear while strands separate purely by z.
+        for (vx, vy) in [(-0.45, 0.0), (0.45, 0.0), (0.0, 0.45), (0.35, -0.35)] {
+            assert_eq!(project_frustum_shear((0.5, 0.0, 0.0), vx, vy), (0.5, 0.0, 0.0));
+            assert!(frustum_shadow_residual(vx, vy, 0) > 0.25);
+        }
+        assert!(frustum_shadow_residual(0.0, 0.0, 0) < 1e-12);
+
+        // Frozen orbit at t = 0.0: underlying 3D samples & separation stay constant across views,
+        // keyboard nudges separate the strands, and '0' / 'r' reset to the exact center render.
+        let baseline_a: Vec<_> = (0..=SAMPLES)
+            .map(|i| strand_pair_3d(i as f64 / SAMPLES as f64, 0))
+            .collect();
+        let mut key_left = Canvas::new(64, 24);
+        let mut key_right = Canvas::new(64, 24);
+        let mut key_reset = Canvas::new(64, 24);
+        r.render_input(&mut key_left, 0.0, &[RoomInput::Key { ch: 'a' }]);
+        r.render_input(&mut key_right, 0.0, &[RoomInput::Key { ch: 'd' }]);
+        r.render_input(
+            &mut key_reset,
+            0.0,
+            &[RoomInput::Key { ch: 'd' }, RoomInput::Key { ch: '0' }],
+        );
+        assert_ne!(key_left.to_text(), center.to_text());
+        assert_ne!(key_right.to_text(), center.to_text());
+        assert_ne!(key_left.to_text(), key_right.to_text());
+        assert_eq!(key_reset.to_text(), center.to_text());
+        assert_eq!(
+            r.status_input(0.0, &[RoomInput::Key { ch: '0' }]).as_deref(),
+            Some("ALIGNED vx=0.00 vy=0.00 dz=0.83 gap2d=0.000")
+        );
+        let after_a: Vec<_> = (0..=SAMPLES)
+            .map(|i| strand_pair_3d(i as f64 / SAMPLES as f64, 0))
+            .collect();
+        assert_eq!(baseline_a, after_a);
     }
 }

@@ -25,11 +25,12 @@ fn finite_pokes(pokes: &[(f64, f64)]) -> Vec<(f64, f64)> {
 }
 
 fn ceiling(t: f64, hand: Option<(f64, f64)>) -> usize {
-    // Start denser so t=0 is a filled plate, not a sparse grid.
+    // Keep the tour on one fixed 15x15 sieve lattice so cell resampling never strobes.
     if let Some((x, _)) = hand {
         (80 + (x * 220.0) as usize).clamp(60, 320)
     } else {
-        (90 + (phase_unit(t) * 180.0) as usize).clamp(70, 280)
+        let _ = phase_unit(t);
+        225
     }
 }
 
@@ -108,7 +109,7 @@ impl Room for Sieve {
         let n = ceiling(t, None);
         let primes = sieve(n);
         let strike = 2
-            + ((phase_unit(t) * (n as f64).sqrt()) as usize)
+            + ((phase_unit(t) * (n - 2) as f64) as usize)
             + if self.seed == 0 {
                 0
             } else {

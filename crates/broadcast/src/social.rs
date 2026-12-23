@@ -47,6 +47,64 @@ pub const MAX_MULTIPLIER: f64 = 10.0;
 const SHARED_FRAME_WIDTH: usize = 60;
 const SHARED_FRAME_HEIGHT: usize = 20;
 
+/// Channel role advertised on a quiet Social Numinous room card.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ChannelKind {
+    /// Shared mathematical performance (`01 The Overture`), supporting local pause.
+    Overture,
+    /// Open collaborative mathematical dial bench (`02 Open Workbench`).
+    Workbench,
+}
+
+/// Opt-in participant visibility state inside a joined room (`Quiet` by default).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum ParticipantStatus {
+    /// Silent lurk mode; hidden from participant status rosters.
+    #[default]
+    Quiet,
+    /// Explicitly visible as watching.
+    Watching,
+    /// Explicitly visible while thinking about a prediction.
+    Thinking,
+    /// Ready to act or hand off the shared dial.
+    Ready,
+}
+
+/// Non-intrusive Times Tables chord pointer highlighted by a participant.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ChordPointer {
+    /// Seat identifier pointing at the chord.
+    pub seat_id: u64,
+    /// Display name of the participant pointing at the chord.
+    pub sender_name: String,
+    /// Modulo chord start index (`0..=360`).
+    pub from: usize,
+    /// Modulo chord end index (`0..=360`).
+    pub to: usize,
+}
+
+/// Non-mutating mathematical move suggestion offered without changing the room dial.
+#[derive(Debug, Clone, PartialEq)]
+pub struct MoveSuggestion {
+    /// Seat identifier offering the suggestion.
+    pub seat_id: u64,
+    /// Display name of the suggesting participant.
+    pub sender_name: String,
+    /// Suggested Times Tables multiplier inside `[MIN_MULTIPLIER, MAX_MULTIPLIER]`.
+    pub multiplier: f64,
+    /// Short bounded mathematical rationale.
+    pub note: String,
+}
+
+/// Bounded increment returned by [`SocialHub::poll_chat`] without historical backfill.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ChatPollResult {
+    /// New messages received since the previous poll.
+    pub messages: Vec<ChatMessage>,
+    /// Number of expired ring messages permanently skipped without replay.
+    pub dropped_count: usize,
+}
+
 /// Failure returned by bounded local social operations.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SocialError {
@@ -62,6 +120,8 @@ pub enum SocialError {
     RoomCapacityReached,
     /// Room seat limit [`MAX_SEATS_PER_ROOM`] reached.
     RoomFull,
+    /// Hosted quota or service ceiling reached; solo play remains unaffected.
+    QuotaExceeded(&'static str),
     /// Caller does not hold an active seat capability for this room.
     UnauthorizedSeat,
     /// Optimistic revision check failed because another participant acted first.
@@ -94,6 +154,12 @@ impl fmt::Display for SocialError {
                     "room already holds the maximum {MAX_SEATS_PER_ROOM} seats"
                 )
             }
+            Self::QuotaExceeded(reason) => {
+                write!(
+                    f,
+                    "hosted capacity reached ({reason}); offline solo play remains available"
+                )
+            }
             Self::UnauthorizedSeat => write!(f, "seat capability is invalid or no longer active"),
             Self::RevisionMismatch { expected, actual } => {
                 write!(
@@ -120,6 +186,8 @@ pub struct RoomPreview {
     pub room_id: String,
     /// Human-readable room title.
     pub title: String,
+    /// Whether this channel is an overture or an open workbench.
+    pub kind: ChannelKind,
     /// Current number of active joined seats.
     pub seat_count: usize,
     /// Maximum allowed seats in the room.
@@ -251,10 +319,16 @@ impl fmt::Debug for SeatToken {
 struct SeatRecord {
     seat_name: String,
     secret: [u8; 16],
+    status: ParticipantStatus,
+    paused_locally: bool,
+    joined_epoch: u64,
+    joined_after_seq: u64,
+    next_delivery_seq: u64,
 }
 
 struct SocialRoom {
     title: String,
+    kind: ChannelKind,
     seats: BTreeMap<u64, SeatRecord>,
     next_seat_id: u64,
     multiplier: f64,
@@ -262,12 +336,15 @@ struct SocialRoom {
     chat_epoch: u64,
     next_chat_sequence: u64,
     chat_ring: VecDeque<StoredChat>,
+    pointers: BTreeMap<u64, ChordPointer>,
+    suggestions: BTreeMap<u64, MoveSuggestion>,
 }
 
 impl SocialRoom {
-    fn new(title: String) -> Self {
+    fn new(title: String, kind: ChannelKind) -> Self {
         Self {
             title,
+            kind,
             seats: BTreeMap::new(),
             next_seat_id: 1,
             multiplier: MIN_MULTIPLIER,
@@ -275,6 +352,8 @@ impl SocialRoom {
             chat_epoch: 1,
             next_chat_sequence: 1,
             chat_ring: VecDeque::with_capacity(MAX_CHAT_RING),
+            pointers: BTreeMap::new(),
+            suggestions: BTreeMap::new(),
         }
     }
 
@@ -282,6 +361,7 @@ impl SocialRoom {
         RoomPreview {
             room_id: room_id.to_owned(),
             title: self.title.clone(),
+            kind: self.kind,
             seat_count: self.seats.len(),
             max_seats: MAX_SEATS_PER_ROOM,
             multiplier: self.multiplier,
@@ -318,6 +398,12 @@ impl SocialRoom {
             drop(item);
         }
         self.chat_epoch = self.chat_epoch.saturating_add(1);
+        let floor = self.next_chat_sequence.saturating_sub(1);
+        for seat in self.seats.values_mut() {
+            seat.joined_epoch = self.chat_epoch;
+            seat.joined_after_seq = floor;
+            seat.next_delivery_seq = self.next_chat_sequence;
+        }
     }
 }
 
@@ -334,6 +420,7 @@ pub trait PersistenceAuditSink {
 #[derive(Default)]
 pub struct SocialHub {
     rooms: BTreeMap<String, SocialRoom>,
+    quota_exceeded: bool,
 }
 
 impl SocialHub {
@@ -343,12 +430,48 @@ impl SocialHub {
         Self::default()
     }
 
+    /// Simulate a hosted quota cutoff (`true` fails room/join calls promptly without retries).
+    pub fn set_quota_exceeded(&mut self, exceeded: bool) {
+        self.quota_exceeded = exceeded;
+    }
+
+    /// Seed the default Social Numinous channels (`01 The Overture`, `02 Open Workbench`).
+    ///
+    /// # Errors
+    /// Returns [`SocialError`] if channel creation fails or capacity is exceeded.
+    pub fn create_default_channels(&mut self) -> Result<[RoomPreview; 2], SocialError> {
+        let overture =
+            self.create_channel("01-the-overture", "01 The Overture", ChannelKind::Overture)?;
+        let workbench = self.create_channel(
+            "02-open-workbench",
+            "02 Open Workbench",
+            ChannelKind::Workbench,
+        )?;
+        Ok([overture, workbench])
+    }
+
     /// Create a bounded in-memory room with up to [`MAX_SEATS_PER_ROOM`] seats.
     ///
     /// # Errors
     /// Returns an error if the room id or title is invalid, [`MAX_SOCIAL_ROOMS`]
     /// is reached, or `room_id` already exists.
     pub fn create_room(&mut self, room_id: &str, title: &str) -> Result<RoomPreview, SocialError> {
+        self.create_channel(room_id, title, ChannelKind::Workbench)
+    }
+
+    /// Create a typed bounded in-memory channel ([`ChannelKind::Overture`] or [`ChannelKind::Workbench`]).
+    ///
+    /// # Errors
+    /// Returns [`SocialError`] on quota cutoff, invalid metadata, duplicate id, or room capacity limit.
+    pub fn create_channel(
+        &mut self,
+        room_id: &str,
+        title: &str,
+        kind: ChannelKind,
+    ) -> Result<RoomPreview, SocialError> {
+        if self.quota_exceeded {
+            return Err(SocialError::QuotaExceeded("free channel quota exhausted"));
+        }
         let room_id = validate_id(room_id)?;
         let title = validate_text(
             title,
@@ -361,7 +484,7 @@ impl SocialHub {
         if self.rooms.len() >= MAX_SOCIAL_ROOMS {
             return Err(SocialError::RoomCapacityReached);
         }
-        let room = SocialRoom::new(title.to_owned());
+        let room = SocialRoom::new(title.to_owned(), kind);
         let preview = room.preview(room_id);
         self.rooms.insert(room_id.to_owned(), room);
         Ok(preview)
@@ -390,6 +513,9 @@ impl SocialHub {
     /// # Errors
     /// Returns an error on invalid seat name, missing room, full room, or RNG failure.
     pub fn join(&mut self, room_id: &str, seat_name: &str) -> Result<SeatToken, SocialError> {
+        if self.quota_exceeded {
+            return Err(SocialError::QuotaExceeded("free seat quota exhausted"));
+        }
         let seat_name = validate_text(
             seat_name,
             MAX_SEAT_NAME_BYTES,
@@ -406,11 +532,17 @@ impl SocialHub {
         getrandom::fill(&mut secret).map_err(|_| SocialError::EntropyUnavailable)?;
         let seat_id = room.next_seat_id;
         room.next_seat_id = room.next_seat_id.saturating_add(1);
+        let floor = room.next_chat_sequence.saturating_sub(1);
         room.seats.insert(
             seat_id,
             SeatRecord {
                 seat_name: seat_name.to_owned(),
                 secret,
+                status: ParticipantStatus::Quiet,
+                paused_locally: false,
+                joined_epoch: room.chat_epoch,
+                joined_after_seq: floor,
+                next_delivery_seq: room.next_chat_sequence,
             },
         );
         Ok(SeatToken {
@@ -432,6 +564,8 @@ impl SocialHub {
             .ok_or(SocialError::RoomNotFound)?;
         room.authorize(token)?;
         room.seats.remove(&token.seat_id);
+        room.pointers.remove(&token.seat_id);
+        room.suggestions.remove(&token.seat_id);
         Ok(())
     }
 
@@ -509,7 +643,7 @@ impl SocialHub {
         Ok(public)
     }
 
-    /// Read active RAM-only chat messages for a joined seat.
+    /// Read active RAM-only chat messages emitted since this seat joined (zero backfill).
     ///
     /// # Errors
     /// Returns [`SocialError::RoomNotFound`] or [`SocialError::UnauthorizedSeat`].
@@ -519,7 +653,211 @@ impl SocialHub {
             .get(&token.room_id)
             .ok_or(SocialError::RoomNotFound)?;
         room.authorize(token)?;
-        Ok(room.chat_ring.iter().map(StoredChat::to_public).collect())
+        let seat = &room.seats[&token.seat_id];
+        Ok(room
+            .chat_ring
+            .iter()
+            .filter(|m| m.epoch == seat.joined_epoch && m.sequence > seat.joined_after_seq)
+            .map(StoredChat::to_public)
+            .collect())
+    }
+
+    /// Consume unread messages in the active epoch and skip any ring-evicted messages.
+    ///
+    /// A slow or disconnected recipient advances directly to the oldest live message
+    /// still in RAM rather than replaying dropped history.
+    ///
+    /// # Errors
+    /// Returns [`SocialError::RoomNotFound`] or [`SocialError::UnauthorizedSeat`].
+    pub fn poll_chat(&mut self, token: &SeatToken) -> Result<ChatPollResult, SocialError> {
+        let room = self
+            .rooms
+            .get_mut(&token.room_id)
+            .ok_or(SocialError::RoomNotFound)?;
+        room.authorize(token)?;
+        let seat = room
+            .seats
+            .get(&token.seat_id)
+            .ok_or(SocialError::UnauthorizedSeat)?;
+        let epoch = seat.joined_epoch;
+        let floor_seq = seat.next_delivery_seq.max(seat.joined_after_seq + 1);
+        let oldest_retained = room
+            .chat_ring
+            .iter()
+            .find(|m| m.epoch == epoch)
+            .map_or(room.next_chat_sequence, |m| m.sequence);
+        let dropped_count = oldest_retained.saturating_sub(floor_seq) as usize;
+        let start_seq = floor_seq.max(oldest_retained);
+        let messages: Vec<ChatMessage> = room
+            .chat_ring
+            .iter()
+            .filter(|m| m.epoch == epoch && m.sequence >= start_seq)
+            .map(StoredChat::to_public)
+            .collect();
+        let next_seq = messages
+            .last()
+            .map_or(start_seq, |m| m.sequence.saturating_add(1));
+        if let Some(seat_mut) = room.seats.get_mut(&token.seat_id) {
+            seat_mut.next_delivery_seq = next_seq;
+        }
+        Ok(ChatPollResult {
+            messages,
+            dropped_count,
+        })
+    }
+
+    /// Set a participant's opt-in presence status (`Quiet` stays invisible to others).
+    ///
+    /// # Errors
+    /// Returns [`SocialError::RoomNotFound`] or [`SocialError::UnauthorizedSeat`].
+    pub fn set_status(
+        &mut self,
+        token: &SeatToken,
+        status: ParticipantStatus,
+    ) -> Result<(), SocialError> {
+        let room = self
+            .rooms
+            .get_mut(&token.room_id)
+            .ok_or(SocialError::RoomNotFound)?;
+        room.authorize(token)?;
+        if let Some(seat) = room.seats.get_mut(&token.seat_id) {
+            seat.status = status;
+        }
+        Ok(())
+    }
+
+    /// Toggle local pause / comfortable viewing without interrupting other seats.
+    ///
+    /// # Errors
+    /// Returns [`SocialError::RoomNotFound`] or [`SocialError::UnauthorizedSeat`].
+    pub fn set_local_paused(
+        &mut self,
+        token: &SeatToken,
+        paused: bool,
+    ) -> Result<bool, SocialError> {
+        let room = self
+            .rooms
+            .get_mut(&token.room_id)
+            .ok_or(SocialError::RoomNotFound)?;
+        room.authorize(token)?;
+        if let Some(seat) = room.seats.get_mut(&token.seat_id) {
+            seat.paused_locally = paused;
+            return Ok(seat.paused_locally);
+        }
+        Err(SocialError::UnauthorizedSeat)
+    }
+
+    /// Read all seats that opted into non-quiet visibility inside the joined room.
+    ///
+    /// # Errors
+    /// Returns [`SocialError::RoomNotFound`] or [`SocialError::UnauthorizedSeat`].
+    pub fn visible_participants(
+        &self,
+        token: &SeatToken,
+    ) -> Result<Vec<(u64, String, ParticipantStatus)>, SocialError> {
+        let room = self
+            .rooms
+            .get(&token.room_id)
+            .ok_or(SocialError::RoomNotFound)?;
+        room.authorize(token)?;
+        Ok(room
+            .seats
+            .iter()
+            .filter(|(_, rec)| rec.status != ParticipantStatus::Quiet)
+            .map(|(&id, rec)| (id, rec.seat_name.clone(), rec.status))
+            .collect())
+    }
+
+    /// Point at a specific modular chord without changing the room multiplier.
+    ///
+    /// # Errors
+    /// Returns [`SocialError::InvalidInput`] if indices exceed 360 or [`SocialError::UnauthorizedSeat`].
+    pub fn point_chord(
+        &mut self,
+        token: &SeatToken,
+        from: usize,
+        to: usize,
+    ) -> Result<ChordPointer, SocialError> {
+        if from > 360 || to > 360 {
+            return Err(SocialError::InvalidInput(
+                "chord endpoints must be within 0..=360",
+            ));
+        }
+        let room = self
+            .rooms
+            .get_mut(&token.room_id)
+            .ok_or(SocialError::RoomNotFound)?;
+        room.authorize(token)?;
+        let pointer = ChordPointer {
+            seat_id: token.seat_id,
+            sender_name: token.seat_name.clone(),
+            from,
+            to,
+        };
+        room.pointers.insert(token.seat_id, pointer.clone());
+        Ok(pointer)
+    }
+
+    /// Read active chord pointers inside the joined room.
+    ///
+    /// # Errors
+    /// Returns [`SocialError::RoomNotFound`] or [`SocialError::UnauthorizedSeat`].
+    pub fn active_pointers(&self, token: &SeatToken) -> Result<Vec<ChordPointer>, SocialError> {
+        let room = self
+            .rooms
+            .get(&token.room_id)
+            .ok_or(SocialError::RoomNotFound)?;
+        room.authorize(token)?;
+        Ok(room.pointers.values().cloned().collect())
+    }
+
+    /// Offer a move suggestion without overwriting the shared room state.
+    ///
+    /// # Errors
+    /// Returns [`SocialError::InvalidMultiplier`], [`SocialError::InvalidInput`], or [`SocialError::UnauthorizedSeat`].
+    pub fn suggest_move(
+        &mut self,
+        token: &SeatToken,
+        multiplier: f64,
+        note: &str,
+    ) -> Result<MoveSuggestion, SocialError> {
+        if !multiplier.is_finite() || !(MIN_MULTIPLIER..=MAX_MULTIPLIER).contains(&multiplier) {
+            return Err(SocialError::InvalidMultiplier);
+        }
+        let clean_note = validate_text(
+            note,
+            MAX_CHAT_BYTES,
+            "suggestion note cannot be empty, control-containing, or exceed byte cap",
+        )?;
+        let room = self
+            .rooms
+            .get_mut(&token.room_id)
+            .ok_or(SocialError::RoomNotFound)?;
+        room.authorize(token)?;
+        let suggestion = MoveSuggestion {
+            seat_id: token.seat_id,
+            sender_name: token.seat_name.clone(),
+            multiplier,
+            note: clean_note.to_owned(),
+        };
+        room.suggestions.insert(token.seat_id, suggestion.clone());
+        Ok(suggestion)
+    }
+
+    /// Read active move suggestions inside the joined room.
+    ///
+    /// # Errors
+    /// Returns [`SocialError::RoomNotFound`] or [`SocialError::UnauthorizedSeat`].
+    pub fn active_suggestions(
+        &self,
+        token: &SeatToken,
+    ) -> Result<Vec<MoveSuggestion>, SocialError> {
+        let room = self
+            .rooms
+            .get(&token.room_id)
+            .ok_or(SocialError::RoomNotFound)?;
+        room.authorize(token)?;
+        Ok(room.suggestions.values().cloned().collect())
     }
 
     /// Scrub the active chat ring and advance the room's epoch.
@@ -759,5 +1097,94 @@ mod tests {
         let history = hub.read_chat(&seats[1]).expect("read ring");
         assert_eq!(history.len(), MAX_CHAT_RING);
         assert_eq!(history[0].text, "msg-10");
+    }
+
+    #[test]
+    fn late_join_rejoin_slow_poll_channels_and_quota_follow_545_contract() {
+        let mut hub = SocialHub::new();
+        let defaults = hub.create_default_channels().expect("default channels");
+        assert_eq!(defaults[0].title, "01 The Overture");
+        assert_eq!(defaults[0].kind, ChannelKind::Overture);
+        assert_eq!(defaults[1].title, "02 Open Workbench");
+        assert_eq!(defaults[1].kind, ChannelKind::Workbench);
+
+        let room = "02-open-workbench";
+        let a = hub.join(room, "Alice").expect("alice");
+        let b_old = hub.join(room, "Bob").expect("bob");
+        assert_eq!(hub.set_local_paused(&a, true), Ok(true));
+
+        // 2026-12-22 no-backfill acceptance sequence:
+        hub.send_chat(&a, "X-marker").expect("A sends X");
+        assert_eq!(hub.read_chat(&b_old).unwrap().len(), 1);
+        assert_eq!(hub.read_chat(&b_old).unwrap()[0].text, "X-marker");
+
+        let f5 = hub.apply_math_action(&a, 0, 5.0).expect("A sets k=5");
+        assert_eq!(f5.multiplier, 5.0);
+        assert_eq!(f5.revision, 1);
+
+        // Late visitor C sees k=5 and revision 1, but zero X backfill.
+        let c = hub.join(room, "Carol").expect("carol joins late");
+        assert_eq!(hub.current_frame(room).unwrap().multiplier, 5.0);
+        assert!(hub.read_chat(&c).unwrap().is_empty());
+
+        // A sends Y -> B and C both receive Y.
+        hub.send_chat(&a, "Y-marker").expect("A sends Y");
+        assert_eq!(hub.read_chat(&b_old).unwrap()[1].text, "Y-marker");
+        let c_msgs = hub.read_chat(&c).unwrap();
+        assert_eq!(c_msgs.len(), 1);
+        assert_eq!(c_msgs[0].text, "Y-marker");
+
+        // B leaves, A sends Z and moves to k=6; B rejoins cleanly with fresh seat.
+        hub.leave(&b_old).expect("bob leaves");
+        hub.send_chat(&a, "Z-marker").expect("A sends Z");
+        hub.apply_math_action(&a, 1, 6.0).expect("A sets k=6");
+        assert_eq!(hub.read_chat(&b_old), Err(SocialError::UnauthorizedSeat));
+
+        let b_new = hub.join(room, "Bob").expect("bob rejoins");
+        assert_eq!(hub.current_frame(room).unwrap().multiplier, 6.0);
+        assert!(hub.read_chat(&b_new).unwrap().is_empty());
+        assert_eq!(
+            hub.read_chat(&c)
+                .unwrap()
+                .iter()
+                .map(|m| m.text.as_str())
+                .collect::<Vec<_>>(),
+            vec!["Y-marker", "Z-marker"]
+        );
+
+        hub.send_chat(&a, "W-marker").expect("A sends W");
+        assert_eq!(hub.read_chat(&b_new).unwrap()[0].text, "W-marker");
+        assert_eq!(hub.read_chat(&c).unwrap().last().unwrap().text, "W-marker");
+
+        // Opt-in statuses, chord pointer, and non-mutating move suggestions:
+        assert!(hub.visible_participants(&a).unwrap().is_empty());
+        hub.set_status(&a, ParticipantStatus::Ready).unwrap();
+        hub.set_status(&b_new, ParticipantStatus::Thinking).unwrap();
+        assert_eq!(hub.visible_participants(&c).unwrap().len(), 2);
+
+        hub.point_chord(&a, 12, 60).unwrap();
+        assert_eq!(hub.active_pointers(&c).unwrap().len(), 1);
+
+        let rev_before = hub.current_frame(room).unwrap().revision;
+        hub.suggest_move(&c, 7.5, "try 7.5 cardioid").unwrap();
+        assert_eq!(hub.current_frame(room).unwrap().multiplier, 6.0);
+        assert_eq!(hub.current_frame(room).unwrap().revision, rev_before);
+        assert_eq!(hub.active_suggestions(&a).unwrap().len(), 1);
+
+        // Slow recipient skips ring-dropped messages rather than replaying history.
+        let slow = hub.join(room, "Slow").expect("slow");
+        for i in 0..(MAX_CHAT_RING + 5) {
+            hub.send_chat(&a, &format!("overflow-{i}")).unwrap();
+        }
+        let poll = hub.poll_chat(&slow).unwrap();
+        assert_eq!(poll.dropped_count, 5);
+        assert_eq!(poll.messages.len(), MAX_CHAT_RING);
+        assert_eq!(poll.messages[0].text, "overflow-5");
+
+        // Simulated quota cutoff fails promptly and references solo fallback.
+        hub.set_quota_exceeded(true);
+        let err = hub.join(room, "LateQuota").unwrap_err();
+        assert!(matches!(err, SocialError::QuotaExceeded(_)));
+        assert!(err.to_string().contains("solo play"));
     }
 }

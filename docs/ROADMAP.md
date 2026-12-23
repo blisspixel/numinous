@@ -220,12 +220,8 @@ zero at the same location and across the sampled regions. These observations
 use the default variation and overlapping 80 by 47 windows at 240 by 140.
 The remaining regional overages are brightness changes. The measured rooms are
 
-`aizawa`, `clifford`, `dejong`, `duffing`,
-`gingerbread`, `gumowski-mira`, `henon-heiles`, `hofstadter-q`,
-`hopalong`,
-`lorenz`, `menagerie`, `pickover`, `rossler`, `sandpile`,
-`sieve`, `sinai-billiard`, `sprott`, `the-magnet`,
-`thomas`, `times-tables` and `whispering-table`.
+`aizawa`, `duffing`, `gingerbread`, `gumowski-mira`, `henon-heiles`, `hopalong`,
+`lorenz`, `sinai-billiard`, `sprott`, `the-magnet`, `thomas`, and `times-tables`.
 Rabinovich-Fabrikant left this list: a fourth-order step keeps the automatic
 tour on the bounded end of the parameter walk, through the classic gamma
 neighborhood, and the projection no longer fits each frame to that frame's
@@ -252,23 +248,31 @@ avoids 8x boundary zoom jumps, leaving its scripted drag in the separate lookup.
 Zeckendorf left this list: a smooth reversible ceiling within one Fibonacci column
 width avoids column-count snaps at wraparound, leaving its scripted drag in the
 separate lookup.
+Nine faster-tour-only rooms left this list across all four eras through 8x:
+Clifford and Menagerie hold gentle single-pass gallery basin sweeps inside fixed
+canonical bounds (`[-1-|c|, 1+|c|]`), De Jong, Pickover, and Rossler monotonically
+reveal their canonical fixed-parameter trajectories (`3,500..10,000`, `1,200..24,000`,
+and `1,500..6,000` steps) while preserving hand parameter pokes, Hofstadter Q
+grows monotonically within one fixed `n = 180` horizon without peak-normalization
+rescaling, Sandpile starts in its settled avalanche band (`540` grains, `96`
+pour sweep), Sieve holds a fixed `15x15` lattice while smoothly advancing the
+strike threshold without grid-resize strobes, and Whispering Table sweeps one
+upper confocal sector cleanly. Their scripted drag/beat entries remain in the
+separate lookup where recorded.
 Two different facts sit inside the rooms that remain. A room already above
 3 general flashes per second at normal speed, in any listed era, is flashing
 in the picture. Holding that automatic tour still would clear the counter
-and erase the motion the room is for. Those rooms wait on a product
+and erase the motion the room is for. Those 11 rooms wait on a product
 decision before any further tour edit: `aizawa` (Vector and Modern),
 `duffing` (Vector and Modern), `gingerbread`, `gumowski-mira` (Vector and
 Modern), `henon-heiles` (Vector and Modern), `hopalong`, `lorenz`,
 `sinai-billiard` (Vector and Modern), `sprott`, `the-magnet` (Phosphor,
 Vector, and Modern), and `thomas` (EightBit, Vector, and Modern). Lorenz
 measures 6 in Phosphor and 13 to 14 in the other listed eras at normal
-speed. The other remaining rows are quiet at normal speed and over only on
-a faster tour: `clifford`, `dejong`, `hofstadter-q`, `menagerie`,
-`pickover`, `rossler`, `sandpile`, `sieve`, `times-tables`, and
-`whispering-table`. Sandpile and Sieve are already over
-at 2x in some eras. Times Tables is Vector only, general rate 6 at 8x, and
-its sweep still runs from the two-times table through the four-lobe target
-at k = 5. The scripted input lookup is a separate list of 77 rooms. An
+speed. The sole remaining faster-tour-only entry is `times-tables` (Vector
+only, general rate 6 at 8x), left untouched to preserve its flagship golden
+sweep from the two-times table through the four-lobe target at k = 5. The
+scripted input lookup is a separate list of 77 rooms. An
 automatic-tour change leaves those drag and beat warnings where they are.
 The [regional red room review](https://github.com/blisspixel/numinous/issues/487)
 records the earlier rates and the changes to each tour or palette.

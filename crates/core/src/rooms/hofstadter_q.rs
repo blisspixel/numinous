@@ -27,7 +27,7 @@ fn length(t: f64, hand: Option<(f64, f64)>) -> usize {
     if let Some((x, _)) = hand {
         (20 + (x * 200.0) as usize).clamp(20, 240)
     } else {
-        (40 + (phase_unit(t) * 140.0) as usize).clamp(20, 200)
+        (110 + (phase_unit(t) * 70.0) as usize).clamp(110, 180)
     }
 }
 
@@ -49,17 +49,22 @@ fn q_seq(n: usize) -> Vec<u32> {
     q
 }
 
-fn draw(canvas: &mut dyn Surface, n: usize, seed: u64) {
+fn draw_horizon(canvas: &mut dyn Surface, horizon: usize, visible_n: usize, seed: u64) {
     let (width, height) = canvas.draw_bounds();
     if width == 0 || height == 0 {
         return;
     }
-    let n = n.clamp(3, 300);
-    let q = q_seq(n);
+    let horizon = horizon.clamp(3, 300);
+    let visible_n = visible_n.clamp(1, horizon);
+    let q = q_seq(horizon);
     let max_q = q.iter().copied().max().unwrap_or(1).max(1) as f64;
     let shift = if seed == 0 { 0 } else { (seed % 5) as usize };
     for col in 0..width {
-        let i = (1 + (col + shift) * n / width.max(1)).clamp(1, n);
+        let i = 1 + (col + shift) * horizon / width.max(1);
+        if i > visible_n {
+            break;
+        }
+        let i = i.clamp(1, visible_n);
         let v = q[i] as f64 / max_q;
         let top = ((1.0 - v) * height.saturating_sub(1) as f64).round() as i32;
         let bot = height.saturating_sub(1) as i32;
@@ -71,6 +76,10 @@ fn draw(canvas: &mut dyn Surface, n: usize, seed: u64) {
             if v > 0.5 { '#' } else { '*' },
         );
     }
+}
+
+fn draw(canvas: &mut dyn Surface, n: usize, seed: u64) {
+    draw_horizon(canvas, n, n, seed);
 }
 
 /// Hofstadter Q room.
@@ -95,7 +104,7 @@ impl HofstadterQ {
 impl Room for HofstadterQ {
 
     fn render(&self, canvas: &mut dyn Surface, t: f64) {
-        draw(canvas, length(t, None), self.seed);
+        draw_horizon(canvas, 180, length(t, None), self.seed);
     }
 
     fn postcard_t(&self) -> f64 {

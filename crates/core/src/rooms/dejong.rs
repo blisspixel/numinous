@@ -36,8 +36,8 @@ fn params(t: f64, hand: Option<(f64, f64)>, seed: u64) -> (f64, f64, f64, f64) {
     if let Some((x, y)) = hand {
         (-2.0 + x * 4.0, -2.0 + y * 4.0, -1.2 + s, 2.0)
     } else {
-        let u = phase_unit(t);
-        (1.4 + u * 0.4 + s, -2.3 + u * 0.2, 2.4, -2.1 + s)
+        let _ = phase_unit(t);
+        (1.4 + s, -2.3, 2.4, -2.1 + s)
     }
 }
 
@@ -45,7 +45,7 @@ fn step((x, y): (f64, f64), [a, b, c, d]: [f64; 4]) -> (f64, f64) {
     (crate::fmath::sin(a * y) - crate::fmath::cos(b * x), crate::fmath::sin(c * x) - crate::fmath::cos(d * y))
 }
 
-fn draw(canvas: &mut dyn Surface, a: f64, b: f64, c: f64, d: f64) {
+fn draw_iters(canvas: &mut dyn Surface, a: f64, b: f64, c: f64, d: f64, iters: usize) {
     // Each coordinate is a difference of two values in [-1, 1].
     let Some(plane) = PhasePlane::fit(canvas, [(-2.0, -2.0), (2.0, 2.0)].into_iter()) else {
         return;
@@ -53,10 +53,14 @@ fn draw(canvas: &mut dyn Surface, a: f64, b: f64, c: f64, d: f64) {
     plane.draw_orbit(
         canvas,
         (0.1, 0.1),
-        ITERS,
+        iters,
         |i| if i % 9 == 0 { '#' } else { '*' },
         |point| step(point, [a, b, c, d]),
     );
+}
+
+fn draw(canvas: &mut dyn Surface, a: f64, b: f64, c: f64, d: f64) {
+    draw_iters(canvas, a, b, c, d, ITERS);
 }
 
 /// Peter de Jong attractor room.
@@ -81,7 +85,8 @@ impl DeJong {
 impl Room for DeJong {
     fn render(&self, canvas: &mut dyn Surface, t: f64) {
         let (a, b, c, d) = params(t, None, self.seed);
-        draw(canvas, a, b, c, d);
+        let iters = 3_500 + (phase_unit(t) * (ITERS - 3_500) as f64).round() as usize;
+        draw_iters(canvas, a, b, c, d, iters);
     }
 
     fn postcard_t(&self) -> f64 {
