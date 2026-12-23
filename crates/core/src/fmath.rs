@@ -373,7 +373,9 @@ mod tests {
                 if path.is_dir() {
                     scan_dir(&path, violations);
                 } else if path.extension().and_then(|e| e.to_str()) == Some("rs")
-                    && !path.ends_with("fmath.rs")
+                    && !path.file_name().and_then(|n| n.to_str()).is_some_and(|n| {
+                        n == "fmath.rs" || n == "tests.rs" || n.ends_with("_tests.rs")
+                    })
                 {
                     let text = std::fs::read_to_string(&path).expect("read rs");
                     let prod = text.split("#[cfg(test)]").next().unwrap_or(&text);
