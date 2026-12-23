@@ -117,6 +117,11 @@ PROBES: tuple[Probe, ...] = (
     Probe(["study", "lissajous"]),
     Probe(["study", "lissajous", "--depth", "mathematics", "--json"]),
     Probe(["sunflower", "--board", "4201", "--inspect", "1-2,3-4,5-6"]),
+    # Workbench subcommands: one-shot mathematical checks and capsule inspection.
+    Probe(["conjecture"]),
+    Probe(["matrix"]),
+    Probe(["patch"]),
+    Probe(["score"]),
     # The games, which are where the escapes actually were.
     Probe(["arcade"]),
     Probe(["hackenbush"]),
@@ -170,6 +175,8 @@ def isolated_env(home: Path, no_color: bool) -> dict[str, str]:
     """
     env = dict(os.environ)
     env.pop("NO_COLOR", None)
+    if env.get("TERM", "").lower() == "dumb":
+        env.pop("TERM", None)
     env["HOME"] = str(home)
     env["USERPROFILE"] = str(home)
     env["NUMINOUS_HOME"] = str(home / "install")

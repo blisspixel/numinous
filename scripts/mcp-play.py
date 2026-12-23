@@ -52,6 +52,7 @@ MAX_RESPONSE_LINE_BYTES = 1_000_000
 MAX_JSON_NESTING_DEPTH = 32
 MAX_DIAGNOSTIC_CHARACTERS = 4096
 MCP_PROTOCOL_VERSION = "2026-07-28"
+ALLOWED_SERVER_PROFILES = frozenset({"full", "first-contact"})
 PROTOCOL_VERSION_META_KEY = "io.modelcontextprotocol/protocolVersion"
 CLIENT_INFO_META_KEY = "io.modelcontextprotocol/clientInfo"
 CLIENT_CAPABILITIES_META_KEY = "io.modelcontextprotocol/clientCapabilities"
@@ -553,6 +554,7 @@ def _session(
     expected_revision: str | None = None,
     expected_source_sha256: str | None = None,
     state_root: Path | None = None,
+    server_profile: str | None = None,
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     """Send requests through one fresh server and one bounded profile."""
     if state_root is None:
@@ -562,12 +564,14 @@ def _session(
                 Path(state_dir),
                 expected_revision=expected_revision,
                 expected_source_sha256=expected_source_sha256,
+                server_profile=server_profile,
             )
     return _session_in_profile(
         requests,
         state_root,
         expected_revision=expected_revision,
         expected_source_sha256=expected_source_sha256,
+        server_profile=server_profile,
     )
 
 
@@ -577,8 +581,11 @@ def _session_in_profile(
     *,
     expected_revision: str | None = None,
     expected_source_sha256: str | None = None,
+    server_profile: str | None = None,
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     """Send requests through one fresh server using one caller-owned profile."""
+    if server_profile is not None and server_profile not in ALLOWED_SERVER_PROFILES:
+        raise McpPlayError(f"unsupported MCP server profile {server_profile!r}")
     if len(requests) > MAX_SESSION_REQUESTS:
         raise McpPlayError(
             f"server session exceeds the {MAX_SESSION_REQUESTS}-request limit"
@@ -623,11 +630,14 @@ def _session_in_profile(
     binary = artifact.path
     if _sha256_file(binary) != artifact.sha256:
         raise McpPlayError("private server artifact changed before execution")
+    command = [str(binary)]
+    if server_profile is not None:
+        command.extend(["--profile", server_profile])
     with tempfile.TemporaryFile(mode="w+b") as stdout_file:
         with tempfile.TemporaryFile(mode="w+b") as stderr_file:
             try:
                 process = subprocess.run(
-                    [str(binary)],
+                    command,
                     input=payload,
                     stdout=stdout_file,
                     stderr=stderr_file,
@@ -751,6 +761,7 @@ def _discover(
     expected_revision: str | None = None,
     expected_source_sha256: str | None = None,
     state_root: Path | None = None,
+    server_profile: str | None = None,
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     """Discover the server, then issue independently versioned modern requests."""
     discover = _modern_request(
@@ -765,6 +776,7 @@ def _discover(
         expected_revision=expected_revision,
         expected_source_sha256=expected_source_sha256,
         state_root=state_root,
+        server_profile=server_profile,
     )
     discovery = _response_result(responses[0], "server/discover")
     if (
@@ -779,11 +791,14 @@ def _discover(
 class IsolatedMcpProfile:
     """A disposable profile shared across a bounded sequence of MCP calls."""
 
-    def __init__(self) -> None:
+    def __init__(self, *, server_profile: str | None = None) -> None:
+        if server_profile is not None and server_profile not in ALLOWED_SERVER_PROFILES:
+            raise McpPlayError(f"unsupported MCP server profile {server_profile!r}")
         self._owner = tempfile.TemporaryDirectory(prefix=STATE_DIR_PREFIX)
         self._root = Path(self._owner.name)
         self._closed = False
         self._operations = 0
+        self._server_profile = server_profile
 
     def __enter__(self) -> "IsolatedMcpProfile":
         return self
@@ -812,6 +827,7 @@ class IsolatedMcpProfile:
         responses, build_receipt = _discover(
             [{"jsonrpc": "2.0", "id": 2, "method": "tools/list"}],
             state_root=self._root,
+            server_profile=self._server_profile,
         )
         result = _response_result(responses[-1], "tools/list")
         tools = result.get("tools")
@@ -832,6 +848,7 @@ class IsolatedMcpProfile:
                 }
             ],
             state_root=self._root,
+            server_profile=self._server_profile,
         )
         return _response_result(responses[-1], f"tool '{tool}'")
 

@@ -903,6 +903,12 @@ struct ScoreArgs {
     /// Per-visit variation seed.
     #[arg(long, default_value_t = 0)]
     variation: u64,
+    /// Optional built-in showcase fixture (for example "times-tables").
+    #[arg(long)]
+    fixture: Option<String>,
+    /// Playback pacing: original, even, or `tempo:<factor>` (0.25..=4.0).
+    #[arg(long, default_value = "original")]
+    pacing: String,
     /// Emit structured JSON.
     #[arg(long)]
     json: bool,
@@ -2053,6 +2059,8 @@ fn run(command: Command, journey: &mut Journey) -> ExitCode {
             args.frames,
             args.frame,
             args.variation,
+            args.fixture.as_deref(),
+            &args.pacing,
             args.json,
         )),
         Command::Completion { shell } => {
@@ -4020,6 +4028,7 @@ fn oracles_report(as_json: bool) -> Result<String, String> {
                     "diverged": w.diverged,
                     "scopeNote": w.scope_note,
                     "citations": w.citations,
+                    "leanStatement": w.lean_statement(),
                     "digest": w.digest,
                 })
             })
@@ -4247,42 +4256,107 @@ fn patch_report(
     }
 }
 
+fn parse_timeline_pacing(raw: &str) -> Result<numinous_core::TimelinePacing, String> {
+    let trimmed = raw.trim();
+    if trimmed.eq_ignore_ascii_case("original") {
+        return Ok(numinous_core::TimelinePacing::Original);
+    }
+    if trimmed.eq_ignore_ascii_case("even") {
+        return Ok(numinous_core::TimelinePacing::Even);
+    }
+    if let Some(rest) = trimmed.strip_prefix("tempo:") {
+        let factor: f64 = rest
+            .trim()
+            .parse()
+            .map_err(|_| format!("invalid tempo factor '{rest}'; expected finite 0.25..=4.0"))?;
+        let pacing = numinous_core::TimelinePacing::Tempo(factor);
+        pacing.label()?;
+        return Ok(pacing);
+    }
+    Err(format!(
+        "unknown pacing '{trimmed}'; expected original, even, or tempo:<factor>"
+    ))
+}
+
 fn score_report(
     room: &str,
     total_frames: u16,
     frame: u16,
     variation: u64,
+    fixture: Option<&str>,
+    pacing_str: &str,
     as_json: bool,
 ) -> Result<String, String> {
-    let events = vec![
-        numinous_core::ScoreEvent {
-            frame: 0,
-            input: numinous_core::RoomInput::PointerDown {
-                x: 0.25,
-                y: 0.35,
-                t: 0.1,
-            },
-        },
-        numinous_core::ScoreEvent {
-            frame: total_frames / 2,
-            input: numinous_core::RoomInput::PointerMove {
-                x: 0.75,
-                y: 0.65,
-                t: 0.5,
-            },
-        },
-    ];
-    let score =
-        numinous_core::GestureScore::new(room, variation, total_frames, events, None, None, None)?;
-    let rendered = score.render_frame(frame, 64, 24)?;
+    let pacing = parse_timeline_pacing(pacing_str)?;
+    let score = match fixture {
+        Some(name) if name.trim().eq_ignore_ascii_case("times-tables") => {
+            if room != "times-tables" {
+                return Err("fixture 'times-tables' requires --room times-tables".to_string());
+            }
+            numinous_core::GestureScore::times_tables_showcase()
+        }
+        Some(other) => {
+            return Err(format!(
+                "unknown fixture '{other}'; supported fixtures: times-tables"
+            ));
+        }
+        None => {
+            let events = vec![
+                numinous_core::ScoreEvent {
+                    frame: 0,
+                    input: numinous_core::RoomInput::PointerDown {
+                        x: 0.25,
+                        y: 0.35,
+                        t: 0.1,
+                    },
+                },
+                numinous_core::ScoreEvent {
+                    frame: total_frames / 2,
+                    input: numinous_core::RoomInput::PointerMove {
+                        x: 0.75,
+                        y: 0.65,
+                        t: 0.5,
+                    },
+                },
+            ];
+            numinous_core::GestureScore::new(
+                room,
+                variation,
+                total_frames,
+                events,
+                None,
+                None,
+                None,
+            )?
+        }
+    };
+    let salient = score.salient_changes();
+    let (rendered, cursor) = score.render_frame_paced(frame, 64, 24, pacing)?;
     if as_json {
+        let markers: Vec<serde_json::Value> = salient
+            .iter()
+            .map(|m| {
+                serde_json::json!({
+                    "index": m.index,
+                    "frame": m.frame,
+                    "phase": m.phase,
+                    "label": m.label,
+                    "detail": m.detail,
+                })
+            })
+            .collect();
         let payload = serde_json::json!({
             "schema": score.schema,
             "schemaVersion": score.schema_version,
             "room": score.room_id,
             "totalFrames": score.total_frames,
             "frame": rendered.frame,
+            "mappedFrame": cursor.mapped_frame,
             "phase": rendered.phase,
+            "pacing": cursor.pacing,
+            "activeEvents": cursor.active_events,
+            "status": cursor.status,
+            "salientChanges": markers,
             "digest": score.digest,
             "frameDigest": rendered.frame_digest,
             "noteCount": rendered.note_count,
@@ -4290,14 +4364,23 @@ fn score_report(
         });
         Ok(format!("{}\n", to_pretty(&payload)))
     } else {
+        let marker_line = salient
+            .iter()
+            .map(|m| format!("{}@f{}:{}", m.label, m.frame, m.detail))
+            .collect::<Vec<_>>()
+            .join(" | ");
         Ok(format!(
-            "GestureScore {} | frame {}/{} (t={:.3}) | digest={} | frameDigest={}\n\n{}",
+            "GestureScore {} | frame {}/{} (mapped={}, pacing={}, t={:.3}, active={}) | digest={} | frameDigest={}\nMarkers: {}\n\n{}",
             score.room_id,
             rendered.frame,
             score.total_frames,
+            cursor.mapped_frame,
+            cursor.pacing,
             rendered.phase,
+            cursor.active_events,
             &score.digest[..12],
             &rendered.frame_digest[..12],
+            marker_line,
             rendered.ascii,
         ))
     }

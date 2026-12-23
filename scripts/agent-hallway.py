@@ -89,24 +89,42 @@ def initialize_script() -> dict[str, Any]:
                 "NUMINOUS_CAIRN": str(Path(state_dir) / "cairn.json"),
             }
         )
-        request = {
-            "jsonrpc": "2.0",
-            "id": 1,
-            "method": "server/discover",
-            "params": {
-                "_meta": {
-                    "io.modelcontextprotocol/protocolVersion": "2026-07-28",
-                    "io.modelcontextprotocol/clientCapabilities": {},
-                    "io.modelcontextprotocol/clientInfo": {
-                        "name": "agent-hallway",
-                        "version": "1",
-                    },
-                }
+        requests = [
+            {
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": "server/discover",
+                "params": {
+                    "_meta": {
+                        "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                        "io.modelcontextprotocol/clientCapabilities": {},
+                        "io.modelcontextprotocol/clientInfo": {
+                            "name": "agent-hallway",
+                            "version": "1",
+                        },
+                    }
+                },
             },
-        }
+            {
+                "jsonrpc": "2.0",
+                "id": 2,
+                "method": "tools/list",
+                "params": {
+                    "_meta": {
+                        "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                        "io.modelcontextprotocol/clientCapabilities": {},
+                        "io.modelcontextprotocol/clientInfo": {
+                            "name": "agent-hallway",
+                            "version": "1",
+                        },
+                    }
+                },
+            },
+        ]
+        payload = "\n".join(json.dumps(item) for item in requests) + "\n"
         proc = subprocess.run(
             [path],
-            input=json.dumps(request) + "\n",
+            input=payload,
             capture_output=True,
             text=True,
             cwd=ROOT,
@@ -116,30 +134,43 @@ def initialize_script() -> dict[str, Any]:
         if proc.returncode != 0:
             return {"ok": False, "error": proc.stderr.strip() or proc.stdout.strip()}
         try:
-            response = json.loads(proc.stdout.strip().splitlines()[0])
+            lines = [line for line in proc.stdout.splitlines() if line.strip()]
+            discover_resp = json.loads(lines[0])
+            tools_resp = json.loads(lines[1])
         except (ValueError, IndexError) as error:
             return {"ok": False, "error": str(error)}
-        instructions = ((response.get("result") or {}).get("instructions")) or ""
+        instructions = ((discover_resp.get("result") or {}).get("instructions")) or ""
+        tools = ((tools_resp.get("result") or {}).get("tools")) or []
+        play_room_props: dict[str, Any] = {}
+        play_room_desc = ""
+        for tool in tools:
+            if isinstance(tool, dict) and tool.get("name") == "play_room":
+                play_room_desc = str(tool.get("description") or "")
+                schema = tool.get("inputSchema")
+                if isinstance(schema, dict) and isinstance(schema.get("properties"), dict):
+                    play_room_props = schema["properties"]
+                break
+        surface = f"{instructions}\n{play_room_desc}"
         ok = (
-            "place_wager" in instructions
-            and "number_wager" in instructions
-            and "speed_wager" in instructions
-            and "policy_wager" in instructions
-            and "die_choice" in instructions
-            and "counter_wager" in instructions
-            and "describe_room is a safe doorway" in instructions
-            and "reveal_room opens only after" in instructions
+            "place_wager" in play_room_props
+            and "number_wager" in play_room_props
+            and "speed_wager" in play_room_props
+            and "policy_wager" in play_room_props
+            and "die_choice" in play_room_props
+            and "counter_wager" in play_room_props
+            and "describe_room is a safe doorway" in surface
+            and "reveal_room opens only after" in surface
         )
         return {
             "ok": ok,
-            "has_place_wager": "place_wager" in instructions,
-            "has_number_wager": "number_wager" in instructions,
-            "has_speed_wager": "speed_wager" in instructions,
-            "has_policy_wager": "policy_wager" in instructions,
-            "has_die_choice": "die_choice" in instructions,
-            "has_counter_wager": "counter_wager" in instructions,
-            "safe_describe": "describe_room is a safe doorway" in instructions,
-            "earned_reveal": "reveal_room opens only after" in instructions,
+            "has_place_wager": "place_wager" in play_room_props,
+            "has_number_wager": "number_wager" in play_room_props,
+            "has_speed_wager": "speed_wager" in play_room_props,
+            "has_policy_wager": "policy_wager" in play_room_props,
+            "has_die_choice": "die_choice" in play_room_props,
+            "has_counter_wager": "counter_wager" in play_room_props,
+            "safe_describe": "describe_room is a safe doorway" in surface,
+            "earned_reveal": "reveal_room opens only after" in surface,
         }
 
 

@@ -11941,6 +11941,25 @@ fn wave4_new_workbench_mcp_tools_validate_and_emit_verbatim_next() {
                 ]
             }),
         ),
+        (
+            "gesture_score",
+            json!({
+                "room": "times-tables",
+                "fixture": "times-tables",
+                "frame": 45,
+                "pacing": "even"
+            }),
+        ),
+        (
+            "gesture_score",
+            json!({
+                "room": "times-tables",
+                "fixture": "times-tables",
+                "frame": 45,
+                "pacing": "tempo",
+                "tempo": 2.0
+            }),
+        ),
     ] {
         let reply = call(tool, args.clone());
         assert_eq!(reply["result"]["isError"], false, "{tool} {args}: {reply}");

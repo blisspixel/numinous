@@ -5,6 +5,31 @@ project uses evidence-labeled milestones (see [ROADMAP.md](docs/ROADMAP.md)), no
 
 ## [Unreleased]
 
+## [0.5.0-alpha.28] - 2026-12-22
+
+### Added
+- **Pure-Rust transcendental math (`crates/core/src/fmath.rs`, `#559`):** routes floating-point trig, hyperbolic, log/exp, `powf`, `powi`, `atan2`, and `cbrt` through pure-Rust `libm` across `crates/core` and CPU reference renderers, guarded by `clippy.toml` `disallowed-methods` so rooms replay bit-deterministically across hosts and toolchains.
+- **MCP first-contact usability, carried workspace, and actionability (`#555`, `#556`, `#557`, `#558`):**
+  - Caller-carried `WorkspaceSnapshot` (`numinous.workspace-snapshot` v1) in `workspace` (`faces/mcp/src/workspace.rs`) with snapshot validation and recovery hints.
+  - Lean `--profile first-contact` MCP mode exposing 7 core discovery and study tools (`list_rooms`, `describe_room`, `play_room`, `reveal_room`, `watch_show`, `study_room`, `quiz`) within <= 2,500 est tokens while preserving full `inputSchema` validation and verbatim `Next:` playability, also wired directly into `scripts/local-agent-playtest.py`.
+  - Concise `server_instructions` (<= 4,096 chars), exhaustive MCP tool annotations, verbatim `Next: <tool> <json>` lines paired with `structuredContent.next`, actionable retry lines (`Retry: ...`) and valid `t` hints on errors, `summary` fields on state tools, and App Watch Agent strict `Next: save_creation` projection parity.
+- **Interval witnesses, Matrix Lab, Conjecture Workbench, Studio Patches, Structural Sound, and Gesture Scores (`#547`, `#548`, `#549`, `#550`, `#552`, `#553`):**
+  - `crates/core/src/interval_math.rs`: outward-rounded `Interval64` arithmetic, Lean 4 witness claim skeletons (`leanStatement`), and SHA-256 chaos divergence witnesses (`intervalWitnesses` in `numinous oracles --json`).
+  - `crates/core/src/matrix_lab.rs`, CLI `numinous matrix`, and MCP `matrix_lab`: bounded 2x2/3x3 eigenvalues, real eigenvectors, 2x2 SVD, stability/orientation grading, ASCII deformation plots, and structural audio.
+  - `crates/core/src/conjecture.rs`, CLI `numinous conjecture`, and MCP `conjecture`: fail-closed empirical checks for Lonely Runner and Littlewood polynomials with explicit epistemic scope (`bounded-empirical-check-not-universal-proof`).
+  - `crates/core/src/studio_patch.rs` and CLI `numinous patch`: two-node readout-to-phase signal patches enforcing the 60 FPS photosensitivity budget.
+  - `crates/core/src/structural_audio.rs`: BESSEL `J_1'` modal synthesis for `hot-spots-eigenmode` and normalized flat-spectrum partial banks for `littlewood-ultraflat`.
+  - `crates/core/src/gesture_score.rs`, CLI `numinous score`, and MCP `gesture_score`: deterministic 60 FPS, <= 300-frame clock-locked gesture performance capsules with mid-performance remix digests, three-change `times-tables` timeline fixture and `original`/`even`/`tempo` pacing comparisons, and zero disk I/O during render (expanding MCP to 47 tools).
+- **Parallax frustum shear, GPU `T^3` SDF raymarching, and Social Numinous no-backfill transport (`#541`, `#551`, `#545`):**
+  - `crates/core/src/rooms/two_strands.rs`: bounded off-axis frustum shear `(vx, vy)` pinning the `z = 0` focal plane while separating depth via mouse or keyboard nudges and fixed-view reset without altering 3D samples or answers.
+  - `crates/gpu/src/sdf.{wgsl,rs}`: `TorusSdfRenderer` (`T^3` Ball, Tube, and Slab geodesic SDF raymarcher) sharing `numinous-core::rooms::torus_isoperimetric` transitions with shared compute dispatch/readback helpers and 8x photosensitivity verification.
+  - `crates/broadcast/src/social.rs`: channel directory (`01 The Overture`, `02 Open Workbench`), opt-in `ParticipantStatus` visibility, `ChordPointer`, non-mutating `MoveSuggestion`, simulated `QuotaExceeded` fallback to solo play, slow-client `poll_chat` dropped-count skip, and strict no-backfill semantics across late join and rejoin.
+
+### Fixed
+- **MCP boundary validation and hardening (`#560`, `#561`, Wave 6 audit):** `munch` rejects off-board bite coordinates instead of silently dropping them; `quiz` rejects non-choice guesses before scoring/progression; `matrix_tools`, `conjecture_tools`, `score_tools`, and `faces/cli` enforce bounded array pre-allocation, strict `u16`/dimension ranges, single-char keys, explicit prediction validation, and collision-free Lonely Runner `Next` arguments.
+- **Nine faster-tour regional flash clearances:** smoothed automatic tours for `clifford`, `dejong`, `hofstadter-q`, `menagerie`, `pickover`, `rossler`, `sandpile`, `sieve`, and `whispering-table` across all four eras through 8x, removing all nine from `KNOWN_OVER_FLASH_AREA` (`times-tables` flagship goldens and the 11 normal-speed rooms unchanged) and syncing `sinai-billiard` baseline rows to pure-Rust `libm`.
+- **Safe leaf dependency updates and CLI stack boxing:** boxed Wave 4 `clap` subcommand argument structs (`MatrixArgs`, `ConjectureArgs`, `PatchArgs`, `ScoreArgs`) to avoid Windows debug test stack overflows, and updated leaf patch versions (`ctrlc`, `libc`, `polling`, `rustix`, `serial2`, `smallvec`, `uuid`) cleanly under `cargo audit` and `cargo deny check`.
+
 ## [0.5.0-alpha.27] - 2026-12-21
 
 ### Added

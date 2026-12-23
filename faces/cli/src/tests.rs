@@ -7418,6 +7418,15 @@ fn cli_oracles_reports_all_twenty_four_oracles_in_text_and_json() {
     assert_eq!(witnesses.len(), 2);
     assert_eq!(witnesses[0]["diverged"], true);
     assert_eq!(witnesses[1]["diverged"], true);
+    assert!(witnesses[0]["leanStatement"].as_str().is_some_and(|s| {
+        s.contains("theorem logistic_chaos_divergence_enclosure")
+            && s.contains("not a universal proof")
+    }));
+    assert!(
+        witnesses[1]["leanStatement"]
+            .as_str()
+            .is_some_and(|s| s.contains("theorem henon_chaos_divergence_enclosure"))
+    );
 }
 
 #[test]
@@ -7453,8 +7462,51 @@ fn cli_wave4_workbenches_report_and_fail_closed() {
         super::patch_report("logistic-map", "times-tables", 0.5, 0.1, 8, 48, 24, true).is_err()
     );
 
-    let s_json = super::score_report("times-tables", 120, 30, 0, true).expect("score");
+    let s_json =
+        super::score_report("times-tables", 120, 30, 0, None, "original", true).expect("score");
     let sv: serde_json::Value = serde_json::from_str(&s_json).unwrap();
     assert_eq!(sv["frame"], 30);
-    assert!(super::score_report("times-tables", 400, 0, 0, true).is_err());
+    assert_eq!(sv["pacing"], "original");
+
+    let fx_orig = super::score_report(
+        "times-tables",
+        300,
+        45,
+        0,
+        Some("times-tables"),
+        "original",
+        true,
+    )
+    .expect("showcase original");
+    let fx_even = super::score_report(
+        "times-tables",
+        300,
+        45,
+        0,
+        Some("times-tables"),
+        "even",
+        true,
+    )
+    .expect("showcase even");
+    let fx_fast = super::score_report(
+        "times-tables",
+        300,
+        45,
+        0,
+        Some("times-tables"),
+        "tempo:2.0",
+        true,
+    )
+    .expect("showcase tempo");
+    let v_orig: serde_json::Value = serde_json::from_str(&fx_orig).unwrap();
+    let v_even: serde_json::Value = serde_json::from_str(&fx_even).unwrap();
+    let v_fast: serde_json::Value = serde_json::from_str(&fx_fast).unwrap();
+    assert_eq!(v_orig["salientChanges"].as_array().unwrap().len(), 3);
+    assert_eq!(v_orig["mappedFrame"], 45);
+    assert_eq!(v_orig["activeEvents"], 1);
+    assert_eq!(v_even["activeEvents"], 0);
+    assert_ne!(v_even["mappedFrame"], v_orig["mappedFrame"]);
+    assert_eq!(v_fast["mappedFrame"], 90);
+    assert!(super::score_report("times-tables", 120, 0, 0, None, "tempo:9.0", true).is_err());
+    assert!(super::score_report("times-tables", 400, 0, 0, None, "original", true).is_err());
 }

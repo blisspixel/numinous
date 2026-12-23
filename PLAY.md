@@ -184,6 +184,7 @@ workflows. It is readable offline in a release archive.
 | Watch and listen | App Cabinet > Modes > Watch, Vibe, Listen, or The Overture for the four-room piece. CLI `numinous tour`, or MCP `watch_show` with `{"show":"overture"}` for the piece. |
 | Read the mathematics | App E or ?, CLI `numinous study lissajous`, CLI `numinous oracles`, or MCP `study_room`. |
 | Explore Pleccative Play | App Cabinet > Modes > Pleccative Play, CLI `numinous pleccative`, or MCP `pleccative`. |
+| Analyze matrices, conjectures, patches, or scores | CLI `numinous matrix`, `numinous conjecture`, `numinous patch`, or `numinous score`; MCP `matrix_lab`, `conjecture`, or `gesture_score`. |
 | Draw and hear a formula | App Tab, CLI `numinous plot "sin(a*x)"`, or MCP `plot_expression` with `{"expr":"sin(a*x)"}`. |
 | Solve a route puzzle | Open Route Lab, run `numinous route-lab`, or call MCP `route_lab` with `{}`. V in the App, or `choices` then `choice_step` over CLI and MCP, watches nearest-next choose. |
 | Play a game | Open Games in the Cabinet; `numinous --help` and the MCP tool list show the other faces' games. |

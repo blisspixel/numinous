@@ -24,11 +24,16 @@ SPEC.loader.exec_module(MODULE)
 
 class PlotBodyTests(unittest.TestCase):
     def test_each_face_may_keep_its_own_voice(self) -> None:
-        # The CLI prints a header; MCP prints a header and a discovery line.
+        # The CLI prints a header; MCP prints a header, a discovery line, and a trailing Next call.
         # Requiring those to match would require the faces to be one thing
         # rather than to agree about the mathematics.
         cli = "y = sin(x)    x in [-6.283, 6.283]\n\n  ##  \n ####\n"
-        mcp = "y = sin(x)    x in [-6.283, 6.283]\nDiscovery: manual\n\n  ##  \n ####\n"
+        mcp = (
+            "y = sin(x)    x in [-6.283, 6.283]\n"
+            "Discovery: manual\n\n"
+            "  ##  \n ####\n\n\n"
+            'Next: save_creation {"a":1.0,"expr":"sin(x)"}\n'
+        )
         self.assertEqual(MODULE.plot_body(cli), MODULE.plot_body(mcp))
 
     def test_a_different_drawing_is_not_equal(self) -> None:

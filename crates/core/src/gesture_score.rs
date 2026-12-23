@@ -39,6 +39,65 @@ pub struct ScoreEvent {
     pub input: RoomInput,
 }
 
+/// Playback pacing mode for timeline cursor comparison (`#552`).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum TimelinePacing {
+    /// Original recorded 60 FPS event timing (`1.0x`).
+    Original,
+    /// Spread recorded gesture transitions evenly across the score duration.
+    Even,
+    /// Uniform speed scaling factor in `0.25..=4.0` relative to the original clock.
+    Tempo(f64),
+}
+
+impl TimelinePacing {
+    /// Validate pacing parameters and format a canonical pacing label.
+    pub fn label(&self) -> Result<String, String> {
+        match *self {
+            Self::Original => Ok("original".to_string()),
+            Self::Even => Ok("even".to_string()),
+            Self::Tempo(factor) => {
+                if !factor.is_finite() || !(0.25..=4.0).contains(&factor) {
+                    return Err("tempo scaling factor must be finite in 0.25..=4.0".to_string());
+                }
+                Ok(format!("tempo:{factor:.2}x"))
+            }
+        }
+    }
+}
+
+/// Salient parameter transition marker along a gesture score timeline.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SalientChange {
+    /// Zero-based marker index (`0..3`).
+    pub index: usize,
+    /// Source score frame index of the transition.
+    pub frame: u16,
+    /// Normalized clock phase at `frame`.
+    pub phase: f64,
+    /// Short marker label (`change 1`..`change 3`).
+    pub label: String,
+    /// Parameter or input description at the transition.
+    pub detail: String,
+}
+
+/// Deterministic timeline cursor readout under a chosen [`TimelinePacing`].
+#[derive(Debug, Clone, PartialEq)]
+pub struct TimelineCursor {
+    /// Requested timeline frame index (`0..total_frames`).
+    pub frame: u16,
+    /// Source frame selected under the requested pacing rule.
+    pub mapped_frame: u16,
+    /// Normalized clock phase `t` in `[0, 1)`.
+    pub phase: f64,
+    /// Canonical pacing label (`original`, `even`, or `tempo:<f>x`).
+    pub pacing: String,
+    /// Number of active gesture events at this cursor position.
+    pub active_events: usize,
+    /// Room status string evaluated at the cursor if available.
+    pub status: Option<String>,
+}
+
 /// Portable, deterministic five-second performance capsule.
 #[derive(Debug, Clone, PartialEq)]
 pub struct GestureScore {
@@ -252,29 +311,8 @@ impl GestureScore {
         width: usize,
         height: usize,
     ) -> Result<ScoreFrameRender, String> {
-        if !(8..=256).contains(&width) || !(6..=128).contains(&height) {
-            return Err("render width must be 8..=256 and height 6..=128".to_string());
-        }
-        let room = room_by_id_with(&self.room_id, self.variation)
-            .ok_or_else(|| format!("unknown room '{}'", self.room_id))?;
-        let (phase, inputs) = self.inputs_at(frame)?;
-        let mut ascii = Canvas::new(width, height);
-        let mut raster = Raster::with_accent(width, height, room.meta().accent);
-        room.render_input(&mut ascii, phase, &inputs);
-        room.render_input(&mut raster, phase, &inputs);
-        let status = room.status_input(phase, &inputs);
-        let spec = room.sound_input(phase, &inputs);
-        let rgba = raster.to_rgba();
-        let frame_digest = sha256_hex(&sha256_digest(&rgba));
-        Ok(ScoreFrameRender {
-            frame,
-            phase,
-            ascii: ascii.to_text(),
-            status,
-            note_count: spec.notes.len(),
-            rgba,
-            frame_digest,
-        })
+        self.render_frame_paced(frame, width, height, TimelinePacing::Original)
+            .map(|(rendered, _)| rendered)
     }
 
     /// Render the audio stem at clock-locked frame `frame`.
@@ -324,6 +362,231 @@ impl GestureScore {
             author,
             Some(self.digest.clone()),
         )
+    }
+
+    /// Deterministic Times Tables three-change fixture (`300 frames` at `60 FPS`).
+    #[must_use]
+    pub fn times_tables_showcase() -> Self {
+        let events = vec![
+            ScoreEvent {
+                frame: 30,
+                input: RoomInput::PointerDown {
+                    x: 0.20,
+                    y: 0.35,
+                    t: 0.10,
+                },
+            },
+            ScoreEvent {
+                frame: 135,
+                input: RoomInput::PointerMove {
+                    x: 0.65,
+                    y: 0.25,
+                    t: 0.45,
+                },
+            },
+            ScoreEvent {
+                frame: 240,
+                input: RoomInput::PointerMove {
+                    x: 0.85,
+                    y: 0.72,
+                    t: 0.80,
+                },
+            },
+        ];
+        Self::new(
+            "times-tables",
+            0,
+            MAX_SCORE_FRAMES,
+            events,
+            Some("Times Tables Three-Change Solo".to_string()),
+            Some("showcase".to_string()),
+            None,
+        )
+        .expect("static times-tables showcase fixture must satisfy GestureScore invariants")
+    }
+
+    /// Select up to three salient parameter change markers across the score.
+    #[must_use]
+    pub fn salient_changes(&self) -> Vec<SalientChange> {
+        let n = self.events.len();
+        if n == 0 {
+            return Vec::new();
+        }
+        let chosen: Vec<usize> = if n <= 3 {
+            (0..n).collect()
+        } else {
+            vec![0, n / 2, n - 1]
+        };
+        chosen
+            .into_iter()
+            .enumerate()
+            .map(|(idx, ev_idx)| {
+                let ev = &self.events[ev_idx];
+                let phase = (f64::from(ev.frame) / f64::from(self.total_frames)).clamp(0.0, 0.999);
+                let detail = match ev.input {
+                    RoomInput::PointerDown { x, y, t } => {
+                        format!("down ({x:.2}, {y:.2}) @ t={t:.2}")
+                    }
+                    RoomInput::PointerMove { x, y, t } => {
+                        format!("move ({x:.2}, {y:.2}) @ t={t:.2}")
+                    }
+                    RoomInput::PointerUp { x, y, t } => {
+                        format!("up ({x:.2}, {y:.2}) @ t={t:.2}")
+                    }
+                    RoomInput::PointerCancel => "cancel".to_string(),
+                    RoomInput::Wheel { delta } => format!("wheel {delta:+.2}"),
+                    RoomInput::Key { ch } => format!("key '{ch}'"),
+                };
+                SalientChange {
+                    index: idx,
+                    frame: ev.frame,
+                    phase,
+                    label: format!("change {}", idx + 1),
+                    detail,
+                }
+            })
+            .collect()
+    }
+
+    /// Compute the source frame, phase, and active event inputs under `pacing`.
+    pub fn paced_inputs_at(
+        &self,
+        frame: u16,
+        pacing: TimelinePacing,
+    ) -> Result<(u16, f64, Vec<RoomInput>, String), String> {
+        if frame >= self.total_frames {
+            return Err(format!(
+                "frame {frame} out of range for total_frames {}",
+                self.total_frames
+            ));
+        }
+        let pacing_label = pacing.label()?;
+        let max_frame = self.total_frames - 1;
+        match pacing {
+            TimelinePacing::Original => {
+                let (phase, inputs) = self.inputs_at(frame)?;
+                Ok((frame, phase, inputs, pacing_label))
+            }
+            TimelinePacing::Tempo(factor) => {
+                let scaled = (f64::from(frame) * factor)
+                    .round()
+                    .clamp(0.0, f64::from(max_frame)) as u16;
+                let (phase, inputs) = self.inputs_at(scaled)?;
+                Ok((scaled, phase, inputs, pacing_label))
+            }
+            TimelinePacing::Even => {
+                let n = self.events.len();
+                if n == 0 || usize::from(self.total_frames) <= n + 1 {
+                    let (phase, inputs) = self.inputs_at(frame)?;
+                    return Ok((frame, phase, inputs, pacing_label));
+                }
+                let total = usize::from(self.total_frames);
+                let even_slots: Vec<usize> = (0..n).map(|i| ((i + 1) * total) / (n + 1)).collect();
+                let active_count = even_slots
+                    .iter()
+                    .filter(|&&slot| slot <= usize::from(frame))
+                    .count();
+                let inputs: Vec<RoomInput> = self.events[..active_count]
+                    .iter()
+                    .map(|ev| ev.input)
+                    .collect();
+
+                // Piece-wise linear map from evenly spaced trigger slots back to original frames.
+                let mut anchors_even = Vec::with_capacity(n + 2);
+                let mut anchors_orig = Vec::with_capacity(n + 2);
+                anchors_even.push(0_usize);
+                anchors_orig.push(0_usize);
+                for (idx, &slot) in even_slots.iter().enumerate() {
+                    anchors_even.push(slot);
+                    anchors_orig.push(usize::from(self.events[idx].frame));
+                }
+                anchors_even.push(usize::from(max_frame));
+                anchors_orig.push(usize::from(max_frame));
+
+                let f_us = usize::from(frame);
+                let mut mapped = f_us;
+                for w in 0..anchors_even.len() - 1 {
+                    let e0 = anchors_even[w];
+                    let e1 = anchors_even[w + 1];
+                    if f_us >= e0 && f_us <= e1 {
+                        let o0 = anchors_orig[w];
+                        let o1 = anchors_orig[w + 1];
+                        let span = e1.saturating_sub(e0).max(1);
+                        let delta = o1.saturating_sub(o0);
+                        mapped = o0 + ((f_us - e0) * delta) / span;
+                        break;
+                    }
+                }
+                let mapped_u16 = (mapped.min(usize::from(max_frame))) as u16;
+                let phase =
+                    (f64::from(mapped_u16) / f64::from(self.total_frames)).clamp(0.0, 0.999);
+                Ok((mapped_u16, phase, inputs, pacing_label))
+            }
+        }
+    }
+
+    /// Evaluate exact room values and active transition count at cursor `frame`.
+    pub fn cursor_readout(
+        &self,
+        frame: u16,
+        pacing: TimelinePacing,
+    ) -> Result<TimelineCursor, String> {
+        let (mapped_frame, phase, inputs, pacing_label) = self.paced_inputs_at(frame, pacing)?;
+        let room = room_by_id_with(&self.room_id, self.variation)
+            .ok_or_else(|| format!("unknown room '{}'", self.room_id))?;
+        let status = room.status_input(phase, &inputs);
+        Ok(TimelineCursor {
+            frame,
+            mapped_frame,
+            phase,
+            pacing: pacing_label,
+            active_events: inputs.len(),
+            status,
+        })
+    }
+
+    /// Deterministically render a frame using paced cursor mapping (`#552`).
+    pub fn render_frame_paced(
+        &self,
+        frame: u16,
+        width: usize,
+        height: usize,
+        pacing: TimelinePacing,
+    ) -> Result<(ScoreFrameRender, TimelineCursor), String> {
+        if !(8..=256).contains(&width) || !(6..=128).contains(&height) {
+            return Err("render width must be 8..=256 and height 6..=128".to_string());
+        }
+        let (mapped_frame, phase, inputs, pacing_label) = self.paced_inputs_at(frame, pacing)?;
+        let room = room_by_id_with(&self.room_id, self.variation)
+            .ok_or_else(|| format!("unknown room '{}'", self.room_id))?;
+        let mut ascii = Canvas::new(width, height);
+        let mut raster = Raster::with_accent(width, height, room.meta().accent);
+        room.render_input(&mut ascii, phase, &inputs);
+        room.render_input(&mut raster, phase, &inputs);
+        let status = room.status_input(phase, &inputs);
+        let spec = room.sound_input(phase, &inputs);
+        let rgba = raster.to_rgba();
+        let frame_digest = sha256_hex(&sha256_digest(&rgba));
+        let cursor = TimelineCursor {
+            frame,
+            mapped_frame,
+            phase,
+            pacing: pacing_label,
+            active_events: inputs.len(),
+            status: status.clone(),
+        };
+        Ok((
+            ScoreFrameRender {
+                frame,
+                phase,
+                ascii: ascii.to_text(),
+                status,
+                note_count: spec.notes.len(),
+                rgba,
+                frame_digest,
+            },
+            cursor,
+        ))
     }
 }
 
@@ -421,6 +684,64 @@ mod tests {
                 None,
             )
             .is_err()
+        );
+        assert!(TimelinePacing::Tempo(0.1).label().is_err());
+        assert!(TimelinePacing::Tempo(f64::NAN).label().is_err());
+    }
+
+    #[test]
+    fn times_tables_showcase_exposes_three_salient_changes_and_pacing_modes() {
+        let showcase = GestureScore::times_tables_showcase();
+        assert_eq!(showcase.room_id, "times-tables");
+        assert_eq!(showcase.total_frames, 300);
+
+        let changes = showcase.salient_changes();
+        assert_eq!(changes.len(), 3);
+        assert_eq!(changes[0].frame, 30);
+        assert_eq!(changes[1].frame, 135);
+        assert_eq!(changes[2].frame, 240);
+
+        // At frame 45: Original has 1 active event (frame 30), Even waits until frame 75 (0 active),
+        // and Tempo(2.0x) maps to frame 90.
+        let orig = showcase
+            .cursor_readout(45, TimelinePacing::Original)
+            .unwrap();
+        let even = showcase.cursor_readout(45, TimelinePacing::Even).unwrap();
+        let fast = showcase
+            .cursor_readout(45, TimelinePacing::Tempo(2.0))
+            .unwrap();
+        assert_eq!(orig.mapped_frame, 45);
+        assert_eq!(orig.active_events, 1);
+        assert_eq!(even.active_events, 0);
+        assert_ne!(even.mapped_frame, orig.mapped_frame);
+        assert_eq!(fast.mapped_frame, 90);
+        assert_ne!(orig.phase, even.phase);
+        assert_ne!(orig.phase, fast.phase);
+
+        // Forking from frame 135 yields a distinct draft preserving the parent digest and prefix.
+        let forked = showcase
+            .fork_from_frame(
+                135,
+                vec![ScoreEvent {
+                    frame: 210,
+                    input: RoomInput::PointerUp {
+                        x: 0.4,
+                        y: 0.6,
+                        t: 0.7,
+                    },
+                }],
+                Some("Forked middle".to_string()),
+                None,
+            )
+            .unwrap();
+        assert_eq!(
+            forked.parent_digest.as_deref(),
+            Some(showcase.digest.as_str())
+        );
+        assert_ne!(forked.digest, showcase.digest);
+        assert_eq!(
+            showcase.render_frame(60, 48, 24).unwrap().frame_digest,
+            forked.render_frame(60, 48, 24).unwrap().frame_digest
         );
     }
 }

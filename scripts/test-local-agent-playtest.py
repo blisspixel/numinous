@@ -425,6 +425,7 @@ class LoopTests(unittest.TestCase):
         self.assertEqual(report["result"]["roomIds"], ["double-pendulum"])
         self.assertEqual(report["execution"]["estimatedCostUsd"], 0.0)
         self.assertFalse(report["execution"]["privateReasoningRecorded"])
+        self.assertEqual(report["numinous"]["serverProfile"], "first-contact")
         encoded = json.dumps(report)
         self.assertNotIn("PRIVATE", encoded)
         self.assertEqual(
@@ -571,6 +572,7 @@ class LoopTests(unittest.TestCase):
         ):
             profile.return_value.__enter__.return_value = FakeProfile()
             self.assertEqual(HARNESS.main([]), 2)
+        profile.assert_called_once_with(server_profile="first-contact")
         summary = json.loads(output.getvalue().split("--- playtest summary ---")[1])
         self.assertEqual(summary["exitReason"], "context_overflow")
         self.assertIsNone(summary["contextOverflow"]["promptTokens"])

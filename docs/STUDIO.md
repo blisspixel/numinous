@@ -55,7 +55,14 @@ exports as WAV, Standard MIDI File type 0, and MusicXML 4.0 partwise across
 CLI, MCP, and the App F4 share. When a parametric remix keeps the sung `y(t)` coordinate identical across
 edits (`x(t)` changed alone), Studio explicitly notes that the melody stays
 unchanged; `plot_expression` also supports opt-in `image: true` for a 480x360
-PNG alongside ASCII. Designed, not built: MIDI-in, raw shader authoring, and
+PNG alongside ASCII. Two-node readout-to-phase Studio signal patching ships in
+`crates/core/src/studio_patch.rs` (`numinous patch`), enforcing the 60 FPS
+photosensitivity budget across coupled room trajectories. Clock-locked 60 FPS,
+up to 300-frame gesture performance capsules ship in
+`crates/core/src/gesture_score.rs` (`numinous score`, MCP `gesture_score`) with
+frame-exact ASCII/RGBA digests, WAV stem extraction, and attributed
+mid-performance forks without disk I/O during rendering. Designed, not built:
+MIDI-in, raw shader authoring, and
 community rooms. `ROADMAP.md` is the status authority.
 
 CLI and MCP plot and melody calls resolve through core `PlotRequest` and

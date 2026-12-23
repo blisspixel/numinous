@@ -4094,3 +4094,129 @@ fn stdio_workspace_snapshot_parity_corruption_and_privacy() {
     numinous_core::remove_persisted_file(&journal).expect("remove snapshot test journal");
     std::fs::remove_dir(&root).expect("remove snapshot test root");
 }
+
+#[test]
+fn stdio_workspace_snapshot_stays_private_from_broadcast_viewer() {
+    let mut viewer = SessionViewer::default();
+    viewer
+        .open()
+        .expect("open App viewer for snapshot privacy test");
+    let pairing_code = viewer.pairing_code().expect("fresh pairing code");
+    let call = |id: u64, name: &str, arguments: Value| {
+        json!({
+            "jsonrpc": "2.0",
+            "id": id,
+            "method": "tools/call",
+            "params": {"name": name, "arguments": arguments}
+        })
+    };
+
+    // First session edits workspace while live broadcast is active and sends a public control plot.
+    let first = run_session_with_barrier(
+        &[
+            json!({
+                "jsonrpc": "2.0",
+                "id": 0,
+                "method": "initialize",
+                "params": {
+                    "protocolVersion": "2025-06-18",
+                    "capabilities": {},
+                    "clientInfo": {"name": "snapshot-privacy-test", "version": "1.0"}
+                }
+            }),
+            json!({"jsonrpc": "2.0", "method": "notifications/initialized"}),
+            call(
+                1,
+                "broadcast_session",
+                json!({"action": "start", "pairing_code": pairing_code}),
+            ),
+            call(
+                2,
+                "workspace",
+                json!({
+                    "op": "edit",
+                    "place": {"room": "lorenz", "t": 0.25},
+                    "intention": "SECRET_WORKSPACE_INTENTION_ALPHA",
+                    "pending_prediction": "SECRET_PREDICTION_BETA"
+                }),
+            ),
+            call(
+                3,
+                "plot_expression",
+                json!({"expr": "sin(x)", "xmin": -3.0, "xmax": 3.0, "a": 1.0}),
+            ),
+        ],
+        || {
+            viewer
+                .retained_events()
+                .iter()
+                .any(|ev| ev.event.tool == PublicTool::PlotExpression)
+        },
+        &[call(4, "broadcast_session", json!({"action": "stop"}))],
+    );
+    assert_eq!(first[1]["result"]["structuredContent"]["state"], "live");
+    let snap = first[2]["result"]["structuredContent"]["snapshot"].clone();
+    assert_eq!(snap["schema"], "numinous.session-workspace-snapshot");
+
+    let deadline = Instant::now() + Duration::from_secs(3);
+    while viewer.status() != ViewerStatus::GuestStopped {
+        assert!(Instant::now() < deadline, "viewer stop marker timed out");
+        thread::sleep(Duration::from_millis(5));
+    }
+
+    let evs1 = viewer.retained_events();
+    drop(viewer);
+
+    // Second viewer session restores using caller-carried snapshot while broadcasting.
+    let mut viewer2 = SessionViewer::default();
+    viewer2.open().expect("open second App viewer");
+    let pairing2 = viewer2.pairing_code().expect("second pairing code");
+    let _second = run_session_with_barrier(
+        &[
+            json!({
+                "jsonrpc": "2.0",
+                "id": 0,
+                "method": "initialize",
+                "params": {
+                    "protocolVersion": "2025-06-18",
+                    "capabilities": {},
+                    "clientInfo": {"name": "snapshot-privacy-test-2", "version": "1.0"}
+                }
+            }),
+            json!({"jsonrpc": "2.0", "method": "notifications/initialized"}),
+            call(
+                1,
+                "broadcast_session",
+                json!({"action": "start", "pairing_code": pairing2}),
+            ),
+            call(2, "workspace", json!({"op": "inspect", "snapshot": snap})),
+            call(
+                3,
+                "plot_expression",
+                json!({"expr": "cos(x)", "xmin": -3.0, "xmax": 3.0, "a": 1.0}),
+            ),
+        ],
+        || {
+            viewer2
+                .retained_events()
+                .iter()
+                .any(|ev| ev.event.tool == PublicTool::PlotExpression)
+        },
+        &[call(4, "broadcast_session", json!({"action": "stop"}))],
+    );
+
+    let deadline2 = Instant::now() + Duration::from_secs(3);
+    while viewer2.status() != ViewerStatus::GuestStopped {
+        assert!(Instant::now() < deadline2, "viewer2 stop marker timed out");
+        thread::sleep(Duration::from_millis(5));
+    }
+
+    for evs in [evs1, viewer2.retained_events()] {
+        assert_eq!(evs.len(), 1);
+        assert_eq!(evs[0].event.tool, PublicTool::PlotExpression);
+        let serialized = serde_json::to_string(&evs).unwrap();
+        assert!(!serialized.contains("SECRET_WORKSPACE_INTENTION_ALPHA"));
+        assert!(!serialized.contains("SECRET_PREDICTION_BETA"));
+        assert!(!serialized.contains("session-workspace-snapshot"));
+    }
+}

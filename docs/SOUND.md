@@ -294,7 +294,11 @@ Extending the one-line sound notes in `ROOMS.md` with technique. The principle i
   twelve pitch-row centroids plus one optional tracked-glider voice. Galton
   reduces the exact newest 64-ball wave into at most 80 mass-first row-pitch
   tones, then layers its exact highlighted path as sixteen panned peg events
-  plus its landing. Finer onset fields for primes and Life remain planned.
+  plus its landing. Structural synthesis (`crates/core/src/structural_audio.rs`)
+  derives modal Bessel `J_1'` frequencies for `hot-spots-eigenmode` and
+  normalized flat-spectrum partial banks for `littlewood-ultraflat`, plus
+  `AcousticFingerprint` spectral metrics and operator signatures in
+  `matrix_sound`. Finer onset fields for primes and Life remain planned.
 
 ## Interaction & UI sound
 

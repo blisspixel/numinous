@@ -1,6 +1,6 @@
 //! Bounded read-only MCP projection for deterministic 5-second gesture scores (`#552`).
 
-use numinous_core::{GestureScore, RoomInput, ScoreEvent};
+use numinous_core::{GestureScore, RoomInput, ScoreEvent, TimelinePacing};
 use serde_json::{Value, json};
 
 use super::{tool_error, tool_structured};
@@ -25,6 +25,9 @@ pub(super) fn catalog_entry() -> Value {
                     "description": "Target room id, for example times-tables, lorenz, or littlewood-ultraflat."
                 },
                 "variation": { "type": "integer", "minimum": 0, "default": 0, "description": "Deterministic per-visit room variation seed." },
+                "fixture": { "type": "string", "enum": ["times-tables"], "description": "Optional built-in showcase fixture (for example times-tables with three salient transitions)." },
+                "pacing": { "type": "string", "enum": ["original", "even", "tempo"], "default": "original", "description": "Timeline pacing mode: original recorded clock, even change spacing, or tempo scaling." },
+                "tempo": { "type": "number", "minimum": 0.25, "maximum": 4.0, "default": 1.0, "description": "Speed factor in 0.25..=4.0 used when pacing is tempo." },
                 "total_frames": { "type": "integer", "minimum": 1, "maximum": numinous_core::MAX_SCORE_FRAMES, "default": 120, "description": "Capsule length in frames at 60 FPS (1..=300)." },
                 "frame": { "type": "integer", "minimum": 0, "maximum": numinous_core::MAX_SCORE_FRAMES - 1, "default": 0, "description": "Zero-based frame index to render." },
                 "split_frame": { "type": "integer", "minimum": 0, "maximum": numinous_core::MAX_SCORE_FRAMES - 1, "description": "Optional frame index to fork/remix with additional events after split_frame." },
@@ -63,7 +66,11 @@ pub(super) fn catalog_entry() -> Value {
                 "room": { "type": "string" },
                 "totalFrames": { "type": "integer" },
                 "frame": { "type": "integer" },
+                "mappedFrame": { "type": "integer" },
                 "phase": { "type": "number" },
+                "pacing": { "type": "string" },
+                "salientChanges": { "type": "array" },
+                "cursor": { "type": "object" },
                 "digest": { "type": "string" },
                 "frameDigest": { "type": "string" },
                 "noteCount": { "type": "integer" },
@@ -209,7 +216,94 @@ pub(super) fn tool(args: &Value) -> Value {
         .and_then(Value::as_str)
         .map(str::to_string);
 
-    let score = if let Some(split) = split_frame {
+    let fixture = match args.get("fixture") {
+        None => None,
+        Some(v) => match v.as_str() {
+            Some("times-tables") => Some("times-tables"),
+            Some(other) => {
+                return tool_error(&format!(
+                    "Unknown fixture '{other}'. Supported fixtures: times-tables."
+                ));
+            }
+            None => return tool_error("'fixture' must be a string."),
+        },
+    };
+    if fixture.is_some() && room != "times-tables" {
+        return tool_error("Fixture 'times-tables' requires room 'times-tables'.");
+    }
+    let raw_pacing = args.get("pacing");
+    let pacing = match raw_pacing {
+        None => TimelinePacing::Original,
+        Some(v) => match v.as_str() {
+            Some("original") => TimelinePacing::Original,
+            Some("even") => TimelinePacing::Even,
+            Some("tempo") => {
+                let factor = match args.get("tempo") {
+                    None => 1.0,
+                    Some(tv) => match tv.as_f64() {
+                        Some(f) => f,
+                        None => {
+                            return tool_error("'tempo' must be a finite number in 0.25..=4.0.");
+                        }
+                    },
+                };
+                if let Err(err) = TimelinePacing::Tempo(factor).label() {
+                    return tool_error(&err);
+                }
+                TimelinePacing::Tempo(factor)
+            }
+            Some(other) => {
+                return tool_error(&format!(
+                    "Unknown pacing '{other}'. Expected original, even, or tempo."
+                ));
+            }
+            None => return tool_error("'pacing' must be a string: original, even, or tempo."),
+        },
+    };
+    if matches!(pacing, TimelinePacing::Original | TimelinePacing::Even)
+        && let Some(tv) = args.get("tempo")
+    {
+        let Some(f) = tv.as_f64() else {
+            return tool_error("'tempo' must be a finite number in 0.25..=4.0.");
+        };
+        if let Err(err) = TimelinePacing::Tempo(f).label() {
+            return tool_error(&err);
+        }
+    }
+
+    let score = if fixture == Some("times-tables") {
+        let base = GestureScore::times_tables_showcase();
+        if let Some(split) = split_frame {
+            match base.fork_from_frame(split, events, title, author) {
+                Ok(s) => s,
+                Err(err) => return tool_error(&err),
+            }
+        } else if events.is_empty()
+            && title.is_none()
+            && author.is_none()
+            && parent_digest.is_none()
+        {
+            base
+        } else {
+            let source_events = if events.is_empty() {
+                base.events
+            } else {
+                events
+            };
+            match GestureScore::new(
+                room,
+                variation,
+                base.total_frames,
+                source_events,
+                title.or(base.title),
+                author.or(base.author),
+                parent_digest,
+            ) {
+                Ok(s) => s,
+                Err(err) => return tool_error(&err),
+            }
+        }
+    } else if let Some(split) = split_frame {
         let base_events: Vec<ScoreEvent> = events
             .iter()
             .filter(|e| e.frame <= split)
@@ -249,23 +343,70 @@ pub(super) fn tool(args: &Value) -> Value {
         Ok(h) => h,
         Err(err) => return tool_error(&err),
     };
-    let rendered = match score.render_frame(frame, width, height) {
+    let (rendered, cursor) = match score.render_frame_paced(frame, width, height, pacing) {
         Ok(r) => r,
         Err(err) => return tool_error(&err),
     };
-    let next_frame = if frame + 1 < total_frames {
+    let salient = score.salient_changes();
+    let markers_json: Vec<Value> = salient
+        .iter()
+        .map(|m| {
+            json!({
+                "index": m.index,
+                "frame": m.frame,
+                "phase": m.phase,
+                "label": m.label,
+                "detail": m.detail,
+            })
+        })
+        .collect();
+    let marker_line = if salient.is_empty() {
+        "Markers: none".to_string()
+    } else {
+        format!(
+            "Markers: {}",
+            salient
+                .iter()
+                .map(|m| format!("{}@f{}:{}", m.label, m.frame, m.detail))
+                .collect::<Vec<_>>()
+                .join(" | ")
+        )
+    };
+    let next_frame = if frame + 1 < score.total_frames {
         frame + 1
     } else {
         0
     };
+    let mut next_args = serde_json::Map::new();
+    next_args.insert("room".to_string(), json!(score.room_id));
+    if let Some(fx) = fixture {
+        next_args.insert("fixture".to_string(), json!(fx));
+    } else {
+        next_args.insert("total_frames".to_string(), json!(score.total_frames));
+    }
+    next_args.insert("frame".to_string(), json!(next_frame));
+    match pacing {
+        TimelinePacing::Original => {}
+        TimelinePacing::Even => {
+            next_args.insert("pacing".to_string(), json!("even"));
+        }
+        TimelinePacing::Tempo(factor) => {
+            next_args.insert("pacing".to_string(), json!("tempo"));
+            next_args.insert("tempo".to_string(), json!(factor));
+        }
+    }
     let text = format!(
-        "GestureScore {} | frame {}/{} (t={:.3}) | digest={} | frameDigest={}\n\n{}",
+        "GestureScore {} | frame {}/{} (mapped={}, pacing={}, t={:.3}, active={}) | digest={} | frameDigest={}\n{}\n\n{}",
         score.room_id,
         frame,
-        total_frames,
+        score.total_frames,
+        cursor.mapped_frame,
+        cursor.pacing,
         rendered.phase,
+        cursor.active_events,
         &score.digest[..12],
         &rendered.frame_digest[..12],
+        marker_line,
         rendered.ascii,
     );
     tool_structured(
@@ -277,7 +418,18 @@ pub(super) fn tool(args: &Value) -> Value {
             "variation": score.variation,
             "totalFrames": score.total_frames,
             "frame": rendered.frame,
+            "mappedFrame": cursor.mapped_frame,
             "phase": rendered.phase,
+            "pacing": cursor.pacing,
+            "salientChanges": markers_json,
+            "cursor": {
+                "frame": cursor.frame,
+                "mappedFrame": cursor.mapped_frame,
+                "phase": cursor.phase,
+                "pacing": cursor.pacing,
+                "activeEvents": cursor.active_events,
+                "status": cursor.status,
+            },
             "digest": score.digest,
             "parentDigest": score.parent_digest,
             "frameDigest": rendered.frame_digest,
@@ -286,11 +438,7 @@ pub(super) fn tool(args: &Value) -> Value {
             "render": rendered.ascii,
             "next": {
                 "tool": "gesture_score",
-                "arguments": {
-                    "room": score.room_id,
-                    "total_frames": score.total_frames,
-                    "frame": next_frame,
-                }
+                "arguments": Value::Object(next_args),
             }
         }),
     )

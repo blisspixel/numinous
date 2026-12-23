@@ -5,10 +5,18 @@ screenshot-worthy.** If you pause at a random instant and it is not beautiful,
 that is a bug. This document owns both the current rendering boundary and the
 target visual system.
 
-**Status (reviewed 2026-10-03).** Built: the current alpha renders every room
+**Status (reviewed 2026-12-22).** Built: the current alpha renders every room
 deterministically through CPU `Surface` implementations and presents app frames
-with `softbuffer`. Mandelbrot and Julia alone have targeted `wgpu` paths. Four
-CPU-styled Eras ship: phosphor, 8-bit, vector, and modern. PNG room renders,
+with `softbuffer`. Mandelbrot and Julia have targeted `wgpu` paths, and
+`crates/gpu/src/sdf.{wgsl,rs}` adds a periodic `T^3` geodesic SDF renderer
+(`TorusSdfRenderer`) sharing `torus_isoperimetric` transitions within the 8x
+flash budget. `TwoStrands` (`crates/core/src/rooms/two_strands.rs`) supports
+bounded off-axis frustum shear `(vx, vy)` pinning the `z = 0` plane while
+separating depth without changing underlying samples. Nine faster-tour-only rooms
+(`clifford`, `dejong`, `hofstadter-q`, `menagerie`, `pickover`, `rossler`,
+`sandpile`, `sieve`, `whispering-table`) now clear the regional flash budget
+across all four eras through 8x (`times-tables` flagship goldens and the 11
+normal-speed rooms unchanged). Four CPU-styled Eras ship: phosphor, 8-bit, vector, and modern. PNG room renders,
 gallery sheets, app postcards, and short-loop APNG bundles ship. Room changes
 fade through the stage, and drag dials and Studio knobs use critically damped
 springs. Room scores wash into the shared reverb during the fade. Designed,

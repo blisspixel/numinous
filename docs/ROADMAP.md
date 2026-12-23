@@ -13,9 +13,9 @@ in [history/ROADMAP_LEDGER.md](history/ROADMAP_LEDGER.md).
 
 ## Now
 
-Reviewed 2026-12-21.
+Reviewed 2026-12-22.
 
-**Current release state: 0.5.0-alpha.27, Sensory Alpha active with its exit
+**Current release state: 0.5.0-alpha.28, Sensory Alpha active with its exit
 open.** The 0.1 Public Foundation, 0.2 Flagship Proof, and 0.3 Tactile Alpha
 agent-and-machine exits are met and stay CI-locked. The package minor names
 the active milestone, not the oldest open gate. Understanding Alpha's external
@@ -497,6 +497,23 @@ above without adding release gates or reordering **Next, in order**.
 
 One line per release; the release notes in `../CHANGELOG.md` carry the detail,
 and the owner doc carries the standing description.
+
+- **`v0.5.0-alpha.28` (2026-12-22):** Pure-Rust `libm` transcendental math
+  (`crates/core/src/fmath.rs`, `#559`) guarantees cross-platform bit determinism;
+  MCP gains carried `WorkspaceSnapshot` (`#558`), lean `--profile first-contact`
+  (7 tools within 2,500 est tokens, `#557`), concise `server_instructions` and
+  verbatim `Next:` actionability (`#556`, `#555`), and strict `munch` / `quiz`
+  input bounds (`#560`, `#561`); six shared core engines add `interval_math`
+  (`#549`), `matrix_lab` (`#553`), `conjecture` (`#550`), `studio_patch` (`#547`),
+  structural Bessel/Littlewood room sound (`#548`), and `gesture_score` (`#552`,
+  47 MCP tools total); `TwoStrands` adds `z = 0`-pinned frustum shear (`#541`),
+  `crates/gpu/src/sdf.{wgsl,rs}` adds a `T^3` geodesic SDF renderer (`#551`),
+  `crates/broadcast/src/social.rs` adds channels, opt-in statuses, chord
+  pointers, move suggestions, quota fallback, and no-backfill transport (`#545`),
+  and all nine faster-tour-only rooms clear `KNOWN_OVER_FLASH_AREA` across all
+  four eras through 8x (`times-tables` and the 11 normal-speed rooms unchanged).
+  Sensory Alpha's physical exit and Understanding's qualifying study stay open.
+  See [release notes](releases/v0.5.0-alpha.28.md).
 
 - **`v0.5.0-alpha.27` (2026-12-21):** Pleccative Play opens a five-act route
   from three-ray arithmetic through Eisenstein `Z[omega]` to the 42-tree graph

@@ -183,6 +183,46 @@ pub struct IntervalWitness {
     pub digest: String,
 }
 
+impl IntervalWitness {
+    /// Render a Lean 4 witness skeleton quoting the declared parameter box,
+    /// outward-rounded interval endpoints, and [`INTERVAL_SCOPE_NOTE`].
+    #[must_use]
+    pub fn lean_statement(&self) -> String {
+        let ident = self.id.replace('-', "_");
+        let step_label = match self.divergence_step {
+            Some(step) => format!("divergenceStep = some {step}"),
+            None => format!("divergenceStep = none, maxSteps = {}", self.max_steps),
+        };
+        format!(
+            "-- {}\n\
+             -- system: {}, {}, {}, threshold = {:.17e}, digest = {}\n\
+             theorem {ident}_enclosure :\n  \
+             let initX := ({:.17e}, {:.17e});\n  \
+             let initY := ({:.17e}, {:.17e});\n  \
+             let finalX := ({:.17e}, {:.17e});\n  \
+             let finalY := ({:.17e}, {:.17e});\n  \
+             initX.1 <= initX.2 /\\ initY.1 <= initY.2 /\\ \
+             finalX.1 <= finalX.2 /\\ finalY.1 <= finalY.2 := by\n  \
+             -- inspect externally against a formalized interval arithmetic kernel\n  \
+             sorry",
+            self.scope_note,
+            self.system,
+            self.parameters,
+            step_label,
+            self.threshold,
+            self.digest,
+            self.initial_x.lo,
+            self.initial_x.hi,
+            self.initial_y.lo,
+            self.initial_y.hi,
+            self.final_x.lo,
+            self.final_x.hi,
+            self.final_y.lo,
+            self.final_y.hi,
+        )
+    }
+}
+
 fn witness_digest(witness: &IntervalWitness) -> String {
     let payload = format!(
         "{INTERVAL_WITNESS_SCHEMA}:{INTERVAL_WITNESS_VERSION}|{}|{}|{}|{:.17e},{:.17e}|{:.17e},{:.17e}|{:.17e},{:.17e}|{:.17e},{:.17e}|{:?}|{}|{:.17e}",
@@ -450,6 +490,13 @@ mod tests {
             assert_eq!(w.schema_version, INTERVAL_WITNESS_VERSION);
             assert_eq!(w.digest.len(), 64);
             assert!(w.scope_note.contains("not a universal proof"));
+            let lean = w.lean_statement();
+            assert!(lean.contains(w.scope_note));
+            assert!(lean.contains(&w.system));
+            assert!(lean.contains(&w.digest));
+            assert!(lean.contains("theorem "));
+            assert!(lean.contains("initX"));
+            assert!(lean.contains("finalY"));
         }
     }
 }

@@ -198,7 +198,8 @@ pub use gauntlet::{
 };
 pub use gesture_score::{
     GESTURE_SCORE_SCHEMA, GESTURE_SCORE_VERSION, GestureScore, MAX_SCORE_EVENTS, MAX_SCORE_FRAMES,
-    MAX_SCORE_META_CHARS, SCORE_FPS, ScoreEvent, ScoreFrameRender,
+    MAX_SCORE_META_CHARS, SCORE_FPS, SalientChange, ScoreEvent, ScoreFrameRender, TimelineCursor,
+    TimelinePacing,
 };
 pub use graph_slope::{GraphDerivative, GraphSlope, central_slope};
 pub use humor::{Joke, explain_joke, jokes};

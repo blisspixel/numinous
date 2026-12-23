@@ -848,6 +848,7 @@ def run_playtest(
             "binarySha256": build_receipt.get("binarySha256"),
             "buildReceiptSchema": build_receipt.get("schemaVersion"),
             "profile": "disposable",
+            "serverProfile": "first-contact" if palette == "first-contact" else "full",
         },
         "bounds": {
             "palette": palette,
@@ -1007,7 +1008,8 @@ def main(argv: list[str] | None = None) -> int:
             f"({', '.join(capabilities)})",
             flush=True,
         )
-        with mcp.IsolatedMcpProfile() as profile:
+        server_profile = "first-contact" if args.palette == "first-contact" else "full"
+        with mcp.IsolatedMcpProfile(server_profile=server_profile) as profile:
             report = run_playtest(
                 client,
                 profile,

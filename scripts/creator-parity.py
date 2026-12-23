@@ -161,6 +161,9 @@ def plot_body(text: str) -> str:
     agree. It passed on Windows and failed on Linux, because which rows come
     out blank moves with the floating point.
     """
+    head, sep, _ = text.partition("\n\nNext: ")
+    if sep:
+        text = head
     rows = [
         line.rstrip()
         for line in text.split("\n")

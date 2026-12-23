@@ -559,6 +559,27 @@ class McpPlayCommandTests(unittest.TestCase):
             with self.assertRaisesRegex(driver.McpPlayError, "operation limit"):
                 profile.list_tools()
 
+    def test_first_contact_profile_spawns_lean_seven_tool_server(self) -> None:
+        driver = load_driver()
+        with driver.IsolatedMcpProfile(server_profile="first-contact") as profile:
+            tools, _receipt = profile.list_tools()
+            names = {tool["name"] for tool in tools}
+            self.assertEqual(
+                names,
+                {
+                    "list_rooms",
+                    "describe_room",
+                    "play_room",
+                    "reveal_room",
+                    "watch_show",
+                    "study_room",
+                    "quiz",
+                },
+            )
+            self.assertTrue(all("outputSchema" not in tool for tool in tools))
+        with self.assertRaisesRegex(driver.McpPlayError, "unsupported MCP server profile"):
+            driver.IsolatedMcpProfile(server_profile="bogus")
+
 
 class FixtureIsolationTests(unittest.TestCase):
     """The fixture must not be able to reach the repository it runs inside."""
