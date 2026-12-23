@@ -163,7 +163,7 @@ def main() -> int:
             results.append(probe_room(cli, room_id, work, env))
     failed = [item for item in results if not item["passed"]]
     wings = sorted({wing for _, wing in rows})
-    summary = {
+    summary: dict[str, Any] = {
         "suite": "catalog-scorecard",
         "passed": not failed,
         "catalog_count": len(rows),

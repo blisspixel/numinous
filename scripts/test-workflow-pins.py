@@ -30,7 +30,7 @@ ANY_USES = re.compile(r"^\s*-?\s*uses:\s*(?P<ref>\S+)")
 
 # Actions allowed to appear at more than one commit, and why. Empty while every
 # action, including the Rust toolchain, resolves to one commit.
-MULTI_VERSION_ALLOWED = {}
+MULTI_VERSION_ALLOWED: dict[str, str] = {}
 
 
 def action_step(lines: list[str], start: int) -> list[str]:
@@ -65,11 +65,11 @@ def workflow_files() -> list[Path]:
 
 
 class PinTests(unittest.TestCase):
-    def test_there_are_workflows_to_check(self):
+    def test_there_are_workflows_to_check(self) -> None:
         # A glob that matched nothing would pass every test below by default.
         self.assertGreaterEqual(len(workflow_files()), 3, "expected ci, nightly and release")
 
-    def test_every_action_is_pinned_to_a_commit_with_a_version_comment(self):
+    def test_every_action_is_pinned_to_a_commit_with_a_version_comment(self) -> None:
         for path in workflow_files():
             for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
                 match = ANY_USES.match(line)
@@ -85,7 +85,7 @@ class PinTests(unittest.TestCase):
                     f"version comment: {reference}",
                 )
 
-    def test_each_action_resolves_to_one_commit_across_every_workflow(self):
+    def test_each_action_resolves_to_one_commit_across_every_workflow(self) -> None:
         seen: dict[str, set[tuple[str, str]]] = collections.defaultdict(set)
         for path in workflow_files():
             for match in PINNED.finditer(path.read_text(encoding="utf-8")):
@@ -102,7 +102,7 @@ class PinTests(unittest.TestCase):
                 f"in MULTI_VERSION_ALLOWED; otherwise make them agree.",
             )
 
-    def test_a_version_comment_never_disagrees_with_itself(self):
+    def test_a_version_comment_never_disagrees_with_itself(self) -> None:
         # Same commit, two different version comments, means one of them is a
         # stale label and a reader cannot tell which.
         by_sha: dict[str, set[str]] = collections.defaultdict(set)
@@ -116,7 +116,7 @@ class PinTests(unittest.TestCase):
                 f"{sha[:12]} is labelled {sorted(versions)} in different places",
             )
 
-    def test_checkout_never_persists_workflow_credentials(self):
+    def test_checkout_never_persists_workflow_credentials(self) -> None:
         checked = 0
         for path in workflow_files():
             lines = path.read_text(encoding="utf-8").splitlines()
@@ -134,7 +134,7 @@ class PinTests(unittest.TestCase):
                 )
         self.assertGreater(checked, 0, "no checkout actions found, so this checks nothing")
 
-    def test_linux_apt_goes_through_the_chrome_immune_helper(self):
+    def test_linux_apt_goes_through_the_chrome_immune_helper(self) -> None:
         # GitHub ubuntu images ship a Chrome apt source this repository does
         # not use. A hash mismatch there has failed otherwise-green jobs.
         helper = ROOT / "scripts" / "ci-linux-libs.sh"
@@ -151,7 +151,7 @@ class PinTests(unittest.TestCase):
                 f"mismatch can fail the job before any Numinous code runs",
             )
 
-    def test_every_workflow_rust_toolchain_matches_rust_toolchain_toml(self):
+    def test_every_workflow_rust_toolchain_matches_rust_toolchain_toml(self) -> None:
         toolchain_toml = (ROOT / "rust-toolchain.toml").read_text(encoding="utf-8")
         channel_match = re.search(
             r'(?m)^channel\s*=\s*"([^"]+)"\s*$', toolchain_toml
@@ -194,7 +194,7 @@ class RoundtripJobTests(unittest.TestCase):
     def setUp(self) -> None:
         self.nightly = (WORKFLOWS / "nightly.yml").read_text(encoding="utf-8")
 
-    def test_the_roundtrip_runs_on_all_three_operating_systems(self):
+    def test_the_roundtrip_runs_on_all_three_operating_systems(self) -> None:
         for os_name in ("ubuntu-24.04", "macos-latest", "windows-latest"):
             self.assertIn(
                 f"os: {os_name}",
@@ -203,12 +203,12 @@ class RoundtripJobTests(unittest.TestCase):
                 f"three-platform claim would rest on fewer than three",
             )
 
-    def test_one_platform_failing_does_not_hide_the_others(self):
+    def test_one_platform_failing_does_not_hide_the_others(self) -> None:
         # Per-platform evidence is the point. With fail-fast, a Linux failure
         # would cancel Windows and macOS before they reported anything.
         self.assertIn("fail-fast: false", self.nightly)
 
-    def test_each_platform_packages_its_own_archive_format(self):
+    def test_each_platform_packages_its_own_archive_format(self) -> None:
         for target, archive in (
             ("x86_64-unknown-linux-gnu", "tar.gz"),
             ("aarch64-apple-darwin", "tar.gz"),
@@ -217,7 +217,7 @@ class RoundtripJobTests(unittest.TestCase):
             self.assertIn(f"target: {target}", self.nightly)
             self.assertIn(f"archive: {archive}", self.nightly)
 
-    def test_the_roundtrip_gate_judgment_runs_before_the_roundtrip(self):
+    def test_the_roundtrip_gate_judgment_runs_before_the_roundtrip(self) -> None:
         # The twin tests the gate's judgment. Running it after the gate would
         # mean a broken gate reports on the product before anything checks the
         # gate itself.

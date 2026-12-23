@@ -13,9 +13,9 @@ in [history/ROADMAP_LEDGER.md](history/ROADMAP_LEDGER.md).
 
 ## Now
 
-Reviewed 2026-12-22.
+Reviewed 2026-12-23.
 
-**Current release state: 0.5.0-alpha.28, Sensory Alpha active with its exit
+**Current release state: 0.5.0-alpha.29, Sensory Alpha active with its exit
 open.** The 0.1 Public Foundation, 0.2 Flagship Proof, and 0.3 Tactile Alpha
 agent-and-machine exits are met and stay CI-locked. The package minor names
 the active milestone, not the oldest open gate. Understanding Alpha's external
@@ -63,7 +63,7 @@ with the labels from `RESEARCH.md`.
 | 4 | **Vibe: radio and chill** | Built | none yet | Built and Measured: `Cabinet > Modes > Vibe` runs on the core `VibeDirector` and `VibeSeamClock` (`crates/core/src/show/vibe.rs`). The radio station plays on its live broadcast clock; rooms are matched by track BPM and key, filtered out of `KNOWN_OVER_FLASH_BUDGET` and `KNOWN_OVER_FLASH_AREA`, and capped at `VIBE_MAX_TIME_SCALE` (`1.5x`); rooms change only on eight-bar phrase or track seams through the dark-stage dissolve; screensaver manners suppress reveals, prompts, scores, and Journey visits (only a brief fading track title surfaces on track change); reduced motion holds certified stills changing only on track seams; any touch hands the current room immediately into Play without stopping the radio. Core and App tests verify long-session bounded state, seam alignment, reduced motion, touch takeover, and a measured 60 FPS multi-room dissolve flash check (`DESIGN.md`, "Vibe: radio and chill") | Numinous can be left on for hours like a radio: the music leads, rooms change on its seams inside the certified flash envelope, no text or prompts appear, and any touch hands the current room back | `DESIGN.md`, `MUSIC.md` |
 | 5 | **Room depth** | Owner keep-or-cut calls, then agent work | none yet | Built: Attention and Strange Loop are rebuilt. A packaged round called Attention dull and kept it. A packaged round called Strange Loop worth staying in. Open: the thin-room scorecard and the commissioned cohort. Built: Elliptical Billiard connects a hand-aimed flight to its hidden curve and a pitch pair that meets at the focal boundary. The catalog tracks short doorway captions as they are rewritten. Built: Cabinet, CLI and MCP browsing mark the Front Hall rooms and authored mathematics readings | Those two rooms are rebuilt, thin rooms are deepened or cut through the keep-or-cut scorecard, and the commissioned rooms (the Braid, the Calm Axes, the Seventeen Stamps, the Seven Bridges, and Noether's Mirror) lead the next cohort | `ROOMS.md`, `QUALITY.md` |
 | 6 | **Wing taxonomy and voice pass** | Owner ruling on wing shape | none yet | Built: `CATALOG_WINGS` closes the set at 13 wings, and the doorway rules are locked by tests. Designed: the house voice in `DESIGN.md` | The wing shape has a ruling, and every doorway and reveal on the authored paths reads in the house voice | `ROOMS.md`, `DESIGN.md` |
-| 7 | **Structural debts** | Agent work | none yet | Built: Polish Wave workstreams 1 to 6 and the face-module extractions so far. Open: the remaining god-file seams, catalog copy spread across room files, and the full-price gate on every commit | Workstream 7's seams close without reopening the player-facing workstreams | `ARCHITECTURE.md`, `QUALITY.md` |
+| 7 | **Structural debts** | Agent work | none yet | Built: Polish Wave workstreams 1 to 6, CLI module extractions (`maintenance.rs`, `radio.rs`, `workbenches.rs`, `media_export.rs`, reducing `faces/cli/src/main.rs` from 6,465 to 4,527 lines), core inline test extractions (`crates/core/src/{path_closure_tests,persistence_tests,studio_tests}.rs`), crate-and-dependent-scoped `scripts/hooks/pre-commit` cargo test runs (`ENGINEERING.md`), and `mypy --strict` coverage across 40 of 62 Python gates (`scripts/python-quality.py`). Open: further god-file splits (`faces/cli/src/main.rs`, `crates/core/src/studio.rs`, `crates/core/src/rooms/catalog.rs`, `faces/mcp/src/tests.rs`), dual render paths, and the remaining 22 Python strict-typing scripts | Workstream 7's seams close without reopening the player-facing workstreams | `ARCHITECTURE.md`, `QUALITY.md` |
 | 8 | **Listen: the music display** | Built | none yet | Built and Measured: `Cabinet > Modes > Listen` runs on `ListenDisplayState` and `ListenPreset` (`crates/core/src/listen.rs`, `faces/app/src/listen.rs`) with three original full-frame presets (`Bars`, `Scope`, `Density Field`) driven by the shared seven-band analysis across room bed, mixed output, and OS loopback (`V` cycles sources live; `Left`/`Right`/`1`/`2`/`3` switch presets live without stopping music). Silence and mute settle smoothly into calm finished frames; reduced motion freezes phase and modulates density gently without strobing; `NO_COLOR` keeps meaning in shape; touch leaves into Play and `Esc` returns to Cabinet without stopping music. Core tests verify whole-frame and regional flash safety across all three presets under an adversarial 10 Hz square-wave audio pulse in both full and reduced motion (`DESIGN.md`, "Listen: the music display") | In the App, Listen can be left on. The radio or a loopback source plays, a preset draws the frame from the bands, another preset can replace it without stopping the music, and reduced motion and the flash envelope hold | `DESIGN.md`, `MUSIC.md` |
 
 The 0.4 Understanding cohort stays owner-blocked and is not on this list; see
@@ -497,6 +497,20 @@ above without adding release gates or reordering **Next, in order**.
 
 One line per release; the release notes in `../CHANGELOG.md` carry the detail,
 and the owner doc carries the standing description.
+
+- **`v0.5.0-alpha.29` (2026-12-23):** Engineering quality and maintainability
+  pass on Roadmap Row 7 (`Structural debts`): extracts `maintenance.rs`,
+  `radio.rs`, `workbenches.rs`, and `media_export.rs` from `faces/cli/src/main.rs`
+  (`6,465 -> 4,527` lines); extracts large `#[cfg(test)]` suites from
+  `crates/core/src/{path_closure,persistence,studio}.rs` into `*_tests.rs`
+  files while keeping `fmath.rs` transcendental checks strict on production
+  sources; scopes `scripts/hooks/pre-commit` cargo test runs to staged crates
+  and workspace dependents (keeping full workspace `fmt`, `clippy`, rustdoc,
+  doctests, and full tests on `crates/core/`, root config, `assets/`, and
+  `data/`); and raises the `mypy --strict` Python gate ratchet in
+  `scripts/python-quality.py` from 26 to 40 of 62 scripts. Sensory Alpha's
+  physical exit and Understanding's qualifying study remain open.
+  See [release notes](releases/v0.5.0-alpha.29.md).
 
 - **`v0.5.0-alpha.28` (2026-12-22):** Pure-Rust `libm` transcendental math
   (`crates/core/src/fmath.rs`, `#559`) guarantees cross-platform bit determinism;

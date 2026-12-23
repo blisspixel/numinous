@@ -15,25 +15,26 @@ asserts the judgment says so.
 from __future__ import annotations
 
 import importlib.util
-import unittest
 from pathlib import Path
+from typing import Any
+import unittest
 
 ROOT = Path(__file__).resolve().parent.parent
 SPEC = importlib.util.spec_from_file_location(
     "reduced_motion", ROOT / "scripts" / "reduced-motion.py"
 )
 assert SPEC is not None and SPEC.loader is not None
-MODULE = importlib.util.module_from_spec(SPEC)
+MODULE: Any = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(MODULE)
 
 DREW = "a room, and the prompt beneath it"
 
 
-def run(ended: bool, rooms: int, output: str = DREW) -> "MODULE.ShowRun":
+def run(ended: bool, rooms: int, output: str = DREW) -> Any:
     return MODULE.ShowRun(ended=ended, rooms=rooms, output=output)
 
 
-def healthy() -> tuple["MODULE.ShowRun", "MODULE.ShowRun", "MODULE.ShowRun"]:
+def healthy() -> tuple[Any, Any, Any]:
     """The three runs a working Show produces."""
     return (
         # Ordinary on a pipe: one postcard, no prompt, then it exits.
@@ -45,7 +46,7 @@ def healthy() -> tuple["MODULE.ShowRun", "MODULE.ShowRun", "MODULE.ShowRun"]:
     )
 
 
-def healthy_recording() -> "MODULE.Recording":
+def healthy_recording() -> Any:
     """Three frames, two titles, no cursor, and a clean exit."""
     frames = ["picture\nFirst\n", "picture\nFirst\n", "picture\nSecond\n"]
     return MODULE.Recording(ended=True, code=0, frames=frames, output="\x1c".join(frames))

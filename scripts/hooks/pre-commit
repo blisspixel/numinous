@@ -54,21 +54,98 @@ bash scripts/check-style.sh
 # Rust file that breaks the build cannot skip the gate. quotePath-off and NUL
 # delimiting keep non-ASCII paths readable to grep.
 if git -c core.quotePath=false diff --cached --name-only --diff-filter=ACMRD -z \
-    | grep -zqE '\.rs$|(^|/)Cargo\.(toml|lock)$|\.wgsl$'; then
+    | grep -zqE '\.rs$|(^|/)Cargo\.(toml|lock)$|\.wgsl$|^(clippy|rust-toolchain)\.toml$'; then
   echo "== fmt =="
   cargo fmt --all --check
   echo "== clippy =="
   cargo clippy --workspace --all-targets -- -D warnings
-  echo "== GPU post and App presentation =="
   cargo clippy -p numinous-gpu --all-features --all-targets -- -D warnings
-  cargo test -p numinous-gpu --all-features --all-targets --locked
   cargo clippy -p numinous-app --all-features --all-targets -- -D warnings
-  cargo test -p numinous-app --all-features --all-targets --locked
   echo "== docs =="
   RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --locked
   RUSTDOCFLAGS="-D warnings" cargo test --workspace --doc --locked
   echo "== test =="
-  cargo test --workspace --all-targets --locked
+  run_full=0
+  test_audio=0
+  test_broadcast=0
+  test_gpu=0
+  test_app=0
+  test_cli=0
+  test_mcp=0
+  while IFS= read -r -d '' staged_path; do
+    case "$staged_path" in
+      Cargo.toml|Cargo.lock|rust-toolchain.toml|clippy.toml|crates/core/*|assets/*|data/*)
+        run_full=1
+        ;;
+      crates/audio/*)
+        test_audio=1
+        test_app=1
+        test_cli=1
+        test_mcp=1
+        ;;
+      crates/broadcast/*)
+        test_broadcast=1
+        test_app=1
+        test_mcp=1
+        ;;
+      crates/gpu/*)
+        test_gpu=1
+        test_app=1
+        test_mcp=1
+        ;;
+      faces/shared/*)
+        test_app=1
+        test_cli=1
+        test_mcp=1
+        ;;
+      faces/app/*)
+        test_app=1
+        test_mcp=1
+        ;;
+      faces/cli/*)
+        test_cli=1
+        ;;
+      faces/mcp/*)
+        test_mcp=1
+        ;;
+      *.rs|*.wgsl|*/Cargo.toml|*/Cargo.lock)
+        run_full=1
+        ;;
+      *)
+        ;;
+    esac
+  done < <(git -c core.quotePath=false diff --cached --name-only --diff-filter=ACMRD -z)
+
+  if [ "$run_full" -eq 1 ]; then
+    cargo test -p numinous-gpu --all-features --all-targets --locked
+    cargo test -p numinous-app --all-features --all-targets --locked
+    cargo test --workspace --all-targets --locked
+  else
+    test_pkgs=()
+    if [ "$test_audio" -eq 1 ]; then
+      test_pkgs+=(-p numinous-audio)
+    fi
+    if [ "$test_broadcast" -eq 1 ]; then
+      test_pkgs+=(-p numinous-broadcast)
+    fi
+    if [ "$test_gpu" -eq 1 ]; then
+      cargo test -p numinous-gpu --all-features --all-targets --locked
+      test_pkgs+=(-p numinous-gpu)
+    fi
+    if [ "$test_app" -eq 1 ]; then
+      cargo test -p numinous-app --all-features --all-targets --locked
+      test_pkgs+=(-p numinous-app)
+    fi
+    if [ "$test_cli" -eq 1 ]; then
+      test_pkgs+=(-p numinous-cli)
+    fi
+    if [ "$test_mcp" -eq 1 ]; then
+      test_pkgs+=(-p numinous-mcp)
+    fi
+    if [ "${#test_pkgs[@]}" -gt 0 ]; then
+      cargo test "${test_pkgs[@]}" --all-targets --locked
+    fi
+  fi
 fi
 
 if git -c core.quotePath=false diff --cached --name-only --diff-filter=ACMRD -z \

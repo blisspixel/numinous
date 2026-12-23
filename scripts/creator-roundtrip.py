@@ -607,7 +607,7 @@ def main() -> int:
         for expr in EXPRESSIONS:
             results.append(check_expression(cli, expr, work, env))
     failed = [item for item in results if not item.get("passed")]
-    summary = {
+    summary: dict[str, Any] = {
         "suite": "creator-roundtrip",
         "passed": not failed,
         "check_count": len(results),

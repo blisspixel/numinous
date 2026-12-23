@@ -54,7 +54,7 @@ def runner_text() -> str:
 
 
 class OrphanTests(unittest.TestCase):
-    def test_the_scan_finds_ignored_tests_at_all(self):
+    def test_the_scan_finds_ignored_tests_at_all(self) -> None:
         # A regex that matched nothing would pass every check below by default.
         self.assertGreaterEqual(
             len(ignored_tests()),
@@ -62,7 +62,7 @@ class OrphanTests(unittest.TestCase):
             "no ignored tests found, so this gate is checking nothing",
         )
 
-    def test_every_ignored_test_is_named_by_something_that_runs_it(self):
+    def test_every_ignored_test_is_named_by_something_that_runs_it(self) -> None:
         runners = runner_text()
         orphans = [
             f"{path.relative_to(ROOT).as_posix()}::{name}"
@@ -77,14 +77,14 @@ class OrphanTests(unittest.TestCase):
             "DELIBERATELY_UNWIRED: " + ", ".join(orphans),
         )
 
-    def test_an_exemption_always_carries_a_reason(self):
+    def test_an_exemption_always_carries_a_reason(self) -> None:
         for name, reason in DELIBERATELY_UNWIRED.items():
             self.assertTrue(
                 reason.strip(),
                 f"{name} is exempt with no reason, which is the same as an oversight",
             )
 
-    def test_an_exemption_names_a_test_that_exists(self):
+    def test_an_exemption_names_a_test_that_exists(self) -> None:
         # A stale exemption would silently cover a future test that happened to
         # take the same name.
         names = {name for _, name in ignored_tests()}

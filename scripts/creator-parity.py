@@ -49,7 +49,7 @@ import sys
 import tempfile
 import wave
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / ".agent" / "tester-cohort" / "creator-parity"
@@ -203,7 +203,10 @@ def mcp_tool(
     The plumbing lives here rather than in each caller so a second tool cannot
     end up with its own slightly different idea of what an error looks like.
     """
-    return mcp_result(mcp, tool, arguments, env)["content"][0]["text"]
+    text = mcp_result(mcp, tool, arguments, env)["content"][0]["text"]
+    if not isinstance(text, str):
+        raise ParityError(f"MCP returned non-text content for {arguments}: {text!r}")
+    return text
 
 
 def mcp_result(
@@ -237,7 +240,9 @@ def mcp_result(
             raise ParityError(
                 f"MCP rejected {arguments}: {payload['content'][0]['text']}"
             )
-        return payload
+        if not isinstance(payload, dict):
+            raise ParityError(f"MCP returned non-object result for {arguments}: {payload!r}")
+        return cast(dict[str, Any], payload)
     raise ParityError(f"MCP produced no reply for {arguments}: {result.stderr[-400:]}")
 
 
@@ -526,7 +531,7 @@ def main() -> int:
                     )
                 )
     failed = [item for item in results if not item["passed"]]
-    summary = {
+    summary: dict[str, Any] = {
         "suite": "creator-parity",
         "passed": not failed,
         "check_count": len(results),

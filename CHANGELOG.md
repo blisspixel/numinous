@@ -5,6 +5,17 @@ project uses evidence-labeled milestones (see [ROADMAP.md](docs/ROADMAP.md)), no
 
 ## [Unreleased]
 
+## [0.5.0-alpha.29] - 2026-12-23
+
+### Changed
+- **CLI module extraction (`faces/cli/src/`):** split `maintenance.rs`, `radio.rs`, `workbenches.rs`, and `media_export.rs` out of `faces/cli/src/main.rs` (reducing `main.rs` from 6,465 to 4,527 lines) with no change to player-facing CLI behavior or test coverage.
+- **Core test module extraction (`crates/core/src/`):** moved inline `#[cfg(test)] mod tests` blocks out of `path_closure.rs` (`5,613 -> 1,476` lines), `persistence.rs` (`5,212 -> 2,406` lines), and `studio.rs` (`7,426 -> 4,768` lines) into `path_closure_tests.rs`, `persistence_tests.rs`, and `studio_tests.rs` via `#[cfg(test)] #[path = "..."] mod tests;`, and updated `crates/core/src/fmath.rs` so standalone `tests.rs` and `*_tests.rs` files stay excluded while all production modules remain scanned.
+- **Scoped local pre-commit cargo tests (`scripts/hooks/pre-commit`, `docs/ENGINEERING.md`):** scoped `cargo test` in the pre-commit hook to staged workspace crates and their workspace dependents (including `--all-features` checks when `numinous-gpu` or `numinous-app` is affected), while always running workspace `fmt`, Clippy, rustdoc, doctests, and full workspace tests for `crates/core/`, root configuration, `assets/`, and `data/`.
+- **Python strict-typing ratchet (`scripts/python-quality.py`):** annotated 14 additional verification scripts (`am-soak.py`, `catalog-scorecard.py`, `creator-parity.py`, `creator-roundtrip.py`, `flagship-goldens.py`, `game-truth.py`, `no-color.py`, `reduced-motion.py`, `study-parity.py`, `test-creator-parity.py`, `test-ignored-tests-run-somewhere.py`, `test-reduced-motion.py`, `test-run-exact-test.py`, `test-workflow-pins.py`) without `# type: ignore`, raising `STRICT` from 26 to 40 of 62 Python gates.
+
+### Fixed
+- **CLI workbench input bounding, stderr sanitization, `gallery` dimension validation, and `pre-commit` config trigger (`faces/cli/src/workbenches.rs`, `faces/cli/src/media_export.rs`, `scripts/hooks/pre-commit`):** bounded comma-separated entry and speed/coefficient token counts before collection, escaped echoed user inputs via `terminal_safe` across workbench errors, enforced `validate_render_dimensions` before directory creation in `gallery`, and triggered the `pre-commit` cargo check on standalone `clippy.toml` and `rust-toolchain.toml` edits.
+
 ## [0.5.0-alpha.28] - 2026-12-22
 
 ### Added

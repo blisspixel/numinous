@@ -381,7 +381,7 @@ def main() -> int:
             )
 
     failed = [item for item in results if not item["passed"]]
-    summary = {
+    summary: dict[str, Any] = {
         "suite": "no-color",
         "passed": not failed,
         "check_count": len(results),
