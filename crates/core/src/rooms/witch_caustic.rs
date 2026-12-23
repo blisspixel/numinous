@@ -53,8 +53,8 @@ fn draw(canvas: &mut dyn Surface, light_ang: f64, seed: u64) {
     // circle
     for i in 0..96 {
         let th = std::f64::consts::TAU * (i as f64 / 96.0);
-        let px = (cx + rad * th.cos()).round() as i32;
-        let py = (cy - rad * th.sin()).round() as i32;
+        let px = (cx + rad * crate::fmath::cos(th)).round() as i32;
+        let py = (cy - rad * crate::fmath::sin(th)).round() as i32;
         canvas.plot(px, py, '.');
     }
     // incoming parallel rays and reflections; envelope approximates nephroid
@@ -64,11 +64,11 @@ fn draw(canvas: &mut dyn Surface, light_ang: f64, seed: u64) {
             + std::f64::consts::PI * (k as f64 / (n_rays - 1) as f64)
             + j * 0.1;
         // hit point on circle (left half facing light)
-        let hx = cx + rad * th.cos();
-        let hy = cy - rad * th.sin();
+        let hx = cx + rad * crate::fmath::cos(th);
+        let hy = cy - rad * crate::fmath::sin(th);
         // incident direction from light_ang
-        let ix = light_ang.cos();
-        let iy = -light_ang.sin();
+        let ix = crate::fmath::cos(light_ang);
+        let iy = -crate::fmath::sin(light_ang);
         // start of ray outside
         let sx = hx - ix * rad * 1.4;
         let sy = hy - iy * rad * 1.4;
@@ -101,8 +101,8 @@ fn draw(canvas: &mut dyn Surface, light_ang: f64, seed: u64) {
     let mut prev: Option<(i32, i32)> = None;
     for i in 0..=180 {
         let th = std::f64::consts::TAU * (i as f64 / 180.0) + light_ang;
-        let x = a * (3.0 * th.cos() - (3.0 * th).cos());
-        let y = a * (3.0 * th.sin() - (3.0 * th).sin());
+        let x = a * (3.0 * crate::fmath::cos(th) - crate::fmath::cos(3.0 * th));
+        let y = a * (3.0 * crate::fmath::sin(th) - crate::fmath::sin(3.0 * th));
         let px = (cx + x).round() as i32;
         let py = (cy - y).round() as i32;
         if let Some((ox, oy)) = prev {

@@ -224,7 +224,7 @@ mod tests {
         let exact = MapOrbit::exact([0.3], tent);
         let dithered = MapOrbit::dithered([0.3], tent, 5);
         for (k, ([a], [b])) in exact.zip(dithered).take(40).enumerate() {
-            let bound = MAP_DITHER * (2f64.powi(k as i32 + 1) - 1.0);
+            let bound = MAP_DITHER * (crate::fmath::powi(2f64, k as i32 + 1) - 1.0);
             assert!((a - b).abs() <= bound, "step {}: {a} vs {b}", k + 1);
         }
     }
@@ -238,7 +238,10 @@ mod tests {
             }
             state
         };
-        let exact = [2.0_f64.exp(), 0.5 * (-3.0_f64).exp()];
+        let exact = [
+            crate::fmath::exp(2.0_f64),
+            0.5 * crate::fmath::exp(-3.0_f64),
+        ];
         let coarse = integrate(20);
         let fine = integrate(40);
         for i in 0..2 {
@@ -259,7 +262,7 @@ mod tests {
         for _ in 0..1024 {
             state = rk4(state, std::f64::consts::TAU / 1024.0, |[x, y]| [-y, x]);
         }
-        assert!((state[0] - 1.0).hypot(state[1]) < 1e-10);
+        assert!(crate::fmath::hypot(state[0] - 1.0, state[1]) < 1e-10);
         assert!((state[0] * state[0] + state[1] * state[1] - 1.0).abs() < 1e-12);
     }
 }

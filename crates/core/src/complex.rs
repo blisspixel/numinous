@@ -163,7 +163,7 @@ impl Complex {
     /// Modulus, computed without overflowing on large parts.
     #[must_use]
     pub fn abs(self) -> f64 {
-        self.re.hypot(self.im)
+        crate::fmath::hypot(self.re, self.im)
     }
 
     /// Squared modulus.
@@ -184,7 +184,7 @@ impl Complex {
         if self.re == 0.0 && self.im == 0.0 {
             return f64::NAN;
         }
-        self.im.atan2(self.re)
+        crate::fmath::atan2(self.im, self.re)
     }
 
     /// Complex conjugate.
@@ -196,8 +196,11 @@ impl Complex {
     /// Natural exponential.
     #[must_use]
     pub fn exp(self) -> Self {
-        let magnitude = self.re.exp();
-        Self::new(magnitude * self.im.cos(), magnitude * self.im.sin())
+        let magnitude = crate::fmath::exp(self.re);
+        Self::new(
+            magnitude * crate::fmath::cos(self.im),
+            magnitude * crate::fmath::sin(self.im),
+        )
     }
 
     /// Principal natural logarithm.
@@ -211,7 +214,7 @@ impl Complex {
         if self.re == 0.0 && self.im == 0.0 {
             return Self::UNDEFINED;
         }
-        Self::new(self.abs().ln(), self.arg())
+        Self::new(crate::fmath::ln(self.abs()), self.arg())
     }
 
     /// Principal square root, sharing the logarithm's branch cut.
@@ -235,8 +238,8 @@ impl Complex {
     #[must_use]
     pub fn sin(self) -> Self {
         Self::new(
-            self.re.sin() * self.im.cosh(),
-            self.re.cos() * self.im.sinh(),
+            crate::fmath::sin(self.re) * crate::fmath::cosh(self.im),
+            crate::fmath::cos(self.re) * crate::fmath::sinh(self.im),
         )
     }
 
@@ -244,8 +247,8 @@ impl Complex {
     #[must_use]
     pub fn cos(self) -> Self {
         Self::new(
-            self.re.cos() * self.im.cosh(),
-            -(self.re.sin() * self.im.sinh()),
+            crate::fmath::cos(self.re) * crate::fmath::cosh(self.im),
+            -(crate::fmath::sin(self.re) * crate::fmath::sinh(self.im)),
         )
     }
 
@@ -265,18 +268,18 @@ impl Complex {
             return Self::UNDEFINED;
         }
         if self.im == 0.0 {
-            return Self::real(self.re.tanh());
+            return Self::real(crate::fmath::tanh(self.re));
         }
         if self.re.abs() > 350.0 {
             return Self::real(self.re.signum());
         }
         let sinh = Self::new(
-            self.re.sinh() * self.im.cos(),
-            self.re.cosh() * self.im.sin(),
+            crate::fmath::sinh(self.re) * crate::fmath::cos(self.im),
+            crate::fmath::cosh(self.re) * crate::fmath::sin(self.im),
         );
         let cosh = Self::new(
-            self.re.cosh() * self.im.cos(),
-            self.re.sinh() * self.im.sin(),
+            crate::fmath::cosh(self.re) * crate::fmath::cos(self.im),
+            crate::fmath::sinh(self.re) * crate::fmath::sin(self.im),
         );
         sinh / cosh
     }
@@ -450,7 +453,7 @@ mod tests {
     #[test]
     fn trigonometry_matches_the_real_axis_and_the_pythagorean_identity() {
         let angle = Complex::real(0.7);
-        assert!((angle.sin().re - 0.7_f64.sin()).abs() < 1e-15);
+        assert!((angle.sin().re - crate::fmath::sin(0.7_f64)).abs() < 1e-15);
         assert!(angle.sin().is_real());
         for value in [Complex::new(0.3, 0.4), Complex::new(-1.0, 2.0)] {
             let identity = value.sin() * value.sin() + value.cos() * value.cos();
@@ -459,7 +462,7 @@ mod tests {
             let via_tan = -Complex::I * (Complex::I * value).tan();
             assert!(close(value.tanh(), via_tan));
         }
-        assert!((Complex::real(0.7).tanh().re - 0.7_f64.tanh()).abs() < 1e-15);
+        assert!((Complex::real(0.7).tanh().re - crate::fmath::tanh(0.7_f64)).abs() < 1e-15);
         assert!(Complex::real(0.7).tanh().is_real());
         assert_eq!(Complex::new(500.0, 1.0).tanh(), Complex::ONE);
         assert_eq!(Complex::new(-500.0, 1.0).tanh(), Complex::real(-1.0));

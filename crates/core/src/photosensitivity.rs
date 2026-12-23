@@ -72,7 +72,7 @@ pub(crate) fn linear_channel_table() -> &'static [f64; 256] {
             *slot = if value <= 0.04045 {
                 value / 12.92
             } else {
-                ((value + 0.055) / 1.055).powf(2.4)
+                crate::fmath::powf((value + 0.055) / 1.055, 2.4)
             };
         }
         table
@@ -244,7 +244,7 @@ impl RedState {
     /// everywhere.
     #[must_use]
     pub fn chromaticity_distance(&self, other: &Self) -> f64 {
-        (self.u - other.u).hypot(self.v - other.v)
+        crate::fmath::hypot(self.u - other.u, self.v - other.v)
     }
 }
 

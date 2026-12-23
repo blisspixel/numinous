@@ -57,13 +57,13 @@ fn draw(canvas: &mut dyn Surface, u0: f64, seed: u64) {
         for u_i in 0..=120 {
             let u = std::f64::consts::TAU * (u_i as f64) / 120.0 + u0 * 0.15;
             // classic figure-8 immersion of the Klein bottle
-            let cu = u.cos();
-            let su = u.sin();
-            let cv = v.cos();
-            let sv = v.sin();
-            let x = (r + cv * (u * 0.5).sin() - sv * (u * 0.5).sin() * cu) * cu;
-            let y = (r + cv * (u * 0.5).sin() - sv * (u * 0.5).sin() * cu) * su;
-            let z = sv * (u * 0.5).sin() + cv * (u * 0.5).cos();
+            let cu = crate::fmath::cos(u);
+            let su = crate::fmath::sin(u);
+            let cv = crate::fmath::cos(v);
+            let sv = crate::fmath::sin(v);
+            let x = (r + cv * crate::fmath::sin(u * 0.5) - sv * crate::fmath::sin(u * 0.5) * cu) * cu;
+            let y = (r + cv * crate::fmath::sin(u * 0.5) - sv * crate::fmath::sin(u * 0.5) * cu) * su;
+            let z = sv * crate::fmath::sin(u * 0.5) + cv * crate::fmath::cos(u * 0.5);
             // project
             let px = (cx + (x * 0.7 + z * 0.3) * sc).round() as i32;
             let py = (cy - (y * 0.55 + z * 0.25) * sc).round() as i32;

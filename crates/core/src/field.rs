@@ -418,7 +418,7 @@ pub fn height_measure(value: Complex) -> Option<f64> {
     if size == 0.0 {
         return Some(0.0);
     }
-    let steps = size.log2();
+    let steps = crate::fmath::log2(size);
     if !steps.is_finite() {
         return Some(0.0);
     }
@@ -447,7 +447,7 @@ fn height_mark(value: Complex) -> char {
     if size == 0.0 {
         return RAMP[0];
     }
-    let steps = size.log2();
+    let steps = crate::fmath::log2(size);
     if !steps.is_finite() {
         return RAMP[0];
     }

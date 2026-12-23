@@ -75,7 +75,7 @@ fn minkowski_question(x: f64) -> f64 {
     let start = if a.first() == Some(&0) { 1 } else { 0 };
     for &ak in a.iter().skip(start) {
         exp_sum = exp_sum.saturating_add(ak.max(1));
-        sum += sign * (-(exp_sum as f64)).exp2();
+        sum += sign * crate::fmath::exp2(-(exp_sum as f64));
         sign = -sign;
     }
     (2.0 * sum).clamp(0.0, 1.0)

@@ -61,9 +61,9 @@ fn draw(canvas: &mut dyn Surface, n: usize, seed: u64) {
                 (u, v) = inverse_step(u, v);
             }
             u = (u + shift).rem_euclid(1.0);
-            let face = (u - 0.35).hypot(v - 0.55) < 0.12
-                || (u - 0.55).hypot(v - 0.55) < 0.12
-                || (u - 0.45).hypot(v - 0.35) < 0.08
+            let face = crate::fmath::hypot(u - 0.35, v - 0.55) < 0.12
+                || crate::fmath::hypot(u - 0.55, v - 0.55) < 0.12
+                || crate::fmath::hypot(u - 0.45, v - 0.35) < 0.08
                 || ((u - 0.45).abs() < 0.18 && (v - 0.72).abs() < 0.04);
             if face {
                 canvas.plot(x as i32, y as i32, if n >= 6 { '#' } else { '*' });
@@ -136,7 +136,7 @@ impl Room for CatMap {
         }
         let n = iters(t, hands.last().copied());
         // Determinant 1: area-preserving; Lyapunov ~ ln((3+sqrt(5))/2)
-        let lyap = ((3.0_f64 + 5.0_f64.sqrt()) / 2.0).ln();
+        let lyap = crate::fmath::ln((3.0_f64 + 5.0_f64.sqrt()) / 2.0);
         Some(format!("ITERS n={n}  lyap~{lyap:.2}"))
     }
 

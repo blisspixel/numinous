@@ -53,7 +53,7 @@ fn draw(canvas: &mut dyn Surface, cx: f64, cy: f64, radius: f64, t: f64) {
     let mut prev: Option<(i32, i32)> = None;
     for s in 0..=steps {
         let a = std::f64::consts::TAU * s as f64 / steps as f64;
-        let p = to_px(cx + radius * a.cos(), cy + radius * a.sin());
+        let p = to_px(cx + radius * crate::fmath::cos(a), cy + radius * crate::fmath::sin(a));
         if let Some(o) = prev {
             canvas.line(o.0, o.1, p.0, p.1, '#');
         }
@@ -93,8 +93,8 @@ fn draw(canvas: &mut dyn Surface, cx: f64, cy: f64, radius: f64, t: f64) {
     let mut prev_i: Option<(i32, i32)> = None;
     for s in 0..=48 {
         let a = std::f64::consts::TAU * s as f64 / 48.0;
-        let x = scx + sr * a.cos();
-        let y = scy + sr * a.sin();
+        let x = scx + sr * crate::fmath::cos(a);
+        let y = scy + sr * crate::fmath::sin(a);
         let p = to_px(x, y);
         if let Some(o) = prev {
             canvas.line(o.0, o.1, p.0, p.1, '+');

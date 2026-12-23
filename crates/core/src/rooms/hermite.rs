@@ -52,7 +52,7 @@ fn hermite(n: usize, x: f64) -> f64 {
 
 fn psi(n: usize, x: f64) -> f64 {
     // unnormalized: H_n(x) e^{-x^2/2}
-    hermite(n, x) * (-0.5 * x * x).exp()
+    hermite(n, x) * crate::fmath::exp(-0.5 * x * x)
 }
 
 fn draw(canvas: &mut dyn Surface, n_f: f64, seed: u64) {

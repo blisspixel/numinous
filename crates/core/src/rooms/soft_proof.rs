@@ -38,7 +38,7 @@ fn endpoints(seed: u64) -> ((f64, f64), (f64, f64)) {
 
 /// Path gamma_s(u): straight line plus a bump controlled by s and the hand.
 fn path_point(u: f64, s: f64, bump: f64, lateral: f64, a: (f64, f64), b: (f64, f64)) -> (f64, f64) {
-    let arch = (PI * u).sin();
+    let arch = crate::fmath::sin(PI * u);
     let x = a.0 + (b.0 - a.0) * u + lateral * s * arch;
     let y = a.1 + (b.1 - a.1) * u + bump * s * arch;
     (x.clamp(0.02, 0.98), y.clamp(0.05, 0.95))

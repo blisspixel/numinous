@@ -81,8 +81,8 @@ fn draw(canvas: &mut dyn Surface, a: f64, b: f64, c: f64) {
     if pts.len() < 80 {
         for i in 0..200 {
             let th = i as f64 / 199.0 * std::f64::consts::TAU;
-            let px = (0.5 + 0.3 * th.cos()) * width.saturating_sub(1) as f64;
-            let py = (0.5 + 0.22 * th.sin()) * height.saturating_sub(1) as f64;
+            let px = (0.5 + 0.3 * crate::fmath::cos(th)) * width.saturating_sub(1) as f64;
+            let py = (0.5 + 0.22 * crate::fmath::sin(th)) * height.saturating_sub(1) as f64;
             canvas.plot(px.round() as i32, py.round() as i32, '*');
         }
         return;

@@ -61,11 +61,11 @@ fn draw(canvas: &mut dyn Surface, tmax: f64, seed: u64) {
         if i > 0 {
             let mid = u - 0.5 * dt;
             let ang = std::f64::consts::FRAC_PI_2 * mid * mid;
-            c += ang.cos() * dt;
-            s += ang.sin() * dt;
+            c += crate::fmath::cos(ang) * dt;
+            s += crate::fmath::sin(ang) * dt;
         }
-        let x = c * rot.cos() - s * rot.sin();
-        let y = c * rot.sin() + s * rot.cos();
+        let x = c * crate::fmath::cos(rot) - s * crate::fmath::sin(rot);
+        let y = c * crate::fmath::sin(rot) + s * crate::fmath::cos(rot);
         let px = (cx + x * sc).round() as i32;
         let py = (cy - y * sc).round() as i32;
         if let Some((ox, oy)) = prev {
@@ -154,10 +154,10 @@ impl Room for FresnelInt {
             let u = i as f64 * dt;
             let mid = u - 0.5 * dt;
             let ang = std::f64::consts::FRAC_PI_2 * mid * mid;
-            c += ang.cos() * dt;
-            s += ang.sin() * dt;
+            c += crate::fmath::cos(ang) * dt;
+            s += crate::fmath::sin(ang) * dt;
         }
-        let err = (c - 0.5).hypot(s - 0.5);
+        let err = crate::fmath::hypot(c - 0.5, s - 0.5);
         Some(format!("T={tm:.2}  C={c:.2} S={s:.2}  d={err:.2}"))
     }
 

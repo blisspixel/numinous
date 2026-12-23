@@ -63,11 +63,11 @@ fn draw(canvas: &mut dyn Surface, alpha: f64, seed: u64) {
     let i_ang = 0.5 + alpha * 0.2;
     for (k, lam) in [0.4, 0.5, 0.6, 0.7, 0.8].iter().enumerate() {
         let n = n_of_lambda(*lam);
-        let sin_r = (i_ang.sin() / n).clamp(-1.0, 1.0);
-        let r = sin_r.asin();
+        let sin_r = (crate::fmath::sin(i_ang) / n).clamp(-1.0, 1.0);
+        let r = crate::fmath::asin(sin_r);
         let out = alpha - r;
-        let dx = (width as f64 * 0.4 * out.cos()).round() as i32;
-        let dy = (height as f64 * 0.35 * out.sin() * (0.5 + 0.15 * k as f64)).round() as i32;
+        let dx = (width as f64 * 0.4 * crate::fmath::cos(out)).round() as i32;
+        let dy = (height as f64 * 0.35 * crate::fmath::sin(out) * (0.5 + 0.15 * k as f64)).round() as i32;
         let ch = match k {
             0 => 'v',
             1 => 'b',
@@ -145,8 +145,8 @@ impl Room for SnellPrism {
         let mut outs = [0.0_f64; 5];
         for (k, lam) in [0.4, 0.5, 0.6, 0.7, 0.8].iter().enumerate() {
             let n = n_of_lambda(*lam);
-            let sin_r = (i_ang.sin() / n).clamp(-1.0, 1.0);
-            let r = sin_r.asin();
+            let sin_r = (crate::fmath::sin(i_ang) / n).clamp(-1.0, 1.0);
+            let r = crate::fmath::asin(sin_r);
             outs[k] = a - r;
         }
         let spread = (outs[4] - outs[0]).abs();

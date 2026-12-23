@@ -67,8 +67,8 @@ fn draw(canvas: &mut dyn Surface, u0: f64, seed: u64) {
             } else {
                 (seed % 4) as f64 * 0.05
             };
-            let xr = x * tilt.cos() - y * tilt.sin();
-            let yr = x * tilt.sin() + y * tilt.cos();
+            let xr = x * crate::fmath::cos(tilt) - y * crate::fmath::sin(tilt);
+            let yr = x * crate::fmath::sin(tilt) + y * crate::fmath::cos(tilt);
             let px = (cx + xr * sc).round() as i32;
             let py = (cy - (yr * 0.5 + z * 0.35) * sc).round() as i32;
             if let Some((ox, oy)) = prev {

@@ -35,7 +35,7 @@ fn start(t: f64, hand: Option<(f64, f64)>, seed: u64) -> (f64, f64) {
         ((x - 0.5) * 4.0, (0.5 - y) * 4.0)
     } else {
         let u = phase_unit(t);
-        (-0.1 + u * 0.2 + s, 0.1 * (u * std::f64::consts::TAU).sin())
+        (-0.1 + u * 0.2 + s, 0.1 * crate::fmath::sin(u * std::f64::consts::TAU))
     }
 }
 

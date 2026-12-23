@@ -193,7 +193,7 @@ impl Room for Hilbert {
             let mut best = 0usize;
             let mut best_d = f64::MAX;
             for (i, p) in pts.iter().enumerate() {
-                let d = (p.0 - x).hypot(p.1 - y);
+                let d = crate::fmath::hypot(p.0 - x, p.1 - y);
                 if d < best_d {
                     best_d = d;
                     best = i;

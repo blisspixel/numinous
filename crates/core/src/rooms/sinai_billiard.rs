@@ -62,21 +62,21 @@ fn draw(canvas: &mut dyn Surface, x0: f64, y0: f64, ang: f64, seed: u64) {
     let cy = 0.5f64;
     for i in 0..64 {
         let a = std::f64::consts::TAU * i as f64 / 64.0;
-        let px = ((cx + r * a.cos()) * width.saturating_sub(1) as f64).round() as i32;
-        let py = ((1.0 - (cy + r * a.sin())) * height.saturating_sub(1) as f64).round() as i32;
+        let px = ((cx + r * crate::fmath::cos(a)) * width.saturating_sub(1) as f64).round() as i32;
+        let py = ((1.0 - (cy + r * crate::fmath::sin(a))) * height.saturating_sub(1) as f64).round() as i32;
         canvas.plot(px, py, '#');
     }
     // Trajectory with wall and circle reflections.
     let mut x = x0.clamp(0.05, 0.95);
     let mut y = y0.clamp(0.05, 0.95);
     // Keep start outside disk.
-    let d0 = ((x - cx).hypot(y - cy)).max(1e-6);
+    let d0 = (crate::fmath::hypot(x - cx, y - cy)).max(1e-6);
     if d0 < r + 0.02 {
         x = cx + (x - cx) / d0 * (r + 0.05);
         y = cy + (y - cy) / d0 * (r + 0.05);
     }
-    let mut dx = ang.cos();
-    let mut dy = ang.sin();
+    let mut dx = crate::fmath::cos(ang);
+    let mut dy = crate::fmath::sin(ang);
     let mut last = (
         (x * width.saturating_sub(1) as f64).round() as i32,
         ((1.0 - y) * height.saturating_sub(1) as f64).round() as i32,
@@ -107,7 +107,7 @@ fn draw(canvas: &mut dyn Surface, x0: f64, y0: f64, ang: f64, seed: u64) {
             steps += 1;
         }
         // Disk.
-        let d = (nx - cx).hypot(ny - cy);
+        let d = crate::fmath::hypot(nx - cx, ny - cy);
         if d < r {
             let nxn = (nx - cx) / d.max(1e-9);
             let nyn = (ny - cy) / d.max(1e-9);

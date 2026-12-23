@@ -76,7 +76,7 @@ fn runner_hops(target: (f64, f64), hops: usize) -> Vec<(f64, f64)> {
     let start = (0.0, target.1);
     (1..=hops.min(MAX_TILES))
         .map(|k| {
-            let progress = 1.0 - 0.5_f64.powi(k as i32);
+            let progress = 1.0 - crate::fmath::powi(0.5_f64, k as i32);
             (
                 start.0 + (target.0 - start.0) * progress,
                 start.1 + (target.1 - start.1) * progress,
@@ -142,7 +142,7 @@ impl Room for Zeno {
     fn status(&self, t: f64) -> Option<String> {
         let phase = self.phase_for(t);
         let hops = ((phase * (MAX_TILES as f64 + 1.0)) as usize).min(MAX_TILES);
-        let reached = (1.0 - 0.5_f64.powi(hops.max(1) as i32)) * 100.0;
+        let reached = (1.0 - crate::fmath::powi(0.5_f64, hops.max(1) as i32)) * 100.0;
         if hops == 0 {
             return Some("SQUARE WAITS   CLICK: SEND THE RUNNER".into());
         }
@@ -172,7 +172,7 @@ impl Room for Zeno {
             0.0
         };
         let hops = ((phase * (MAX_TILES as f64 + 1.0)) as usize).clamp(1, MAX_TILES);
-        let reached = (1.0 - 0.5_f64.powi(hops as i32)) * 100.0;
+        let reached = (1.0 - crate::fmath::powi(0.5_f64, hops as i32)) * 100.0;
         Some(format!("{runners} RUN  {hops} HOP  {reached:.1}% WAY"))
     }
 
@@ -339,12 +339,12 @@ mod tests {
         for (i, &(_, _, w, h)) in all.iter().enumerate() {
             let area = w * h;
             assert!(
-                (area - 0.5_f64.powi(i as i32 + 1)).abs() < 1e-12,
+                (area - crate::fmath::powi(0.5_f64, i as i32 + 1)).abs() < 1e-12,
                 "tile {i} has area 2^-(i+1)"
             );
             sum += area;
         }
-        assert!((sum - (1.0 - 0.5_f64.powi(MAX_TILES as i32))).abs() < 1e-12);
+        assert!((sum - (1.0 - crate::fmath::powi(0.5_f64, MAX_TILES as i32))).abs() < 1e-12);
         assert!(sum > 0.9999, "the square is all but filled");
     }
 
@@ -411,7 +411,7 @@ mod tests {
         }
         let last = hops.last().expect("hops exist");
         assert!(
-            (target.0 - last.0).abs() < 0.8 * 0.5_f64.powi(MAX_TILES as i32 - 1),
+            (target.0 - last.0).abs() < 0.8 * crate::fmath::powi(0.5_f64, MAX_TILES as i32 - 1),
             "the runner is provably within any epsilon"
         );
     }

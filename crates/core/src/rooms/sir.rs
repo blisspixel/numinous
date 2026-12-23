@@ -147,8 +147,8 @@ impl Room for Sir {
         // Final size equation 1-s_inf = exp(-R0(1-s_inf)); Newton few steps.
         let mut s = if r > 1.0 { 1.0 / r } else { 1.0 };
         for _ in 0..12 {
-            let f = 1.0 - s - (-r * (1.0 - s)).exp();
-            let df = -1.0 - r * (-r * (1.0 - s)).exp();
+            let f = 1.0 - s - crate::fmath::exp(-r * (1.0 - s));
+            let df = -1.0 - r * crate::fmath::exp(-r * (1.0 - s));
             if df.abs() < 1e-12 {
                 break;
             }

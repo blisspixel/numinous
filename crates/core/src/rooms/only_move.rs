@@ -569,8 +569,8 @@ pub fn render_board(canvas: &mut dyn Surface, board: Board, rules: u8) {
                 let steps = ((rx + ry) * 6).max(12);
                 for step in 0..steps {
                     let angle = std::f64::consts::TAU * f64::from(step) / f64::from(steps);
-                    let px = f64::from(cx) + f64::from(rx) * angle.cos();
-                    let py = f64::from(cy) + f64::from(ry) * angle.sin();
+                    let px = f64::from(cx) + f64::from(rx) * crate::fmath::cos(angle);
+                    let py = f64::from(cy) + f64::from(ry) * crate::fmath::sin(angle);
                     canvas.plot(px as i32, py as i32, mark);
                 }
             }

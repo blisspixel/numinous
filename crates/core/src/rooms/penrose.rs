@@ -100,8 +100,8 @@ fn seed_star(seed: u64) -> Vec<Tri> {
     for i in 0..5 {
         let a0 = rot + TAU * i as f64 / 5.0 - TAU / 4.0;
         let a1 = rot + TAU * (i + 1) as f64 / 5.0 - TAU / 4.0;
-        let b = (cx + r * a0.cos(), cy + r * a0.sin());
-        let c = (cx + r * a1.cos(), cy + r * a1.sin());
+        let b = (cx + r * crate::fmath::cos(a0), cy + r * crate::fmath::sin(a0));
+        let c = (cx + r * crate::fmath::cos(a1), cy + r * crate::fmath::sin(a1));
         out.push(Tri {
             acute: true,
             a: (cx, cy),

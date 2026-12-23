@@ -59,18 +59,18 @@ fn draw(canvas: &mut dyn Surface, a: f64, show: f64, seed: u64) {
     let mut prev: Option<(i32, i32)> = None;
     for i in 0..=steps {
         let th = -1.2 + 2.4 * (i as f64 / steps as f64) + j * 0.1;
-        let c = th.cos();
+        let c = crate::fmath::cos(th);
         if c.abs() < 1e-3 {
             prev = None;
             continue;
         }
-        let r = rad * (2.0 * th).cos() / c;
+        let r = rad * crate::fmath::cos(2.0 * th) / c;
         if !r.is_finite() || r.abs() > rad * 3.0 {
             prev = None;
             continue;
         }
-        let px = (cx + r * th.cos()).round() as i32;
-        let py = (cy - r * th.sin() * 0.9).round() as i32;
+        let px = (cx + r * crate::fmath::cos(th)).round() as i32;
+        let py = (cy - r * crate::fmath::sin(th) * 0.9).round() as i32;
         if let Some((ox, oy)) = prev {
             canvas.line(ox, oy, px, py, '.');
         }
@@ -81,18 +81,18 @@ fn draw(canvas: &mut dyn Surface, a: f64, show: f64, seed: u64) {
     let mut tip = (cx.round() as i32, cy.round() as i32);
     for i in 0..=drawn {
         let th = -1.2 + 2.4 * (i as f64 / steps as f64) + j * 0.1;
-        let c = th.cos();
+        let c = crate::fmath::cos(th);
         if c.abs() < 1e-3 {
             prev = None;
             continue;
         }
-        let r = rad * (2.0 * th).cos() / c;
+        let r = rad * crate::fmath::cos(2.0 * th) / c;
         if !r.is_finite() || r.abs() > rad * 3.0 {
             prev = None;
             continue;
         }
-        let px = (cx + r * th.cos()).round() as i32;
-        let py = (cy - r * th.sin() * 0.9).round() as i32;
+        let px = (cx + r * crate::fmath::cos(th)).round() as i32;
+        let py = (cy - r * crate::fmath::sin(th) * 0.9).round() as i32;
         if let Some((ox, oy)) = prev {
             canvas.line(ox, oy, px, py, '#');
             canvas.line(ox, oy + 1, px, py + 1, '*');

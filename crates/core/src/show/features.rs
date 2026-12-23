@@ -153,7 +153,7 @@ pub(crate) fn pitch_class(frequency: f64) -> Option<u8> {
     if !frequency.is_finite() || frequency <= 0.0 {
         return None;
     }
-    let semitones = (12.0 * (frequency / C4_HZ).log2()).round();
+    let semitones = (12.0 * crate::fmath::log2(frequency / C4_HZ)).round();
     // Any audible root is within a few octaves of C4, far inside i64.
     let class = (semitones as i64).rem_euclid(12);
     u8::try_from(class).ok()

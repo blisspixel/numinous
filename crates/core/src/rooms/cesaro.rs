@@ -148,7 +148,7 @@ impl Room for Cesaro {
         }
         let o = order(t, hands.last().copied());
         let n = torn_square(o).len();
-        let dim = 4.0_f64.ln() / 3.0_f64.ln();
+        let dim = crate::fmath::ln(4.0_f64) / crate::fmath::ln(3.0_f64);
         Some(format!("o={o}  pts={n}  dim={dim:.2}"))
     }
 

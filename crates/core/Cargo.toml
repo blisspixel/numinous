@@ -7,10 +7,11 @@ license.workspace = true
 rust-version.workspace = true
 repository.workspace = true
 
-# The core is intentionally dependency-free std-only Rust: it is the windowless
-# engine every face builds on. GPU (wgpu), audio (cpal), and the Studio runtime
-# are layered on in later increments.
+# The core keeps only std plus pure-Rust `libm` (no runtime C/network/GUI
+# dependencies) so renders, audio synthesis, and Encounter Receipts stay
+# deterministic across OSes and libc versions (#559).
 [dependencies]
+libm = { version = "0.2.16", default-features = false }
 
 [lints]
 workspace = true

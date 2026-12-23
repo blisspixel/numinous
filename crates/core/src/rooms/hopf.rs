@@ -30,12 +30,12 @@ fn finite_pokes(pokes: &[(f64, f64)]) -> Vec<(f64, f64)> {
 /// Stereographic Hopf fiber for base point (theta, phi) on S^2, parameter s on the fiber.
 fn fiber_point(theta: f64, phi: f64, s: f64) -> (f64, f64, f64) {
     // Standard: (cos(theta/2) e^{i s}, sin(theta/2) e^{i (s+phi)}) in C^2, then stereo from S^3.
-    let ct = (theta * 0.5).cos();
-    let st = (theta * 0.5).sin();
-    let z0r = ct * s.cos();
-    let z0i = ct * s.sin();
-    let z1r = st * (s + phi).cos();
-    let z1i = st * (s + phi).sin();
+    let ct = crate::fmath::cos(theta * 0.5);
+    let st = crate::fmath::sin(theta * 0.5);
+    let z0r = ct * crate::fmath::cos(s);
+    let z0i = ct * crate::fmath::sin(s);
+    let z1r = st * crate::fmath::cos(s + phi);
+    let z1i = st * crate::fmath::sin(s + phi);
     // Stereographic from north pole of S^3 in R^4: drop w=z0i or use (x,y,z)/(1-w).
     let w = z0i;
     let den = (1.0 - w).max(1e-6);
@@ -46,10 +46,10 @@ fn fiber_point(theta: f64, phi: f64, s: f64) -> (f64, f64, f64) {
 }
 
 fn project(x: f64, y: f64, z: f64, yaw: f64, pitch: f64) -> (f64, f64) {
-    let cy = yaw.cos();
-    let sy = yaw.sin();
-    let cp = pitch.cos();
-    let sp = pitch.sin();
+    let cy = crate::fmath::cos(yaw);
+    let sy = crate::fmath::sin(yaw);
+    let cp = crate::fmath::cos(pitch);
+    let sp = crate::fmath::sin(pitch);
     let x1 = x * cy - z * sy;
     let z1 = x * sy + z * cy;
     let y1 = y * cp - z1 * sp;

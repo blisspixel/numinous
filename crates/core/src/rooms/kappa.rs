@@ -58,21 +58,21 @@ fn draw(canvas: &mut dyn Surface, a: f64, show: f64, seed: u64) {
     // Ghost full kappa.
     for i in 0..=steps {
         let th = 0.15 + (std::f64::consts::PI - 0.3) * (i as f64 / steps as f64) + j * 0.05;
-        let s = th.sin();
+        let s = crate::fmath::sin(th);
         if s.abs() < 1e-3 {
             prev_u = None;
             prev_l = None;
             continue;
         }
-        let r = rad * th.cos() / s;
+        let r = rad * crate::fmath::cos(th) / s;
         if !r.is_finite() || r.abs() > rad * 4.0 {
             prev_u = None;
             prev_l = None;
             continue;
         }
-        let px = (cx + r * th.cos()).round() as i32;
-        let py = (cy - r * th.sin() * 0.9).round() as i32;
-        let py2 = (cy + r * th.sin() * 0.9).round() as i32;
+        let px = (cx + r * crate::fmath::cos(th)).round() as i32;
+        let py = (cy - r * crate::fmath::sin(th) * 0.9).round() as i32;
+        let py2 = (cy + r * crate::fmath::sin(th) * 0.9).round() as i32;
         if let Some((ox, oy)) = prev_u {
             canvas.line(ox, oy, px, py, '.');
         }
@@ -88,21 +88,21 @@ fn draw(canvas: &mut dyn Surface, a: f64, show: f64, seed: u64) {
     let mut tip = (cx.round() as i32, cy.round() as i32);
     for i in 0..=drawn {
         let th = 0.15 + (std::f64::consts::PI - 0.3) * (i as f64 / steps as f64) + j * 0.05;
-        let s = th.sin();
+        let s = crate::fmath::sin(th);
         if s.abs() < 1e-3 {
             prev_u = None;
             prev_l = None;
             continue;
         }
-        let r = rad * th.cos() / s;
+        let r = rad * crate::fmath::cos(th) / s;
         if !r.is_finite() || r.abs() > rad * 4.0 {
             prev_u = None;
             prev_l = None;
             continue;
         }
-        let px = (cx + r * th.cos()).round() as i32;
-        let py = (cy - r * th.sin() * 0.9).round() as i32;
-        let py2 = (cy + r * th.sin() * 0.9).round() as i32;
+        let px = (cx + r * crate::fmath::cos(th)).round() as i32;
+        let py = (cy - r * crate::fmath::sin(th) * 0.9).round() as i32;
+        let py2 = (cy + r * crate::fmath::sin(th) * 0.9).round() as i32;
         if let Some((ox, oy)) = prev_u {
             canvas.line(ox, oy, px, py, '#');
             canvas.line(ox, oy + 1, px, py + 1, '*');

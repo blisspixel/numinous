@@ -174,7 +174,7 @@ fn near_repair(column: usize, row: usize, field: FieldLayout, pokes: &[(f64, f64
     let x = ((column as f64 + 0.5) * field.step_x as f64) / field.surface_width as f64;
     let y = (field.origin_y as f64 + (row as f64 + 0.5) * field.step_y as f64)
         / field.surface_height as f64;
-    hand_points(pokes).any(|(px, py)| (x - px).hypot(y - py) < 0.16)
+    hand_points(pokes).any(|(px, py)| crate::fmath::hypot(x - px, y - py) < 0.16)
 }
 
 /// Fixed analysis grid so status can grade placement without a canvas. The
@@ -221,7 +221,7 @@ fn newest_patch_decision(seed: u64, t: f64, hand: (f64, f64)) -> (usize, u8) {
         let cx = ((column as f64 + 0.5) * field.step_x as f64) / field.surface_width as f64;
         let cy = (field.origin_y as f64 + (row as f64 + 0.5) * field.step_y as f64)
             / field.surface_height as f64;
-        let dist = (cx - hand.0).hypot(cy - hand.1);
+        let dist = crate::fmath::hypot(cx - hand.0, cy - hand.1);
         if dist < nearest_dist {
             nearest_dist = dist;
             nearest_digit = digits()[index % digits().len()];
@@ -432,8 +432,8 @@ impl Room for CultOfPi {
             .iter()
             .enumerate()
             .map(|(index, &digit)| {
-                let drift = phase * ((index as f32 * 1.7).sin()) * 0.8;
-                root * 2.0_f32.powf((digit as f32 + drift) / 12.0)
+                let drift = phase * (crate::fmath::sin_f32(index as f32 * 1.7)) * 0.8;
+                root * crate::fmath::powf_f32(2.0_f32, (digit as f32 + drift) / 12.0)
             })
             .collect();
         SoundSpec::arpeggio(&frequencies, 4.0, 0.18)

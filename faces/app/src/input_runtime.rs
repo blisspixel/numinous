@@ -1212,8 +1212,9 @@ impl App {
             gamepad::Command::PhaseDelta(delta)
                 if !self.modal_mode_active() && self.current_room_is_life() =>
             {
-                self.time_scale = (self.time_scale * 2.0_f64.powf(delta * 4.0))
-                    .clamp(numinous_core::MIN_TIME_SCALE, numinous_core::MAX_TIME_SCALE);
+                self.time_scale = (self.time_scale
+                    * numinous_core::fmath::powf(2.0_f64, delta * 4.0))
+                .clamp(numinous_core::MIN_TIME_SCALE, numinous_core::MAX_TIME_SCALE);
             }
             gamepad::Command::PhaseDelta(delta) if !self.modal_mode_active() => {
                 self.t = (self.t + delta).rem_euclid(1.0);

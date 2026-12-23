@@ -48,7 +48,7 @@ fn temporal_factor(n: usize, time: f64, seed: u64) -> f64 {
     } else {
         (seed % 8) as f64 * 0.2
     };
-    (time * std::f64::consts::TAU * n as f64 + phase).cos()
+    crate::fmath::cos(time * std::f64::consts::TAU * n as f64 + phase)
 }
 
 fn draw(canvas: &mut dyn Surface, n: usize, time: f64, seed: u64) {
@@ -64,7 +64,7 @@ fn draw(canvas: &mut dyn Surface, n: usize, time: f64, seed: u64) {
     let mut prev_e: Option<(i32, i32)> = None;
     for col in 0..width {
         let x = col as f64 / width.saturating_sub(1).max(1) as f64;
-        let y = amp * (n as f64 * std::f64::consts::PI * x).sin().abs();
+        let y = amp * crate::fmath::sin(n as f64 * std::f64::consts::PI * x).abs();
         let py = (cy - y).round() as i32;
         if let Some((ox, oy)) = prev_e
             && col % 2 == 0
@@ -84,7 +84,7 @@ fn draw(canvas: &mut dyn Surface, n: usize, time: f64, seed: u64) {
     let mut prev: Option<(i32, i32)> = None;
     for col in 0..width {
         let x = col as f64 / width.saturating_sub(1).max(1) as f64;
-        let y = amp * (n as f64 * std::f64::consts::PI * x).sin() * cos_p;
+        let y = amp * crate::fmath::sin(n as f64 * std::f64::consts::PI * x) * cos_p;
         let py = (cy - y).round() as i32;
         if let Some((ox, oy)) = prev {
             canvas.line(ox, oy, col as i32, py, '#');
@@ -101,7 +101,7 @@ fn draw(canvas: &mut dyn Surface, n: usize, time: f64, seed: u64) {
     for k in 0..n {
         let x = (k as f64 + 0.5) / n as f64;
         let px = (x * width.saturating_sub(1) as f64).round() as i32;
-        let y = amp * (n as f64 * std::f64::consts::PI * x).sin() * cos_p;
+        let y = amp * crate::fmath::sin(n as f64 * std::f64::consts::PI * x) * cos_p;
         let py = (cy - y).round() as i32;
         for dy in -1..=1 {
             for dx in -1..=1 {
@@ -234,7 +234,7 @@ mod tests {
         for n in 1..=8 {
             for seed in [0, 3, 7] {
                 let u = |x: f64, t: f64| {
-                    (n as f64 * std::f64::consts::PI * x).sin() * temporal_factor(n, t, seed)
+                    crate::fmath::sin(n as f64 * std::f64::consts::PI * x) * temporal_factor(n, t, seed)
                 };
                 for (x, t) in [(0.27, 0.13), (0.61, 0.37)] {
                     let uxx = (u(x + h, t) - 2.0 * u(x, t) + u(x - h, t)) / (h * h);

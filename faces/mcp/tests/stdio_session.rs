@@ -1093,15 +1093,54 @@ fn a_receipt_is_kept_only_when_the_player_promotes_a_live_match() {
 
 #[test]
 fn receipt_digests_match_across_two_mcp_processes() {
-    let play = json!({
-        "jsonrpc":"2.0", "id":1, "method":"tools/call", "params":{
-            "name":"play_room", "arguments":{
-                "id":"times-tables", "receipt":true,
-                "width":40, "height":20
+    let plays = [
+        json!({
+            "jsonrpc":"2.0", "id":1, "method":"tools/call", "params":{
+                "name":"play_room", "arguments":{
+                    "id":"times-tables", "receipt":true,
+                    "width":40, "height":20
+                }
             }
-        }
-    });
-    let encounter_of = |root_label: &str| -> Value {
+        }),
+        json!({
+            "jsonrpc":"2.0", "id":2, "method":"tools/call", "params":{
+                "name":"play_room", "arguments":{
+                    "id":"double-pendulum", "receipt":true,
+                    "width":40, "height":20,
+                    "gesture":[
+                        {"kind":"down","x":0.2,"y":0.3,"t":0.1},
+                        {"kind":"move","x":0.7,"y":0.8,"t":0.4},
+                        {"kind":"up","x":0.7,"y":0.8,"t":0.6}
+                    ]
+                }
+            }
+        }),
+        json!({
+            "jsonrpc":"2.0", "id":3, "method":"tools/call", "params":{
+                "name":"play_room", "arguments":{
+                    "id":"clifford", "receipt":true,
+                    "width":40, "height":20, "t":0.4
+                }
+            }
+        }),
+        json!({
+            "jsonrpc":"2.0", "id":4, "method":"tools/call", "params":{
+                "name":"play_room", "arguments":{
+                    "id":"dejong", "receipt":true,
+                    "width":40, "height":20, "t":0.4
+                }
+            }
+        }),
+        json!({
+            "jsonrpc":"2.0", "id":5, "method":"tools/call", "params":{
+                "name":"play_room", "arguments":{
+                    "id":"lorenz", "receipt":true,
+                    "width":40, "height":20, "t":0.4
+                }
+            }
+        }),
+    ];
+    let encounters_of = |root_label: &str| -> Vec<Value> {
         let session = NEXT_SESSION.fetch_add(1, Ordering::Relaxed);
         let root = std::env::temp_dir().join(format!(
             "numinous_mcp_receipt_process_{root_label}_{}_{}",
@@ -1111,27 +1150,33 @@ fn receipt_digests_match_across_two_mcp_processes() {
         std::fs::create_dir(&root).expect("fresh receipt process root");
         let journey = root.join("journey.txt");
         let journal = root.join("journal.txt");
-        let replies = run_session_with_state(std::slice::from_ref(&play), &journey, &journal);
-        let encounter = replies[0]["result"]["structuredContent"]["encounter"].clone();
+        let replies = run_session_with_state(&plays, &journey, &journal);
+        let encounters = replies
+            .iter()
+            .map(|r| r["result"]["structuredContent"]["encounter"].clone())
+            .collect();
         numinous_core::erase_journal_file(&journal).ok();
         numinous_core::remove_persisted_file(&journey).ok();
         let _ = std::fs::remove_dir(&root);
-        encounter
+        encounters
     };
-    let first = encounter_of("a");
-    let second = encounter_of("b");
-    assert_eq!(first["schema"], "numinous.encounter-receipt");
-    assert_eq!(first, second, "two processes must issue the same receipt");
-    for field in ["fingerprint", "actionDigest", "resultDigest"] {
-        let hex = first[field].as_str().unwrap_or_default();
-        assert_eq!(hex.len(), 64, "{field} must be 32 bytes as lowercase hex");
-        assert!(
-            hex.bytes()
-                .all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f')),
-            "{field} must be lowercase hex: {hex}"
-        );
+    let first_all = encounters_of("a");
+    let second_all = encounters_of("b");
+    assert_eq!(first_all.len(), plays.len());
+    assert_eq!(first_all, second_all, "two processes must issue identical receipts");
+    for first in &first_all {
+        assert_eq!(first["schema"], "numinous.encounter-receipt");
+        for field in ["fingerprint", "actionDigest", "resultDigest"] {
+            let hex = first[field].as_str().unwrap_or_default();
+            assert_eq!(hex.len(), 64, "{field} must be 32 bytes as lowercase hex");
+            assert!(
+                hex.bytes()
+                    .all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f')),
+                "{field} must be lowercase hex: {hex}"
+            );
+        }
+        assert!(first.get("issuedAt").is_none());
     }
-    assert!(first.get("issuedAt").is_none());
 }
 
 #[test]

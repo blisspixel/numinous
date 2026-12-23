@@ -87,8 +87,8 @@ fn draw(canvas: &mut dyn Surface, a: f64, show: f64, seed: u64) {
     let mut prev_c: Option<(i32, i32)> = None;
     for i in 0..=72 {
         let th = spin + std::f64::consts::TAU * (i as f64 / 72.0);
-        let px = (cx + rad * th.cos()).round() as i32;
-        let py = (cy - rad * th.sin()).round() as i32;
+        let px = (cx + rad * crate::fmath::cos(th)).round() as i32;
+        let py = (cy - rad * crate::fmath::sin(th)).round() as i32;
         if let Some(o) = prev_c {
             canvas.line(o.0, o.1, px, py, ':');
         }

@@ -160,7 +160,7 @@ fn generate(depth: usize, seed: u64, focus: Option<(f64, f64)>) -> Vec<Circle> {
             }
             // Optional focus: prefer circles near click.
             if let Some((fx, fy)) = focus {
-                let d = (x - fx).hypot(y - fy);
+                let d = crate::fmath::hypot(x - fx, y - fy);
                 if d > 0.35 && circles.len() > 12 {
                     continue;
                 }
@@ -202,7 +202,7 @@ fn draw(canvas: &mut dyn Surface, circles: &[Circle]) {
         let mut prev: Option<(i32, i32)> = None;
         for s in 0..=steps {
             let a = std::f64::consts::TAU * s as f64 / steps as f64;
-            let p = to_px(c.x + r * a.cos(), c.y + r * a.sin());
+            let p = to_px(c.x + r * crate::fmath::cos(a), c.y + r * crate::fmath::sin(a));
             if let Some(o) = prev {
                 canvas.line(o.0, o.1, p.0, p.1, ch);
             }

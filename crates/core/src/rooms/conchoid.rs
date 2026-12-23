@@ -61,7 +61,7 @@ fn draw(canvas: &mut dyn Surface, k: f64, show: f64, seed: u64) {
         let mut prev: Option<(i32, i32)> = None;
         for i in 0..=steps {
             let th = -1.3 + 2.6 * (i as f64 / steps as f64) + j * 0.1;
-            let c = th.cos();
+            let c = crate::fmath::cos(th);
             if c.abs() < 0.08 {
                 prev = None;
                 continue;
@@ -71,8 +71,8 @@ fn draw(canvas: &mut dyn Surface, k: f64, show: f64, seed: u64) {
                 prev = None;
                 continue;
             }
-            let px = (cx + scale * r * th.cos()).round() as i32;
-            let py = (cy - scale * r * th.sin()).round() as i32;
+            let px = (cx + scale * r * crate::fmath::cos(th)).round() as i32;
+            let py = (cy - scale * r * crate::fmath::sin(th)).round() as i32;
             if let Some((ox, oy)) = prev {
                 canvas.line(ox, oy, px, py, '.');
             }
@@ -85,7 +85,7 @@ fn draw(canvas: &mut dyn Surface, k: f64, show: f64, seed: u64) {
         let mut prev: Option<(i32, i32)> = None;
         for i in 0..=drawn {
             let th = -1.3 + 2.6 * (i as f64 / steps as f64) + j * 0.1;
-            let c = th.cos();
+            let c = crate::fmath::cos(th);
             if c.abs() < 0.08 {
                 prev = None;
                 continue;
@@ -95,8 +95,8 @@ fn draw(canvas: &mut dyn Surface, k: f64, show: f64, seed: u64) {
                 prev = None;
                 continue;
             }
-            let px = (cx + scale * r * th.cos()).round() as i32;
-            let py = (cy - scale * r * th.sin()).round() as i32;
+            let px = (cx + scale * r * crate::fmath::cos(th)).round() as i32;
+            let py = (cy - scale * r * crate::fmath::sin(th)).round() as i32;
             if let Some((ox, oy)) = prev {
                 let ch = if sign > 0.0 { '#' } else { '*' };
                 canvas.line(ox, oy, px, py, ch);

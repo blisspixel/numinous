@@ -41,18 +41,18 @@ fn newton_basin(re: f64, im: f64, n: u32) -> (u32, u32) {
     let mut zi = im;
     for k in 0..MAX_ITER {
         // z^n via polar.
-        let r = zr.hypot(zi);
+        let r = crate::fmath::hypot(zr, zi);
         if r < 1e-12 {
             return (0, k);
         }
-        let th = zi.atan2(zr);
-        let rn = r.powi(n as i32);
-        let rn1 = r.powi(n as i32 - 1);
+        let th = crate::fmath::atan2(zi, zr);
+        let rn = crate::fmath::powi(r, n as i32);
+        let rn1 = crate::fmath::powi(r, n as i32 - 1);
         // p = z^n - 1, p' = n z^{n-1}
-        let pr = rn * (n as f64 * th).cos() - 1.0;
-        let pi = rn * (n as f64 * th).sin();
-        let dpr = n as f64 * rn1 * ((n as f64 - 1.0) * th).cos();
-        let dpi = n as f64 * rn1 * ((n as f64 - 1.0) * th).sin();
+        let pr = rn * crate::fmath::cos(n as f64 * th) - 1.0;
+        let pi = rn * crate::fmath::sin(n as f64 * th);
+        let dpr = n as f64 * rn1 * crate::fmath::cos((n as f64 - 1.0) * th);
+        let dpi = n as f64 * rn1 * crate::fmath::sin((n as f64 - 1.0) * th);
         let den = dpr * dpr + dpi * dpi;
         if den < 1e-18 {
             break;
@@ -65,9 +65,9 @@ fn newton_basin(re: f64, im: f64, n: u32) -> (u32, u32) {
         // Near a root of unity?
         for root in 0..n {
             let a = std::f64::consts::TAU * root as f64 / n as f64;
-            let rr = a.cos();
-            let ri = a.sin();
-            if (zr - rr).hypot(zi - ri) < 0.05 {
+            let rr = crate::fmath::cos(a);
+            let ri = crate::fmath::sin(a);
+            if crate::fmath::hypot(zr - rr, zi - ri) < 0.05 {
                 return (root + 1, k);
             }
         }

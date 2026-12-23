@@ -66,7 +66,7 @@ impl Point2 {
         if !self.is_finite() || !other.is_finite() {
             return f64::NAN;
         }
-        (self.x - other.x).hypot(self.y - other.y)
+        crate::fmath::hypot(self.x - other.x, self.y - other.y)
     }
 }
 

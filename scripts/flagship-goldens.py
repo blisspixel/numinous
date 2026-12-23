@@ -3,18 +3,17 @@
 
 Renders deterministic CLI PNG plates and room-bed WAV files for the five
 tactile flagships, then compares portable gates to a committed manifest.
-PNG content hashes must match exactly. Each plate also prints a fixed-grid
-luminance signature; the gate allows a maximum block delta of
-APPEARANCE_MAX_DELTA. Exact CPU plates are distance 0. That tolerance is for
-a future plate that is not byte-identical, and it does not relax the hash.
-Room-bed audio gates on peak, RMS, size band, and a normalized spectral
-fingerprint. SPECTRUM_ABSOLUTE_TOLERANCE is absolute per band because the
-bands are already scaled so the loudest is 1. A non-finite band is a defect.
-WAV SHA-256 is recorded as a
-host reference only, because float paths can differ across OS targets.
-Use --update after intentional product changes. An update refuses to replace
-a PNG hash. This is machine regression evidence, not human sensory judgment,
-and it does not classify diffs.
+PNG content hashes and room-bed WAV SHA-256 digests must match exactly across
+OS targets thanks to pure-Rust `libm` math in `numinous-core` (`#559`). Each
+plate also prints a fixed-grid luminance signature; the gate allows a maximum
+block delta of APPEARANCE_MAX_DELTA. Exact CPU plates are distance 0. That
+tolerance is for a future plate that is not byte-identical, and it does not
+relax the hash. Room-bed audio also gates on peak, RMS, size band, and a
+normalized spectral fingerprint. SPECTRUM_ABSOLUTE_TOLERANCE is absolute per
+band because the bands are already scaled so the loudest is 1. A non-finite
+band is a defect. Use --update after intentional product changes. An update
+refuses to replace a PNG hash. This is machine regression evidence, not human
+sensory judgment, and it does not classify diffs.
 """
 
 from __future__ import annotations
@@ -203,17 +202,20 @@ def finite_metric(value: object) -> float | None:
 
 
 def compare_entry(expected: dict[str, Any], actual: dict[str, Any]) -> list[str]:
-    """Compare goldens with portable rules.
+    """Compare goldens with exact deterministic rules.
 
-    PNG content hashes must match exactly (they do across OS targets). Room-bed
-    WAV *bytes* can differ across toolchains even when the declared signal
-    metrics match, so audio gates on peak/RMS/size band rather than SHA-256.
-    The manifest still records wav_sha256 from the update host as a reference.
+    PNG content hashes and room-bed WAV SHA-256 digests match across OS targets
+    under pure-Rust `libm` math in core (`#559`), while preserving peak, RMS,
+    size-band, luminance signature, and spectral checks.
     """
     defects: list[str] = []
     for key in ("png_sha256", "width", "height", "png_bytes"):
         if expected.get(key) != actual.get(key):
             defects.append(f"{key}: expected {expected.get(key)!r} got {actual.get(key)!r}")
+    if "wav_sha256" in expected and expected.get("wav_sha256") != actual.get("wav_sha256"):
+        defects.append(
+            f"wav_sha256: expected {expected.get('wav_sha256')!r} got {actual.get('wav_sha256')!r}"
+        )
     float_keys = [("png_mean_byte", 1e-6)]
     if "audio_peak" in expected:
         # Loose enough for cross-platform float paths; tight enough to catch
@@ -348,7 +350,7 @@ def keep_recorded_plate(entry: dict[str, Any], previous: dict[str, Any]) -> None
                 f"refusing to rebaseline {name} wav_bytes: "
                 f"expected ~{expected_bytes} got {actual_bytes}"
             )
-        for key in ("wav_sha256", "wav_bytes", "audio_peak", "audio_rms"):
+        for key in ("wav_bytes", "audio_peak", "audio_rms"):
             entry[key] = previous[key]
 
 

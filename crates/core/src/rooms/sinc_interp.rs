@@ -42,7 +42,7 @@ fn sinc(x: f64) -> f64 {
         1.0
     } else {
         let z = std::f64::consts::PI * x;
-        z.sin() / z
+        crate::fmath::sin(z) / z
     }
 }
 
@@ -60,8 +60,7 @@ fn draw(canvas: &mut dyn Surface, b: f64, seed: u64) {
         } else {
             (seed % 5) as f64 * 0.2
         };
-        let y = (2.0 * std::f64::consts::PI * (i as f64) / (n as f64 - 1.0) * b * 0.35 + phase)
-            .sin()
+        let y = crate::fmath::sin(2.0 * std::f64::consts::PI * (i as f64) / (n as f64 - 1.0) * b * 0.35 + phase)
             * 0.7;
         samples.push(y);
     }

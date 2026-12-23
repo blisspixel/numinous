@@ -37,7 +37,7 @@ fn benford_p(d: u32, base: f64) -> f64 {
     if d == 0 || base <= 1.0 {
         return 0.0;
     }
-    ((1.0 + 1.0 / d as f64).ln()) / base.ln()
+    (crate::fmath::ln(1.0 + 1.0 / d as f64)) / crate::fmath::ln(base)
 }
 
 fn draw(canvas: &mut dyn Surface, base: f64, seed: u64) {
@@ -147,7 +147,7 @@ mod tests {
     #[test]
     fn digit_one_about_30pct() {
         let p = benford_p(1, 10.0);
-        let expected = (2.0_f64).log10();
+        let expected = crate::fmath::log10(2.0_f64);
         assert!((p - expected).abs() < 1e-9);
     }
 

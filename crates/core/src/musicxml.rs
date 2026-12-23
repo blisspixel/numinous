@@ -254,7 +254,7 @@ fn pitch_from_hz(freq: f32) -> Option<ScorePitch> {
         return None;
     }
     // Clamp to MIDI keys 12..=127 (C0..=G9) so MusicXML <octave> stays in 0..=9.
-    let semitones = (69.0 + 12.0 * (f64::from(freq) / 440.0).log2()).clamp(12.0, 127.0);
+    let semitones = (69.0 + 12.0 * crate::fmath::log2(f64::from(freq) / 440.0)).clamp(12.0, 127.0);
     let nearest = semitones.round().clamp(12.0, 127.0);
     let key = nearest as u8;
     let residual = semitones - nearest;

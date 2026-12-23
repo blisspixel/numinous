@@ -56,14 +56,14 @@ fn draw(canvas: &mut dyn Surface, a: f64, show: f64, seed: u64) {
     let mut prev: Option<(i32, i32)> = None;
     for i in 0..=steps {
         let th = std::f64::consts::TAU * (i as f64 / steps as f64);
-        let r = a * th.sin() * th.cos().powi(2);
+        let r = a * crate::fmath::sin(th) * crate::fmath::powi(crate::fmath::cos(th), 2);
         if r.abs() < 1e-6 {
             prev = None;
             continue;
         }
         let ang = th + rot;
-        let px = (cx + r * ang.cos()).round() as i32;
-        let py = (cy - r * ang.sin() * 0.85).round() as i32;
+        let px = (cx + r * crate::fmath::cos(ang)).round() as i32;
+        let py = (cy - r * crate::fmath::sin(ang) * 0.85).round() as i32;
         if let Some((ox, oy)) = prev {
             canvas.line(ox, oy, px, py, '.');
         }
@@ -73,14 +73,14 @@ fn draw(canvas: &mut dyn Surface, a: f64, show: f64, seed: u64) {
     prev = None;
     for i in 0..=drawn {
         let th = std::f64::consts::TAU * (i as f64 / steps as f64);
-        let r = a * th.sin() * th.cos().powi(2);
+        let r = a * crate::fmath::sin(th) * crate::fmath::powi(crate::fmath::cos(th), 2);
         if r.abs() < 1e-6 {
             prev = None;
             continue;
         }
         let ang = th + rot;
-        let px = (cx + r * ang.cos()).round() as i32;
-        let py = (cy - r * ang.sin() * 0.85).round() as i32;
+        let px = (cx + r * crate::fmath::cos(ang)).round() as i32;
+        let py = (cy - r * crate::fmath::sin(ang) * 0.85).round() as i32;
         if let Some((ox, oy)) = prev {
             canvas.line(ox, oy, px, py, '#');
             canvas.line(ox, oy + 1, px, py + 1, '*');
@@ -88,10 +88,10 @@ fn draw(canvas: &mut dyn Surface, a: f64, show: f64, seed: u64) {
         prev = Some((px, py));
     }
     let pen_th = show * std::f64::consts::TAU;
-    let pen_r = a * pen_th.sin() * pen_th.cos().powi(2);
+    let pen_r = a * crate::fmath::sin(pen_th) * crate::fmath::powi(crate::fmath::cos(pen_th), 2);
     let ang = pen_th + rot;
-    let pen_x = (cx + pen_r * ang.cos()).round() as i32;
-    let pen_y = (cy - pen_r * ang.sin() * 0.85).round() as i32;
+    let pen_x = (cx + pen_r * crate::fmath::cos(ang)).round() as i32;
+    let pen_y = (cy - pen_r * crate::fmath::sin(ang) * 0.85).round() as i32;
     for dy in -2..=2 {
         for dx in -2..=2 {
             if dx * dx + dy * dy <= 5 {

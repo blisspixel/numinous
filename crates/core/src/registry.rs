@@ -1871,7 +1871,7 @@ mod tests {
             let places = shown
                 .split_once('.')
                 .map_or(0, |(_, fraction)| fraction.len());
-            let scale = 10f64.powi(places as i32);
+            let scale = crate::fmath::powi(10f64, places as i32);
             (told * scale).round() / scale == shown_value
         }
 

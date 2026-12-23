@@ -61,15 +61,15 @@ fn draw(canvas: &mut dyn Surface, k: f64, show: f64, seed: u64) {
     let mut prev: Option<(i32, i32)> = None;
     for i in 0..=steps {
         let th = 2.0 * std::f64::consts::PI * (i as f64 / steps as f64);
-        let r2 = 4.0 * a * (b - a * th.sin().powi(2));
+        let r2 = 4.0 * a * (b - a * crate::fmath::powi(crate::fmath::sin(th), 2));
         if r2 <= 0.0 {
             prev = None;
             continue;
         }
         let r = r2.sqrt();
         let ang = th + rot;
-        let x = r * ang.cos();
-        let y = r * ang.sin();
+        let x = r * crate::fmath::cos(ang);
+        let y = r * crate::fmath::sin(ang);
         let px = (cx + x * scale).round() as i32;
         let py = (cy - y * scale).round() as i32;
         if let Some((ox, oy)) = prev {
@@ -82,15 +82,15 @@ fn draw(canvas: &mut dyn Surface, k: f64, show: f64, seed: u64) {
     let mut tip = (cx.round() as i32, cy.round() as i32);
     for i in 0..=drawn {
         let th = 2.0 * std::f64::consts::PI * (i as f64 / steps as f64);
-        let r2 = 4.0 * a * (b - a * th.sin().powi(2));
+        let r2 = 4.0 * a * (b - a * crate::fmath::powi(crate::fmath::sin(th), 2));
         if r2 <= 0.0 {
             prev = None;
             continue;
         }
         let r = r2.sqrt();
         let ang = th + rot;
-        let x = r * ang.cos();
-        let y = r * ang.sin();
+        let x = r * crate::fmath::cos(ang);
+        let y = r * crate::fmath::sin(ang);
         let px = (cx + x * scale).round() as i32;
         let py = (cy - y * scale).round() as i32;
         if let Some((ox, oy)) = prev {

@@ -129,7 +129,7 @@ impl Room for Menger {
             return self.status(t);
         }
         let d = depth(t, hands.last().copied());
-        let area = (8.0f64 / 9.0).powi(d as i32);
+        let area = crate::fmath::powi(8.0f64 / 9.0, d as i32);
         Some(format!("DEPTH={d}  area~{area:.3}"))
     }
 

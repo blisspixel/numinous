@@ -54,7 +54,7 @@ fn draw(canvas: &mut dyn Surface, n_f: f64, seed: u64) {
         // Box-Muller half
         let u1 = next_u01(&mut state).clamp(1e-12, 1.0 - 1e-12);
         let u2 = next_u01(&mut state);
-        let z = (-2.0 * u1.ln()).sqrt() * (2.0 * std::f64::consts::PI * u2).cos();
+        let z = (-2.0 * crate::fmath::ln(u1)).sqrt() * crate::fmath::cos(2.0 * std::f64::consts::PI * u2);
         w += sigma * z;
         max_abs = max_abs.max(w.abs());
         path.push(w);

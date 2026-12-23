@@ -44,7 +44,7 @@ fn params(t: f64, hand: Option<(f64, f64)>, seed: u64) -> (f64, f64) {
 
 fn step(theta: f64, omega: f64, k: f64) -> f64 {
     let two_pi = std::f64::consts::TAU;
-    (theta + omega - (k / two_pi) * (two_pi * theta).sin()).rem_euclid(1.0)
+    (theta + omega - (k / two_pi) * crate::fmath::sin(two_pi * theta)).rem_euclid(1.0)
 }
 
 fn winding(omega: f64, k: f64) -> f64 {
@@ -95,8 +95,8 @@ fn draw(canvas: &mut dyn Surface, k: f64, omega: f64, seed: u64) {
     for i in 0..64 {
         let a = std::f64::consts::TAU * i as f64 / 64.0;
         canvas.plot(
-            (cx + r * a.cos()).round() as i32,
-            (cy + r * a.sin()).round() as i32,
+            (cx + r * crate::fmath::cos(a)).round() as i32,
+            (cy + r * crate::fmath::sin(a)).round() as i32,
             '.',
         );
     }
@@ -108,8 +108,8 @@ fn draw(canvas: &mut dyn Surface, k: f64, omega: f64, seed: u64) {
     for i in 0..120 {
         th = step(th, omega, k);
         let a = th * std::f64::consts::TAU;
-        let px = (cx + r * a.cos()).round() as i32;
-        let py = (cy + r * a.sin()).round() as i32;
+        let px = (cx + r * crate::fmath::cos(a)).round() as i32;
+        let py = (cy + r * crate::fmath::sin(a)).round() as i32;
         canvas.plot(px, py, if i + 20 > 120 { '@' } else { '*' });
     }
     // Mark current omega on the staircase axis.

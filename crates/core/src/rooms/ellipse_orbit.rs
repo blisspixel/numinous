@@ -17,7 +17,10 @@ pub(super) struct Ray {
 
 impl Ellipse {
     pub(super) fn rim(self, phase: f64) -> (f64, f64) {
-        (phase.cos(), self.minor * phase.sin())
+        (
+            crate::fmath::cos(phase),
+            self.minor * crate::fmath::sin(phase),
+        )
     }
 
     /// Both tables use one physical scale for the two axes, including on text surfaces.
@@ -38,9 +41,9 @@ impl Ellipse {
     pub(super) fn launch(self, phase: f64, aim: f64) -> Ray {
         let point = self.rim(phase);
         let nx = point.0;
-        let ny = point.1 / self.minor.powi(2);
-        let length = nx.hypot(ny);
-        let (sin, cos) = aim.sin_cos();
+        let ny = point.1 / crate::fmath::powi(self.minor, 2);
+        let length = crate::fmath::hypot(nx, ny);
+        let (sin, cos) = crate::fmath::sin_cos(aim);
         Ray {
             point,
             direction: (
@@ -53,7 +56,7 @@ impl Ellipse {
     pub(super) fn bounce(self, ray: Ray) -> Ray {
         let (x, y) = ray.point;
         let (vx, vy) = ray.direction;
-        let b2 = self.minor.powi(2);
+        let b2 = crate::fmath::powi(self.minor, 2);
         // The ray starts on the rim, so the intersection quadratic already
         // has root zero. Its other root is the flight to the opposite wall.
         let distance = -2.0 * (x * vx + y * vy / b2) / (vx * vx + vy * vy / b2);
@@ -73,7 +76,7 @@ impl Ellipse {
     pub(super) fn caustic_parameter(self, ray: Ray) -> f64 {
         let (x, y) = ray.point;
         let (vx, vy) = ray.direction;
-        vy * vy + (self.minor * vx).powi(2) - (x * vy - y * vx).powi(2)
+        vy * vy + crate::fmath::powi(self.minor * vx, 2) - crate::fmath::powi(x * vy - y * vx, 2)
     }
 }
 
@@ -96,7 +99,7 @@ mod tests {
     #[test]
     fn the_focal_ray_leaves_for_the_other_focus() {
         let table = Ellipse { minor: 0.65 };
-        let c = (1.0 - table.minor.powi(2)).sqrt();
+        let c = (1.0 - crate::fmath::powi(table.minor, 2)).sqrt();
         // From the top of the table the distance to either focus is one.
         let ray = Ray {
             point: (0.0, table.minor),
@@ -108,7 +111,7 @@ mod tests {
         let to_focus = (-c - x, -y);
         assert!((to_focus.0 * vy - to_focus.1 * vx).abs() < 1e-12);
         assert!(to_focus.0 * vx + to_focus.1 * vy > 0.0);
-        assert!((table.caustic_parameter(ray) - table.minor.powi(2)).abs() < 1e-12);
+        assert!((table.caustic_parameter(ray) - crate::fmath::powi(table.minor, 2)).abs() < 1e-12);
     }
 
     #[test]
@@ -121,13 +124,16 @@ mod tests {
                     let parameter = table.caustic_parameter(ray);
                     if phase == FRAC_PI_2 {
                         // At the top, the tangent is horizontal; lambda = sin(slope)^2.
-                        assert!((parameter - slope.sin().powi(2)).abs() < 1e-12);
+                        assert!(
+                            (parameter - crate::fmath::powi(crate::fmath::sin(slope), 2)).abs()
+                                < 1e-12
+                        );
                     }
                     for _ in 0..80 {
                         let next = table.bounce(ray);
                         let (x, y) = next.point;
-                        assert!((x * x + (y / minor).powi(2) - 1.0).abs() < 1e-11);
-                        assert!((x - ray.point.0).hypot(y - ray.point.1) > 0.01);
+                        assert!((x * x + crate::fmath::powi(y / minor, 2) - 1.0).abs() < 1e-11);
+                        assert!(crate::fmath::hypot(x - ray.point.0, y - ray.point.1) > 0.01);
                         assert!((table.caustic_parameter(next) - parameter).abs() < 1e-11);
                         ray = next;
                     }

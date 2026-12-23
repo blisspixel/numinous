@@ -46,7 +46,7 @@ fn draw(canvas: &mut dyn Surface, phi: f64, sep_scale: f64, seed: u64) {
     let r = (width.min(height) as f64) * 0.32;
     let sep = r * (0.2 + 0.7 * sep_scale.clamp(0.15, 1.4));
     let tilt = 0.35
-        + 0.45 * (phi * 0.35).sin().abs()
+        + 0.45 * crate::fmath::sin(phi * 0.35).abs()
         + if seed == 0 {
             0.0
         } else {
@@ -57,8 +57,8 @@ fn draw(canvas: &mut dyn Surface, phi: f64, sep_scale: f64, seed: u64) {
     let mut bead_a = (0_i32, 0_i32);
     for i in 0..=140 {
         let th = std::f64::consts::TAU * (i as f64) / 140.0 + phi;
-        let x = r * th.cos() - sep * 0.35;
-        let y = r * th.sin() * tilt;
+        let x = r * crate::fmath::cos(th) - sep * 0.35;
+        let y = r * crate::fmath::sin(th) * tilt;
         let px = (cx + x).round() as i32;
         let py = (cy - y).round() as i32;
         if let Some((ox, oy)) = prev {
@@ -75,8 +75,8 @@ fn draw(canvas: &mut dyn Surface, phi: f64, sep_scale: f64, seed: u64) {
     let mut bead_b = (0_i32, 0_i32);
     for i in 0..=140 {
         let th = std::f64::consts::TAU * (i as f64) / 140.0 + phi * 0.5;
-        let x = r * th.cos() * tilt * 0.35 + sep * 0.25;
-        let z = r * th.sin();
+        let x = r * crate::fmath::cos(th) * tilt * 0.35 + sep * 0.25;
+        let z = r * crate::fmath::sin(th);
         let y = z * 0.9;
         let px = (cx + x + z * 0.28).round() as i32;
         let py = (cy - y).round() as i32;

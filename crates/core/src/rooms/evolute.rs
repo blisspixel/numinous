@@ -55,8 +55,8 @@ fn draw(canvas: &mut dyn Surface, e: f64, seed: u64) {
     let mut prev: Option<(i32, i32)> = None;
     for i in 0..=120 {
         let th = std::f64::consts::TAU * (i as f64 / 120.0) + j;
-        let px = (cx + a * th.cos()).round() as i32;
-        let py = (cy - b * th.sin()).round() as i32;
+        let px = (cx + a * crate::fmath::cos(th)).round() as i32;
+        let py = (cy - b * crate::fmath::sin(th)).round() as i32;
         if let Some((ox, oy)) = prev {
             canvas.line(ox, oy, px, py, '.');
         }
@@ -68,8 +68,8 @@ fn draw(canvas: &mut dyn Surface, e: f64, seed: u64) {
     prev = None;
     for i in 0..=180 {
         let th = std::f64::consts::TAU * (i as f64 / 180.0);
-        let x = ((a * a - b * b) / a) * th.cos().powi(3);
-        let y = ((b * b - a * a) / b) * th.sin().powi(3);
+        let x = ((a * a - b * b) / a) * crate::fmath::powi(crate::fmath::cos(th), 3);
+        let y = ((b * b - a * a) / b) * crate::fmath::powi(crate::fmath::sin(th), 3);
         let px = (cx + x).round() as i32;
         let py = (cy - y).round() as i32;
         if let Some((ox, oy)) = prev {

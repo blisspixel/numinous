@@ -209,8 +209,8 @@ impl PlateMap {
         let mut prev: Option<(i32, i32)> = None;
         for i in 0..=steps {
             let th = std::f64::consts::TAU * i as f64 / steps as f64;
-            let px = (self.ox + (cx + r * th.cos()) * self.scale).round() as i32;
-            let py = (self.baseline - (cy + r * th.sin()) * self.scale).round() as i32;
+            let px = (self.ox + (cx + r * crate::fmath::cos(th)) * self.scale).round() as i32;
+            let py = (self.baseline - (cy + r * crate::fmath::sin(th)) * self.scale).round() as i32;
             if let Some((ax, ay)) = prev {
                 canvas.line(ax, ay, px, py, mark);
             }

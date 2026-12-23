@@ -1,4 +1,6 @@
 //! Measures the feature-gated Sensory Lift post-processing spike.
+// Hardware/post-spike diagnostic example stays independent of `numinous_core::fmath`.
+#![allow(clippy::disallowed_methods)]
 
 use numinous_gpu::{PostFrame, SensoryPostRenderer};
 use serde::Serialize;

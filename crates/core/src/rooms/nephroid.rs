@@ -56,8 +56,8 @@ fn draw(canvas: &mut dyn Surface, a: f64, show: f64, seed: u64) {
     let mut prev: Option<(i32, i32)> = None;
     for i in 0..=steps {
         let th = rot + std::f64::consts::TAU * (i as f64 / steps as f64);
-        let x = rad * (3.0 * th.cos() - (3.0 * th).cos());
-        let y = rad * (3.0 * th.sin() - (3.0 * th).sin());
+        let x = rad * (3.0 * crate::fmath::cos(th) - crate::fmath::cos(3.0 * th));
+        let y = rad * (3.0 * crate::fmath::sin(th) - crate::fmath::sin(3.0 * th));
         let px = (cx + x * 0.55).round() as i32;
         let py = (cy - y * 0.55).round() as i32;
         if let Some((ox, oy)) = prev {
@@ -69,8 +69,8 @@ fn draw(canvas: &mut dyn Surface, a: f64, show: f64, seed: u64) {
     prev = None;
     for i in 0..=drawn {
         let th = rot + std::f64::consts::TAU * (i as f64 / steps as f64);
-        let x = rad * (3.0 * th.cos() - (3.0 * th).cos());
-        let y = rad * (3.0 * th.sin() - (3.0 * th).sin());
+        let x = rad * (3.0 * crate::fmath::cos(th) - crate::fmath::cos(3.0 * th));
+        let y = rad * (3.0 * crate::fmath::sin(th) - crate::fmath::sin(3.0 * th));
         let px = (cx + x * 0.55).round() as i32;
         let py = (cy - y * 0.55).round() as i32;
         if let Some((ox, oy)) = prev {
@@ -81,8 +81,8 @@ fn draw(canvas: &mut dyn Surface, a: f64, show: f64, seed: u64) {
     }
     // Pen bead.
     let pen_th = rot + show * std::f64::consts::TAU;
-    let pen_x = (cx + rad * (3.0 * pen_th.cos() - (3.0 * pen_th).cos()) * 0.55).round() as i32;
-    let pen_y = (cy - rad * (3.0 * pen_th.sin() - (3.0 * pen_th).sin()) * 0.55).round() as i32;
+    let pen_x = (cx + rad * (3.0 * crate::fmath::cos(pen_th) - crate::fmath::cos(3.0 * pen_th)) * 0.55).round() as i32;
+    let pen_y = (cy - rad * (3.0 * crate::fmath::sin(pen_th) - crate::fmath::sin(3.0 * pen_th)) * 0.55).round() as i32;
     for dy in -2..=2 {
         for dx in -2..=2 {
             if dx * dx + dy * dy <= 5 {

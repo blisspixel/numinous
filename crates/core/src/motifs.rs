@@ -203,7 +203,7 @@ impl Motif {
         let lowest = self.line.iter().copied().min().unwrap_or(0);
         let highest = self.line.iter().copied().max().unwrap_or(0);
         for octaves in OCTAVE_SEARCH {
-            let candidate = self.root * 2.0_f32.powi(octaves);
+            let candidate = self.root * crate::fmath::powi_f32(2.0_f32, octaves);
             if pitch(candidate, lowest) >= 110.0 && pitch(candidate, highest) <= 660.0 {
                 return candidate;
             }
@@ -247,7 +247,7 @@ impl Motif {
         self.line
             .iter()
             .map(|&degree| {
-                let root_semis = (12.0 * (lead_root / 440.0).log2()).round() as i64;
+                let root_semis = (12.0 * crate::fmath::log2_f32(lead_root / 440.0)).round() as i64;
                 let semis_from_a4 = root_semis + i64::from(degree);
                 let index = semis_from_a4.rem_euclid(12) as usize;
                 let octave = 4_i64 + (semis_from_a4 + 9).div_euclid(12);

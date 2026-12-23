@@ -68,9 +68,9 @@ fn draw(canvas: &mut dyn Surface, a: f64, show: f64, seed: u64) {
     let mut prev: Option<(i32, i32)> = None;
     for i in 0..=steps {
         let th = rot + std::f64::consts::TAU * (i as f64 / steps as f64);
-        let r = 2.0 * rad * (1.0 - th.cos());
-        let x = r * th.cos();
-        let y = r * th.sin();
+        let r = 2.0 * rad * (1.0 - crate::fmath::cos(th));
+        let x = r * crate::fmath::cos(th);
+        let y = r * crate::fmath::sin(th);
         let px = (cx + x * 0.55).round() as i32;
         let py = (cy - y * 0.55).round() as i32;
         if let Some((ox, oy)) = prev {
@@ -83,9 +83,9 @@ fn draw(canvas: &mut dyn Surface, a: f64, show: f64, seed: u64) {
     let drawn = ((show * steps as f64).round() as usize).min(steps);
     for i in 0..=drawn {
         let th = rot + std::f64::consts::TAU * (i as f64 / steps as f64);
-        let r = 2.0 * rad * (1.0 - th.cos());
-        let x = r * th.cos();
-        let y = r * th.sin();
+        let r = 2.0 * rad * (1.0 - crate::fmath::cos(th));
+        let x = r * crate::fmath::cos(th);
+        let y = r * crate::fmath::sin(th);
         let px = (cx + x * 0.55).round() as i32;
         let py = (cy - y * 0.55).round() as i32;
         if let Some((ox, oy)) = prev {
@@ -99,30 +99,30 @@ fn draw(canvas: &mut dyn Surface, a: f64, show: f64, seed: u64) {
     let mut prev_f: Option<(i32, i32)> = None;
     for i in 0..=64 {
         let th = std::f64::consts::TAU * (i as f64 / 64.0);
-        let px = (cx + fixed_r * th.cos()).round() as i32;
-        let py = (cy - fixed_r * th.sin() * 0.9).round() as i32;
+        let px = (cx + fixed_r * crate::fmath::cos(th)).round() as i32;
+        let py = (cy - fixed_r * crate::fmath::sin(th) * 0.9).round() as i32;
         if let Some(o) = prev_f {
             canvas.line(o.0, o.1, px, py, ':');
         }
         prev_f = Some((px, py));
     }
     // Rolling center sits at 2a from origin for equal-radius cardioid.
-    let roll_cx = cx + 2.0 * fixed_r * pen_th.cos();
-    let roll_cy = cy - 2.0 * fixed_r * pen_th.sin() * 0.9;
+    let roll_cx = cx + 2.0 * fixed_r * crate::fmath::cos(pen_th);
+    let roll_cy = cy - 2.0 * fixed_r * crate::fmath::sin(pen_th) * 0.9;
     let mut prev_r: Option<(i32, i32)> = None;
     for i in 0..=48 {
         let th = std::f64::consts::TAU * (i as f64 / 48.0);
-        let px = (roll_cx + fixed_r * th.cos()).round() as i32;
-        let py = (roll_cy - fixed_r * th.sin() * 0.9).round() as i32;
+        let px = (roll_cx + fixed_r * crate::fmath::cos(th)).round() as i32;
+        let py = (roll_cy - fixed_r * crate::fmath::sin(th) * 0.9).round() as i32;
         if let Some(o) = prev_r {
             canvas.line(o.0, o.1, px, py, '+');
         }
         prev_r = Some((px, py));
     }
     // Pen on the heart, spoke from rolling center.
-    let pen_r = 2.0 * rad * (1.0 - pen_th.cos());
-    let pen_x = (cx + pen_r * pen_th.cos() * 0.55).round() as i32;
-    let pen_y = (cy - pen_r * pen_th.sin() * 0.55).round() as i32;
+    let pen_r = 2.0 * rad * (1.0 - crate::fmath::cos(pen_th));
+    let pen_x = (cx + pen_r * crate::fmath::cos(pen_th) * 0.55).round() as i32;
+    let pen_y = (cy - pen_r * crate::fmath::sin(pen_th) * 0.55).round() as i32;
     canvas.line(
         roll_cx.round() as i32,
         roll_cy.round() as i32,

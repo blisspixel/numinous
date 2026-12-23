@@ -66,7 +66,7 @@ fn draw(canvas: &mut dyn Surface, n_f: f64, seed: u64) {
     // n log n guide
     let mut prev_g: Option<(i32, i32)> = None;
     for n in 2..=max_n {
-        let g = n as f64 * (n as f64).ln();
+        let g = n as f64 * crate::fmath::ln(n as f64);
         let x = ((n as f64 / max_n as f64) * width.saturating_sub(1) as f64).round() as i32;
         let y = ((1.0 - g / max_e) * height.saturating_sub(1) as f64 * 0.9 + height as f64 * 0.05)
             .round()

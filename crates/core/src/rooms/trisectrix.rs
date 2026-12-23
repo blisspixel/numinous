@@ -57,7 +57,7 @@ fn draw(canvas: &mut dyn Surface, a: f64, seed: u64) {
     for i in 0..=steps {
         let u = i as f64 / steps as f64;
         let th = (-0.9 + 1.8 * u) * std::f64::consts::FRAC_PI_2;
-        let c = th.cos();
+        let c = crate::fmath::cos(th);
         if c.abs() < 0.08 {
             prev = None;
             continue;
@@ -68,8 +68,8 @@ fn draw(canvas: &mut dyn Surface, a: f64, seed: u64) {
             continue;
         }
         let ang = th + rot;
-        let x = r * ang.cos();
-        let y = r * ang.sin();
+        let x = r * crate::fmath::cos(ang);
+        let y = r * crate::fmath::sin(ang);
         let px = (cx + x * scale).round() as i32;
         let py = (cy - y * scale).round() as i32;
         if let Some((ox, oy)) = prev {
@@ -81,8 +81,8 @@ fn draw(canvas: &mut dyn Surface, a: f64, seed: u64) {
     let mut prev_c: Option<(i32, i32)> = None;
     for i in 0..=48 {
         let th = 2.0 * std::f64::consts::PI * (i as f64 / 48.0);
-        let px = (cx + a * scale * th.cos()).round() as i32;
-        let py = (cy - a * scale * th.sin()).round() as i32;
+        let px = (cx + a * scale * crate::fmath::cos(th)).round() as i32;
+        let py = (cy - a * scale * crate::fmath::sin(th)).round() as i32;
         if let Some((ox, oy)) = prev_c {
             canvas.line(ox, oy, px, py, '.');
         }

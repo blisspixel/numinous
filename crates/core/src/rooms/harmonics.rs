@@ -34,8 +34,8 @@ fn finite_pokes(pokes: &[(f64, f64)]) -> Vec<(f64, f64)> {
 /// negative m takes sqrt(2) times its imaginary part at order |m|. Unsupported
 /// degree/order pairs return None rather than an unnormalized substitute.
 fn ylm(l: u32, m: i32, theta: f64, phi: f64) -> Option<f64> {
-    let ct = theta.cos();
-    let st = theta.sin();
+    let ct = crate::fmath::cos(theta);
+    let st = crate::fmath::sin(theta);
     let base = match (l, m.unsigned_abs()) {
         (0, 0) => 0.5 * (1.0 / PI).sqrt(),
         (1, 0) => (0.75 / PI).sqrt() * ct,
@@ -52,9 +52,9 @@ fn ylm(l: u32, m: i32, theta: f64, phi: f64) -> Option<f64> {
     Some(if m == 0 {
         base
     } else if m > 0 {
-        base * (m as f64 * phi).cos() * std::f64::consts::SQRT_2
+        base * crate::fmath::cos(m as f64 * phi) * std::f64::consts::SQRT_2
     } else {
-        base * (m.unsigned_abs() as f64 * phi).sin() * std::f64::consts::SQRT_2
+        base * crate::fmath::sin(m.unsigned_abs() as f64 * phi) * std::f64::consts::SQRT_2
     })
 }
 
@@ -95,12 +95,12 @@ fn draw(canvas: &mut dyn Surface, l: u32, m: i32, phase: f64) {
             }
             let z = (1.0 - rho2).sqrt();
             // Rotate slightly with phase.
-            let x = dx * phase.cos() - z * phase.sin();
-            let zz = dx * phase.sin() + z * phase.cos();
+            let x = dx * crate::fmath::cos(phase) - z * crate::fmath::sin(phase);
+            let zz = dx * crate::fmath::sin(phase) + z * crate::fmath::cos(phase);
             let y = -dy;
             // Standard polar: theta from +z.
-            let theta = zz.clamp(-1.0, 1.0).acos();
-            let phi = y.atan2(x);
+            let theta = crate::fmath::acos(zz.clamp(-1.0, 1.0));
+            let phi = crate::fmath::atan2(y, x);
             let Some(val) = ylm(l, m, theta, phi) else {
                 continue;
             };
@@ -124,8 +124,8 @@ fn draw(canvas: &mut dyn Surface, l: u32, m: i32, phase: f64) {
     let mut prev: Option<(i32, i32)> = None;
     for s in 0..=steps {
         let a = std::f64::consts::TAU * s as f64 / steps as f64;
-        let x = (cx + r * a.cos()).round() as i32;
-        let y = (cy + r * a.sin()).round() as i32;
+        let x = (cx + r * crate::fmath::cos(a)).round() as i32;
+        let y = (cy + r * crate::fmath::sin(a)).round() as i32;
         if let Some(o) = prev {
             canvas.line(o.0, o.1, x, y, '.');
         }
@@ -241,7 +241,7 @@ mod tests {
         let azimuth_step = TAU / 16.0;
         let mut integral = 0.0;
         for (cos_theta, weight) in quadrature {
-            let theta = cos_theta.acos();
+            let theta = crate::fmath::acos(cos_theta);
             for sample in 0..16 {
                 let phi = (sample as f64 + 0.5) * azimuth_step;
                 integral += weight
@@ -285,7 +285,7 @@ mod tests {
             for theta in [0.0, 0.31, 0.91, PI / 2.0, 2.23, PI] {
                 for phi in [0.0, 0.47, 1.29, 3.71] {
                     let power: f64 = (-(l as i32)..=l as i32)
-                        .map(|m| ylm(l, m, theta, phi).expect("exposed mode").powi(2))
+                        .map(|m| crate::fmath::powi(ylm(l, m, theta, phi).expect("exposed mode"), 2))
                         .sum();
                     assert!(
                         (power - expected).abs() < 1e-12,

@@ -71,7 +71,7 @@ fn draw(canvas: &mut dyn Surface, n_f: f64, seed: u64) {
             canvas.line(ox, oy, x, y, '#');
         }
         // bar for log size of s
-        let bar = ((s as f64).ln() / 40.0 * height as f64 * 0.3)
+        let bar = (crate::fmath::ln(s as f64) / 40.0 * height as f64 * 0.3)
             .round()
             .clamp(1.0, height as f64 * 0.4) as i32;
         canvas.line(x, base, x, base - bar, '*');
@@ -136,7 +136,7 @@ impl Room for Sylvester {
         let s = sylvester(n);
         let last = s.last().copied().unwrap_or(0);
         // log10 for status
-        let lg = if last > 0 { (last as f64).log10() } else { 0.0 };
+        let lg = if last > 0 { crate::fmath::log10(last as f64) } else { 0.0 };
         Some(format!("n={n}  lg={lg:.1}  DRAG:N"))
     }
 
@@ -155,7 +155,7 @@ impl Room for Sylvester {
         let n = terms(t, hands.last().copied(), self.seed).round() as usize;
         let s = sylvester(n);
         let last = s.last().copied().unwrap_or(0);
-        let lg = if last > 0 { (last as f64).log10() } else { 0.0 };
+        let lg = if last > 0 { crate::fmath::log10(last as f64) } else { 0.0 };
         Some(format!("N={n}  lg10={lg:.2}"))
     }
 

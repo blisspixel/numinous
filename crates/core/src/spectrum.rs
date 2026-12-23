@@ -47,7 +47,7 @@ pub fn band_energies(samples: &[f32], channels: usize, sample_rate: u32) -> [f32
         let mut re = 0.0f32;
         let mut im = 0.0f32;
         let (mut c, mut s) = (1.0f32, 0.0f32);
-        let (dc, ds) = (omega.cos(), omega.sin());
+        let (dc, ds) = (crate::fmath::cos_f32(omega), crate::fmath::sin_f32(omega));
         for i in 0..window {
             let frame = start + i;
             let mixed = if channels == 1 {
@@ -59,7 +59,7 @@ pub fn band_energies(samples: &[f32], channels: usize, sample_rate: u32) -> [f32
             // A non-finite sample is silence. It must not poison the accumulator.
             let mono = if mixed.is_finite() { mixed } else { 0.0 };
             // Hann window softens spectral leakage without a full FFT table.
-            let w = 0.5 - 0.5 * (std::f32::consts::TAU * i as f32 / denom).cos();
+            let w = 0.5 - 0.5 * crate::fmath::cos_f32(std::f32::consts::TAU * i as f32 / denom);
             let x = mono * w;
             re += x * c;
             im += x * s;
@@ -405,7 +405,7 @@ mod tests {
         let mut out = Vec::with_capacity(frames * 2);
         for i in 0..frames {
             let t = i as f32 / rate as f32;
-            let s = (std::f32::consts::TAU * freq * t).sin() * 0.5;
+            let s = crate::fmath::sin_f32(std::f32::consts::TAU * freq * t) * 0.5;
             out.push(s);
             out.push(s);
         }

@@ -42,7 +42,7 @@ fn params(t: f64, hand: Option<(f64, f64)>, seed: u64) -> (f64, f64, f64, f64) {
 }
 
 fn step((x, y): (f64, f64), [a, b, c, d]: [f64; 4]) -> (f64, f64) {
-    ((a * y).sin() - (b * x).cos(), (c * x).sin() - (d * y).cos())
+    (crate::fmath::sin(a * y) - crate::fmath::cos(b * x), crate::fmath::sin(c * x) - crate::fmath::cos(d * y))
 }
 
 fn draw(canvas: &mut dyn Surface, a: f64, b: f64, c: f64, d: f64) {

@@ -58,11 +58,11 @@ fn draw(canvas: &mut dyn Surface, guess: Option<f64>, pulse: f64, seed: u64) {
                 ((seed % 3) as f64) * 0.05
             };
         // Length encodes a fake period rank.
-        let len = 0.45 + 0.4 * ((i as f64 * 0.37 + pulse).sin().abs());
-        let x0 = cx + r * 0.15 * a.cos();
-        let y0 = cy + r * 0.15 * a.sin();
-        let x1 = cx + r * len * a.cos();
-        let y1 = cy + r * len * a.sin();
+        let len = 0.45 + 0.4 * (crate::fmath::sin(i as f64 * 0.37 + pulse).abs());
+        let x0 = cx + r * 0.15 * crate::fmath::cos(a);
+        let y0 = cy + r * 0.15 * crate::fmath::sin(a);
+        let x1 = cx + r * len * crate::fmath::cos(a);
+        let y1 = cy + r * len * crate::fmath::sin(a);
         canvas.line(
             x0.round() as i32,
             y0.round() as i32,
@@ -73,8 +73,8 @@ fn draw(canvas: &mut dyn Surface, guess: Option<f64>, pulse: f64, seed: u64) {
     }
     // Home mark (longer).
     let h = home_angle(seed);
-    let hx = cx + r * 0.95 * h.cos();
-    let hy = cy + r * 0.95 * h.sin();
+    let hx = cx + r * 0.95 * crate::fmath::cos(h);
+    let hy = cy + r * 0.95 * crate::fmath::sin(h);
     canvas.line(
         cx.round() as i32,
         cy.round() as i32,
@@ -84,8 +84,8 @@ fn draw(canvas: &mut dyn Surface, guess: Option<f64>, pulse: f64, seed: u64) {
     );
     if let Some(g) = guess {
         // Full radial stroke so a probe hand changes many cells (challenge pose).
-        let gx = cx + r * 0.75 * g.cos();
-        let gy = cy + r * 0.75 * g.sin();
+        let gx = cx + r * 0.75 * crate::fmath::cos(g);
+        let gy = cy + r * 0.75 * crate::fmath::sin(g);
         canvas.line(
             cx.round() as i32,
             cy.round() as i32,
@@ -146,7 +146,7 @@ impl Room for FourteenBeacons {
 
     fn render_poked(&self, canvas: &mut dyn Surface, t: f64, pokes: &[(f64, f64)]) {
         let hands = finite_pokes(pokes);
-        let guess = hands.last().map(|&(x, y)| (y - 0.5).atan2(x - 0.5));
+        let guess = hands.last().map(|&(x, y)| crate::fmath::atan2(y - 0.5, x - 0.5));
         draw(canvas, guess, phase_unit(t), self.seed);
     }
 
@@ -157,7 +157,7 @@ impl Room for FourteenBeacons {
             return self.status(t);
         }
         let (x, y) = *hands.last().unwrap();
-        let g = (y - 0.5).atan2(x - 0.5);
+        let g = crate::fmath::atan2(y - 0.5, x - 0.5);
         let h = home_angle(self.seed);
         let err = (g - h).rem_euclid(TAU);
         let err = err.min(TAU - err).to_degrees();

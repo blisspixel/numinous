@@ -132,7 +132,7 @@ impl Room for MengerSlice {
             return self.status(t);
         }
         let d = depth(t, hands.last().copied());
-        let frac = (8.0f64 / 9.0).powi(d as i32);
+        let frac = crate::fmath::powi(8.0f64 / 9.0, d as i32);
         Some(format!("DEPTH={d}  area~{frac:.3}"))
     }
 

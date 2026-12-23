@@ -31,7 +31,7 @@ fn max_n(t: f64, hand: Option<(f64, f64)>, seed: u64) -> u64 {
         20.0 + x * 120.0
     } else {
         // Stay inside one Fibonacci digit width (68..86) with smooth wrap so columns never snap.
-        let u = 0.5 * (1.0 - (TAU * phase_unit(t)).cos());
+        let u = 0.5 * (1.0 - crate::fmath::cos(TAU * phase_unit(t)));
         68.0 + u * 18.0
     };
     (base as u64 + s).clamp(12, 160)

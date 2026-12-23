@@ -29,8 +29,8 @@ fn walk(id: u64, steps: usize, variation: u64) -> Vec<(f64, f64)> {
     path.push((x, y));
     for _ in 0..steps {
         let angle = rng.next_f64() * TAU;
-        x += angle.cos();
-        y += angle.sin();
+        x += crate::fmath::cos(angle);
+        y += crate::fmath::sin(angle);
         path.push((x, y));
     }
     path
@@ -130,7 +130,7 @@ impl Room for RandomWalk {
             let ring = 240;
             for i in 0..ring {
                 let a = TAU * i as f64 / ring as f64;
-                let (px, py) = to_screen(law * a.cos(), law * a.sin());
+                let (px, py) = to_screen(law * crate::fmath::cos(a), law * crate::fmath::sin(a));
                 canvas.plot(px, py, '#');
             }
         }
@@ -241,7 +241,7 @@ impl Room for RandomWalk {
         for (which, _) in points.iter().enumerate() {
             let path = walk(1000 + which as u64, steps, self.seed);
             if let Some(&(x, y)) = path.last() {
-                sum += x.hypot(y);
+                sum += crate::fmath::hypot(x, y);
             }
         }
         let mean = sum / points.len() as f64;
@@ -299,7 +299,7 @@ mod tests {
         let b = walk(3, 50, 0);
         assert_eq!(a, b);
         for pair in a.windows(2) {
-            let d = (pair[1].0 - pair[0].0).hypot(pair[1].1 - pair[0].1);
+            let d = crate::fmath::hypot(pair[1].0 - pair[0].0, pair[1].1 - pair[0].1);
             assert!((d - 1.0).abs() < 1e-9, "every step is a unit step");
         }
     }

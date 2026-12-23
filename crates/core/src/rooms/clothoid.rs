@@ -59,8 +59,8 @@ fn draw(canvas: &mut dyn Surface, a: f64, seed: u64) {
     for i in 1..=steps {
         let s = i as f64 * ds;
         let th = s * s / (2.0 * a * a);
-        x += th.cos() * ds;
-        y += th.sin() * ds;
+        x += crate::fmath::cos(th) * ds;
+        y += crate::fmath::sin(th) * ds;
         pts.push((x, y));
     }
     let mut xn = 0.0;
@@ -70,15 +70,15 @@ fn draw(canvas: &mut dyn Surface, a: f64, seed: u64) {
     for i in 1..=steps {
         let s = -(i as f64) * ds;
         let th = s * s / (2.0 * a * a);
-        xn += th.cos() * (-ds);
-        yn += th.sin() * (-ds);
+        xn += crate::fmath::cos(th) * (-ds);
+        yn += crate::fmath::sin(th) * (-ds);
         pts_n.push((xn, yn));
     }
     let cx = (width.saturating_sub(1) / 2) as f64;
     let cy = (height.saturating_sub(1) / 2) as f64;
     let sc = (width.min(height) as f64) * 0.22;
-    let c = rot.cos();
-    let s = rot.sin();
+    let c = crate::fmath::cos(rot);
+    let s = crate::fmath::sin(rot);
     let map = |px: f64, py: f64| -> (i32, i32) {
         let rx = c * px - s * py;
         let ry = s * px + c * py;

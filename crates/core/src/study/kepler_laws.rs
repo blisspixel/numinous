@@ -291,8 +291,8 @@ mod tests {
     fn newton(mean: f64, eccentricity: f64) -> f64 {
         let mut anomaly = mean;
         for _ in 0..12 {
-            let residual = anomaly - eccentricity * anomaly.sin() - mean;
-            let derivative = 1.0 - eccentricity * anomaly.cos();
+            let residual = anomaly - eccentricity * crate::fmath::sin(anomaly) - mean;
+            let derivative = 1.0 - eccentricity * crate::fmath::cos(anomaly);
             anomaly -= residual / derivative;
         }
         anomaly
@@ -308,7 +308,7 @@ mod tests {
             for step in 0..=24 {
                 let mean = f64::from(step) * 2.0 * PI / 24.0;
                 let anomaly = newton(mean, eccentricity);
-                let recovered = anomaly - eccentricity * anomaly.sin();
+                let recovered = anomaly - eccentricity * crate::fmath::sin(anomaly);
                 assert!(
                     (recovered - mean).abs() < 1e-12,
                     "e={eccentricity} M={mean}: recovered {recovered}"
@@ -340,7 +340,7 @@ mod tests {
         // The treatment's sign claim: M = 0 is perihelion at +a, sun at +a e.
         let a = 1.0_f64;
         for e in [0.0_f64, 0.2, 0.9] {
-            let perihelion_x = a * newton(0.0, e).cos();
+            let perihelion_x = a * crate::fmath::cos(newton(0.0, e));
             let sun = a * e;
             assert!((perihelion_x - a).abs() < 1e-12, "perihelion at +a");
             assert!(sun >= 0.0);

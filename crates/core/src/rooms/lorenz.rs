@@ -111,7 +111,7 @@ fn lorenz_step_with_dt((x, y, z): (f64, f64, f64), rho: f64, dt: f64) -> (f64, f
 }
 
 fn state_distance(a: (f64, f64, f64), b: (f64, f64, f64)) -> f64 {
-    ((a.0 - b.0).powi(2) + (a.1 - b.1).powi(2) + (a.2 - b.2).powi(2)).sqrt()
+    (crate::fmath::powi(a.0 - b.0, 2) + crate::fmath::powi(a.1 - b.1, 2) + crate::fmath::powi(a.2 - b.2, 2)).sqrt()
 }
 
 /// Number of classic twin integration steps visible at phase `t`.
@@ -404,7 +404,7 @@ mod tests {
             state = lorenz_step(state, 28.0);
         }
         assert_eq!((state.0, state.1), (0.0, 0.0));
-        let exact_z = 20.0 * (-BETA).exp();
+        let exact_z = 20.0 * crate::fmath::exp(-BETA);
         assert!((state.2 - exact_z).abs() < 1e-8, "z={}, exact={exact_z}", state.2);
     }
 

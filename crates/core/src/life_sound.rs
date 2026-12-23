@@ -192,8 +192,9 @@ impl LifeStepSound {
                 row.x_sum as f32 / (f32::from(row.births) * f32::from(self.width - 1))
             }
             .clamp(0.0, 1.0);
-            let (step_sine, step_cosine) =
-                (std::f32::consts::TAU * pitch_hz(index) / sample_rate as f32).sin_cos();
+            let (step_sine, step_cosine) = crate::fmath::sin_cos_f32(
+                std::f32::consts::TAU * pitch_hz(index) / sample_rate as f32,
+            );
             Some(SonicVoice {
                 sine: 0.0,
                 cosine: 1.0,
@@ -211,9 +212,9 @@ impl LifeStepSound {
                 f32::from(glider.x) / f32::from(self.width - 1)
             }
             .clamp(0.0, 1.0);
-            let (step_sine, step_cosine) = (std::f32::consts::TAU * glider_pitch_hz(glider.phase)
-                / sample_rate as f32)
-                .sin_cos();
+            let (step_sine, step_cosine) = crate::fmath::sin_cos_f32(
+                std::f32::consts::TAU * glider_pitch_hz(glider.phase) / sample_rate as f32,
+            );
             SonicVoice {
                 sine: 0.0,
                 cosine: 1.0,
@@ -229,7 +230,7 @@ impl LifeStepSound {
             let time = frame as f32 / sample_rate as f32;
             let progress = frame as f32 / (frames - 1) as f32;
             let attack = (time / 0.006).min(1.0);
-            let envelope = attack * (1.0 - progress).powi(2);
+            let envelope = attack * crate::fmath::powi_f32(1.0 - progress, 2);
             let mut left = 0.0;
             let mut right = 0.0;
             for voice in &mut voices {
@@ -243,7 +244,7 @@ impl LifeStepSound {
                 voice.advance();
             }
             if let Some(voice) = &mut glider_voice {
-                let phrase_envelope = (1.0 - progress).powi(3);
+                let phrase_envelope = crate::fmath::powi_f32(1.0 - progress, 3);
                 let tone = voice.sine + 0.12 * 2.0 * voice.sine * voice.cosine;
                 left += tone * voice.weight * voice.left * phrase_envelope;
                 right += tone * voice.weight * voice.right * phrase_envelope;
@@ -258,11 +259,11 @@ impl LifeStepSound {
 }
 
 fn pitch_hz(row: usize) -> f32 {
-    130.81 * 2.0_f32.powf(SEMITONES[row] as f32 / 12.0)
+    130.81 * crate::fmath::powf_f32(2.0_f32, SEMITONES[row] as f32 / 12.0)
 }
 
 fn glider_pitch_hz(phase: u8) -> f32 {
-    261.63 * 2.0_f32.powf(GLIDER_SEMITONES[usize::from(phase)] as f32 / 12.0)
+    261.63 * crate::fmath::powf_f32(2.0_f32, GLIDER_SEMITONES[usize::from(phase)] as f32 / 12.0)
 }
 
 #[cfg(test)]

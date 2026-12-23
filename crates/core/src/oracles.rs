@@ -603,10 +603,12 @@ fn oracle_two_strands_shadow_coincidence() -> OracleResult {
     let sep = depth_separation(0);
     let (a, b) = strand_pair_3d(0.0, 0);
     let p_a = project_with_parallax(a, 0.0, 0.0);
-    let norm_invariant = ((project_with_parallax(a, 0.42, 0.22).0.powi(2)
-        + project_with_parallax(a, 0.42, 0.22).1.powi(2)
-        + project_with_parallax(a, 0.42, 0.22).2.powi(2))
-        - (p_a.0.powi(2) + p_a.1.powi(2) + p_a.2.powi(2)))
+    let norm_invariant = ((crate::fmath::powi(project_with_parallax(a, 0.42, 0.22).0, 2)
+        + crate::fmath::powi(project_with_parallax(a, 0.42, 0.22).1, 2)
+        + crate::fmath::powi(project_with_parallax(a, 0.42, 0.22).2, 2))
+        - (crate::fmath::powi(p_a.0, 2)
+            + crate::fmath::powi(p_a.1, 2)
+            + crate::fmath::powi(p_a.2, 2)))
     .abs()
         < 1e-12;
     let sep_ab = (a.2 - b.2).abs() > 0.5;
@@ -633,7 +635,7 @@ fn oracle_noperthedron_rupert_contrast() -> OracleResult {
         })
     });
     let diag_yaw = -std::f64::consts::FRAC_PI_4;
-    let diag_tilt = (0.5_f64.sqrt()).atan();
+    let diag_tilt = crate::fmath::atan(0.5_f64.sqrt());
     let cube_margin = sample_rupert_pair(&cube_vertices(), diag_yaw, diag_tilt, 0.0, 0.0);
     let nopert_margin = sample_rupert_pair(&verts, 0.0, 0.24, 0.32, 0.52);
     let nieuwland = nieuwland_cube_factor();
@@ -804,7 +806,9 @@ fn oracle_hadwiger_nelson_spindle_and_tiling() -> OracleResult {
             let c0 = hex_seven_color(x, y, 0.45);
             for dir in 0..12 {
                 let ang = TAU * (dir as f64) / 12.0;
-                if hex_seven_color(x + ang.cos(), y + ang.sin(), 0.45) == c0 {
+                if hex_seven_color(x + crate::fmath::cos(ang), y + crate::fmath::sin(ang), 0.45)
+                    == c0
+                {
                     hex_ok = false;
                 }
             }
@@ -831,7 +835,7 @@ fn oracle_littlewood_parseval_and_barker_merit() -> OracleResult {
             let mean_sq = (0..256)
                 .map(|m| {
                     let theta = TAU * (m as f64) / 256.0;
-                    littlewood_modulus(&coeffs, theta).powi(2)
+                    crate::fmath::powi(littlewood_modulus(&coeffs, theta), 2)
                 })
                 .sum::<f64>()
                 / 256.0;

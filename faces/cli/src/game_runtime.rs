@@ -138,8 +138,8 @@ fn word_in_lights(word: &str, accent: [u8; 3], frames: usize) {
             let angle = std::f64::consts::TAU * f64::from(ray) / 48.0;
             let steps = (reach * w as f64 / 2.0) as i32;
             for step in (0..steps).step_by(2) {
-                let fx = angle.cos() * f64::from(step);
-                let fy = angle.sin() * f64::from(step) * 0.5;
+                let fx = numinous_core::fmath::cos(angle) * f64::from(step);
+                let fy = numinous_core::fmath::sin(angle) * f64::from(step) * 0.5;
                 if (fx * fx + fy * fy * 4.0).sqrt() < hush {
                     continue;
                 }

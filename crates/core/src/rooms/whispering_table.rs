@@ -98,7 +98,7 @@ impl Room for WhisperingTable {
             self.render(canvas, t);
             return;
         };
-        let th = ((y - 0.5).atan2(x - 0.5)).rem_euclid(TAU);
+        let th = (crate::fmath::atan2(y - 0.5, x - 0.5)).rem_euclid(TAU);
         let aim = 0.2 + x * 0.9;
         let path = trajectory(th, aim);
         draw(canvas, &path);
@@ -109,7 +109,7 @@ impl Room for WhisperingTable {
         let Some((x, y)) = latest_hand(&pokes) else {
             return self.status(t);
         };
-        let th = ((y - 0.5).atan2(x - 0.5)).rem_euclid(TAU);
+        let th = (crate::fmath::atan2(y - 0.5, x - 0.5)).rem_euclid(TAU);
         let aim = 0.2 + x * 0.9;
         Some(format!(
             "SHOOT th={:.0}  aim={aim:.2}  n={}",

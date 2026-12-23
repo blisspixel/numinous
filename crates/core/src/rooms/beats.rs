@@ -48,8 +48,8 @@ fn draw(canvas: &mut dyn Surface, df: f64, seed: u64) {
     for col in 0..width {
         let x = col as f64 / width.saturating_sub(1).max(1) as f64;
         // 2 cos(2pi f_avg x) cos(2pi (df/2) x)
-        let carrier = (std::f64::consts::TAU * f0 * x).cos();
-        let env = (std::f64::consts::TAU * (df * 0.5) * x).cos();
+        let carrier = crate::fmath::cos(std::f64::consts::TAU * f0 * x);
+        let env = crate::fmath::cos(std::f64::consts::TAU * (df * 0.5) * x);
         let y = amp * carrier * env;
         let px = col as i32;
         let py = (cy - y).round() as i32;
@@ -62,7 +62,7 @@ fn draw(canvas: &mut dyn Surface, df: f64, seed: u64) {
     prev = None;
     for col in 0..width {
         let x = col as f64 / width.saturating_sub(1).max(1) as f64;
-        let env = (std::f64::consts::TAU * (df * 0.5) * x).cos().abs();
+        let env = crate::fmath::cos(std::f64::consts::TAU * (df * 0.5) * x).abs();
         let py = (cy - amp * env).round() as i32;
         if let Some((ox, oy)) = prev {
             canvas.line(ox, oy, col as i32, py, '.');

@@ -55,7 +55,7 @@ fn draw(canvas: &mut dyn Surface, n_f: f64, seed: u64) {
     let mut prev_l: Option<(i32, i32)> = None;
     for n in 1..=max_n {
         let h = harmonic(n);
-        let ln = (n as f64).ln() + gamma;
+        let ln = crate::fmath::ln(n as f64) + gamma;
         let x = ((n as f64 / max_n as f64) * width.saturating_sub(1) as f64).round() as i32;
         let yh = ((1.0 - h / h_max) * height.saturating_sub(1) as f64 * 0.9 + height as f64 * 0.05)
             .round() as i32;

@@ -48,8 +48,8 @@ fn preferred_speed(room: f64) -> f64 {
     if !room.is_finite() || room <= 0.0 {
         return 0.0;
     }
-    let shift = (COMFORT / RESPONSE_WIDTH).tanh();
-    V_FREE * (((room - COMFORT) / RESPONSE_WIDTH).tanh() + shift) / (1.0 + shift)
+    let shift = crate::fmath::tanh(COMFORT / RESPONSE_WIDTH);
+    V_FREE * (crate::fmath::tanh((room - COMFORT) / RESPONSE_WIDTH) + shift) / (1.0 + shift)
 }
 
 fn phase_unit(t: f64) -> f64 {
@@ -211,22 +211,22 @@ fn draw_ring(canvas: &mut dyn Surface, pos: &[f64], jam_x: f64) {
     for i in 1..=steps {
         let a = std::f64::consts::TAU * i as f64 / steps as f64;
         let p = (
-            (cx + r * a.cos()).round() as i32,
-            (cy + r * a.sin()).round() as i32,
+            (cx + r * crate::fmath::cos(a)).round() as i32,
+            (cy + r * crate::fmath::sin(a)).round() as i32,
         );
         canvas.line(prev.0, prev.1, p.0, p.1, '.');
         prev = p;
     }
     for &p in pos {
         let a = p * std::f64::consts::TAU;
-        let px = (cx + r * a.cos()).round() as i32;
-        let py = (cy + r * a.sin()).round() as i32;
+        let px = (cx + r * crate::fmath::cos(a)).round() as i32;
+        let py = (cy + r * crate::fmath::sin(a)).round() as i32;
         canvas.plot(px, py, '#');
     }
     // Jam marker.
     let a = jam_x * std::f64::consts::TAU;
-    let jx = (cx + (r + 4.0) * a.cos()).round() as i32;
-    let jy = (cy + (r + 4.0) * a.sin()).round() as i32;
+    let jx = (cx + (r + 4.0) * crate::fmath::cos(a)).round() as i32;
+    let jy = (cy + (r + 4.0) * crate::fmath::sin(a)).round() as i32;
     canvas.plot(jx, jy, '+');
 }
 
@@ -240,7 +240,7 @@ fn draw_brake_marker(canvas: &mut dyn Surface, brake_x: f64) {
     let radius = width.min(height) as f64 * 0.38;
     let half_span = (width.min(height) as f64 * 0.065).clamp(5.0, 46.0);
     let angle = brake_x.clamp(0.0, 1.0) * std::f64::consts::TAU;
-    let radial = (angle.cos(), angle.sin());
+    let radial = (crate::fmath::cos(angle), crate::fmath::sin(angle));
     let tangent = (-radial.1, radial.0);
     let marker = (cx + radius * radial.0, cy + radius * radial.1);
     for axis in [radial, tangent] {

@@ -52,8 +52,8 @@ fn draw(canvas: &mut dyn Surface, phase: f64, seed: u64) {
     let mut path: Vec<(f64, f64, f64)> = Vec::with_capacity(steps + 1);
     for i in 0..=steps {
         let th = std::f64::consts::PI * (i as f64 / steps as f64);
-        let x = r * (th - th.sin());
-        let y = r * (1.0 - th.cos());
+        let x = r * (th - crate::fmath::sin(th));
+        let y = r * (1.0 - crate::fmath::cos(th));
         path.push((th, x, y));
         let px = (ox + x * scale).round() as i32;
         let py = (oy + y * scale).round() as i32;

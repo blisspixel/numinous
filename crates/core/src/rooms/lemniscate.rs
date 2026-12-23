@@ -39,13 +39,13 @@ fn scale(_t: f64, hand: Option<(f64, f64)>, seed: u64) -> f64 {
 }
 
 fn point(th: f64, rad: f64, rot: f64) -> (f64, f64) {
-    let s = th.sin();
-    let c = th.cos();
+    let s = crate::fmath::sin(th);
+    let c = crate::fmath::cos(th);
     let den = 1.0 + s * s;
     let x = rad * c / den;
     let y = rad * s * c / den;
-    let xr = x * rot.cos() - y * rot.sin();
-    let yr = x * rot.sin() + y * rot.cos();
+    let xr = x * crate::fmath::cos(rot) - y * crate::fmath::sin(rot);
+    let yr = x * crate::fmath::sin(rot) + y * crate::fmath::cos(rot);
     (xr, yr)
 }
 

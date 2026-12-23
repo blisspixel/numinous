@@ -78,7 +78,7 @@ fn draw(canvas: &mut dyn Surface, num: u64, den: u64, seed: u64) {
     let pad = if seed == 0 { 0i32 } else { (seed % 3) as i32 };
     for (i, &u) in parts.iter().enumerate() {
         let y = (i * bar_h) as i32 + pad;
-        let frac = (u as f64).ln() / (max_u as f64).ln().max(1e-6);
+        let frac = crate::fmath::ln(u as f64) / crate::fmath::ln(max_u as f64).max(1e-6);
         let w = ((1.0 - frac * 0.85) * width as f64)
             .round()
             .clamp(2.0, width as f64) as i32;

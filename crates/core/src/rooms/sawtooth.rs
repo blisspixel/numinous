@@ -37,7 +37,7 @@ fn saw_partial(x: f64, n: usize) -> f64 {
     let mut s = 0.0;
     for k in 1..=n {
         let sign = if k % 2 == 0 { -1.0 } else { 1.0 };
-        s += sign * (std::f64::consts::TAU * k as f64 * x).sin() / k as f64;
+        s += sign * crate::fmath::sin(std::f64::consts::TAU * k as f64 * x) / k as f64;
     }
     2.0 * s / std::f64::consts::PI
 }

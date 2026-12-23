@@ -79,7 +79,7 @@ fn integrate(mut s: State, sx: f64, sy: f64, steps: usize) -> (Vec<(f64, f64)>, 
         let (ax2, ay2) = accel(s, sx, sy);
         s.vx += ax2 * DT * 0.5;
         s.vy += ay2 * DT * 0.5;
-        let r = (s.x - sx).hypot(s.y - sy);
+        let r = crate::fmath::hypot(s.x - sx, s.y - sy);
         min_r = min_r.min(r);
         max_r = max_r.max(r);
         path.push((s.x, s.y));
@@ -98,10 +98,10 @@ fn ambient_state(t: f64, seed: u64) -> (State, usize) {
     let r = 0.22;
     let speed = (MU / r).sqrt() * 0.92;
     let state = State {
-        x: sx + r * ang.cos(),
-        y: sy + r * ang.sin(),
-        vx: -speed * ang.sin(),
-        vy: speed * ang.cos(),
+        x: sx + r * crate::fmath::cos(ang),
+        y: sy + r * crate::fmath::sin(ang),
+        vx: -speed * crate::fmath::sin(ang),
+        vy: speed * crate::fmath::cos(ang),
     };
     let steps = ENTRY_STEPS + (u * (MAX_STEPS - ENTRY_STEPS) as f64) as usize;
     (state, steps)

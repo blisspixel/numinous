@@ -40,7 +40,7 @@ fn skew(t: f64, hand: Option<(f64, f64)>, seed: u64) -> f64 {
 fn freqs(skew: f64, n: usize) -> Vec<f64> {
     // geometric-ish weights
     let mut w: Vec<f64> = (0..n)
-        .map(|i| (-skew * (i as f64) / n as f64).exp())
+        .map(|i| crate::fmath::exp(-skew * (i as f64) / n as f64))
         .collect();
     let sum: f64 = w.iter().sum();
     for v in &mut w {
@@ -54,7 +54,7 @@ fn shannon_h(weights: &[f64]) -> f64 {
     weights
         .iter()
         .filter(|&&p| p > 1e-15)
-        .map(|&p| -p * p.log2())
+        .map(|&p| -p * crate::fmath::log2(p))
         .sum()
 }
 

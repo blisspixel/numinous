@@ -55,8 +55,8 @@ fn draw(canvas: &mut dyn Surface, ph: f64, scale: f64, seed: u64) {
     let mut prev: Option<(i32, i32)> = None;
     for i in 0..=72 {
         let th = 2.0 * std::f64::consts::PI * (i as f64 / 72.0);
-        let px = (cx + a * th.cos()).round() as i32;
-        let py = (cy - a * th.sin() * 0.6).round() as i32;
+        let px = (cx + a * crate::fmath::cos(th)).round() as i32;
+        let py = (cy - a * crate::fmath::sin(th) * 0.6).round() as i32;
         if let Some((ox, oy)) = prev {
             canvas.line(ox, oy, px, py, '.');
         }
@@ -68,11 +68,11 @@ fn draw(canvas: &mut dyn Surface, ph: f64, scale: f64, seed: u64) {
     let mut bead = (0_i32, 0_i32);
     for i in 0..=steps {
         let t = 4.0 * std::f64::consts::PI * (i as f64 / steps as f64);
-        let x = a * (1.0 + t.cos()) * 0.5;
-        let y = a * t.sin();
-        let z = 2.0 * a * (t * 0.5).sin() * 0.4;
-        let xr = x * rot.cos() - y * rot.sin();
-        let yr = x * rot.sin() + y * rot.cos();
+        let x = a * (1.0 + crate::fmath::cos(t)) * 0.5;
+        let y = a * crate::fmath::sin(t);
+        let z = 2.0 * a * crate::fmath::sin(t * 0.5) * 0.4;
+        let xr = x * crate::fmath::cos(rot) - y * crate::fmath::sin(rot);
+        let yr = x * crate::fmath::sin(rot) + y * crate::fmath::cos(rot);
         let d = 1.0 / (2.4 + z * 0.03);
         let px = (cx + (xr - a * 0.25) * d).round() as i32;
         let py = (cy - yr * 0.65 * d).round() as i32;

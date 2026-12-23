@@ -161,7 +161,7 @@ pub(super) fn note_name(freq: f32) -> String {
     const NAMES: [&str; 12] = [
         "A", "A#", "B", "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#",
     ];
-    let log_ratio = (f64::from(freq) / 440.0).log2();
+    let log_ratio = numinous_core::fmath::log2(f64::from(freq) / 440.0);
     if !log_ratio.is_finite() {
         return "-".to_string();
     }

@@ -37,7 +37,7 @@ fn square_partial(x: f64, n: usize) -> f64 {
     let mut k = 1usize;
     let mut count = 0usize;
     while count < n {
-        s += (k as f64 * std::f64::consts::PI * x).sin() / k as f64;
+        s += crate::fmath::sin(k as f64 * std::f64::consts::PI * x) / k as f64;
         k += 2;
         count += 1;
     }

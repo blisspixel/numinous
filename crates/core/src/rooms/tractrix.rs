@@ -55,8 +55,8 @@ fn draw(canvas: &mut dyn Surface, a: f64, seed: u64) {
     let steps = 320;
     for i in 1..steps {
         let t = 0.05 + 3.5 * (i as f64 / steps as f64);
-        let x = a / t.cosh() + j * 0.05;
-        let y = a * (t - t.tanh());
+        let x = a / crate::fmath::cosh(t) + j * 0.05;
+        let y = a * (t - crate::fmath::tanh(t));
         let px = (cx + x * scale).round() as i32;
         let py = (top + y * scale * 0.55).round() as i32;
         if let Some((ox, oy)) = prev {

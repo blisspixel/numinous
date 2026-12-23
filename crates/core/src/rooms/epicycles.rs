@@ -28,7 +28,7 @@ type Decomposition = ((f64, f64), Vec<Circle>);
 fn star_vertex(v: usize) -> (f64, f64) {
     let angle = TAU * v as f64 / 10.0 - TAU / 4.0;
     let r = if v.is_multiple_of(2) { 1.0 } else { 0.45 };
-    (r * angle.cos(), r * angle.sin())
+    (r * crate::fmath::cos(angle), r * crate::fmath::sin(angle))
 }
 
 /// The target: a five-pointed star, closed, centered, radius about one.
@@ -51,7 +51,7 @@ fn coefficient(k: i64) -> (f64, f64) {
     for i in 0..SAMPLES {
         let (x, y) = target(i);
         let angle = -TAU * k as f64 * i as f64 / SAMPLES as f64;
-        let (c, s) = (angle.cos(), angle.sin());
+        let (c, s) = (crate::fmath::cos(angle), crate::fmath::sin(angle));
         // (x + iy) * (c + is)
         re += x * c - y * s;
         im += x * s + y * c;
@@ -70,8 +70,8 @@ fn epicycles() -> Vec<Circle> {
         })
         .collect();
     list.sort_by(|a, b| {
-        let ra = a.1.hypot(a.2);
-        let rb = b.1.hypot(b.2);
+        let ra = crate::fmath::hypot(a.1, a.2);
+        let rb = crate::fmath::hypot(b.1, b.2);
         rb.partial_cmp(&ra).unwrap_or(std::cmp::Ordering::Equal)
     });
     list
@@ -93,7 +93,7 @@ fn tip(tau: f64) -> (f64, f64) {
     let (mut x, mut y) = (*c0re, *c0im);
     for &(k, re, im) in circles {
         let angle = TAU * k as f64 * tau;
-        let (c, s) = (angle.cos(), angle.sin());
+        let (c, s) = (crate::fmath::cos(angle), crate::fmath::sin(angle));
         x += re * c - im * s;
         y += re * s + im * c;
     }
@@ -222,15 +222,15 @@ impl Room for Epicycles {
         let ((c0re, c0im), circles) = series();
         let (mut x, mut y) = (*c0re, *c0im);
         for &(k, re, im) in circles.iter().take(7) {
-            let radius = re.hypot(im);
+            let radius = crate::fmath::hypot(re, im);
             let ring = 90;
             for r in 0..ring {
                 let a = TAU * r as f64 / ring as f64;
-                let (px, py) = to_screen(x + radius * a.cos(), y + radius * a.sin());
+                let (px, py) = to_screen(x + radius * crate::fmath::cos(a), y + radius * crate::fmath::sin(a));
                 canvas.plot(px, py, '*');
             }
             let angle = TAU * k as f64 * tau_now;
-            let (c, s) = (angle.cos(), angle.sin());
+            let (c, s) = (crate::fmath::cos(angle), crate::fmath::sin(angle));
             x += re * c - im * s;
             y += re * s + im * c;
         }
@@ -373,12 +373,12 @@ mod tests {
         let (x0, y0) = target(0);
         let (xn, yn) = target(SAMPLES - 1);
         assert!(
-            ((x0 - xn).powi(2) + (y0 - yn).powi(2)).sqrt() < 0.2,
+            (crate::fmath::powi(x0 - xn, 2) + crate::fmath::powi(y0 - yn, 2)).sqrt() < 0.2,
             "closed"
         );
         for i in 0..SAMPLES {
             let (x, y) = target(i);
-            assert!(x.hypot(y) <= 1.01, "within the unit star");
+            assert!(crate::fmath::hypot(x, y) <= 1.01, "within the unit star");
         }
     }
 
@@ -390,7 +390,7 @@ mod tests {
             let tau = i as f64 / SAMPLES as f64;
             let (tx, ty) = target(i);
             let (fx, fy) = tip(tau);
-            worst = worst.max(((tx - fx).powi(2) + (ty - fy).powi(2)).sqrt());
+            worst = worst.max((crate::fmath::powi(tx - fx, 2) + crate::fmath::powi(ty - fy, 2)).sqrt());
         }
         assert!(
             worst < 0.15,

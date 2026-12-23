@@ -94,8 +94,8 @@ fn draw_branch(canvas: &mut dyn Surface, branch: &Branch, dims: (usize, usize)) 
     let apex = {
         let vx = cx - dx2;
         let vy = cy - dy2;
-        let ca = branch.ang.cos();
-        let sa = branch.ang.sin();
+        let ca = crate::fmath::cos(branch.ang);
+        let sa = crate::fmath::sin(branch.ang);
         (dx2 + vx * ca - vy * sa, dy2 + vx * sa + vy * ca)
     };
     draw_branch(

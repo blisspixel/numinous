@@ -52,15 +52,15 @@ fn cycloid_points(a: (f64, f64), b: (f64, f64)) -> Vec<(f64, f64)> {
     let dy = (b.1 - a.1).max(0.05); // screen y increases down = fall
     // Use r from horizontal span with phi_end ≈ PI (half arch-ish) adjusted.
     let phi_end = PI * 0.85;
-    let r_x = dx / (phi_end - phi_end.sin()).max(0.1);
-    let r_y = dy / (1.0 - phi_end.cos()).max(0.1);
+    let r_x = dx / (phi_end - crate::fmath::sin(phi_end)).max(0.1);
+    let r_y = dy / (1.0 - crate::fmath::cos(phi_end)).max(0.1);
     let r = 0.5 * (r_x + r_y);
     let mut pts = Vec::with_capacity(SAMPLES + 1);
     for i in 0..=SAMPLES {
         let phi = phi_end * i as f64 / SAMPLES as f64;
-        let x = a.0 + r * (phi - phi.sin());
+        let x = a.0 + r * (phi - crate::fmath::sin(phi));
         // Screen y grows downward; cycloid math y grows as we fall.
-        let y = a.1 + r * (1.0 - phi.cos());
+        let y = a.1 + r * (1.0 - crate::fmath::cos(phi));
         pts.push((x, y));
     }
     // Stretch last point exactly to b for a fair race finish line.
@@ -101,7 +101,7 @@ fn resample(poly: &[(f64, f64)], n: usize) -> Vec<(f64, f64)> {
     let mut seg_len = Vec::new();
     let mut total = 0.0;
     for w in poly.windows(2) {
-        let d = (w[1].0 - w[0].0).hypot(w[1].1 - w[0].1);
+        let d = crate::fmath::hypot(w[1].0 - w[0].0, w[1].1 - w[0].1);
         seg_len.push(d);
         total += d;
     }
@@ -145,7 +145,7 @@ fn descent_time(path: &[(f64, f64)]) -> f64 {
     let y0 = path[0].1;
     let mut t = 0.0;
     for w in path.windows(2) {
-        let ds = (w[1].0 - w[0].0).hypot(w[1].1 - w[0].1);
+        let ds = crate::fmath::hypot(w[1].0 - w[0].0, w[1].1 - w[0].1);
         let y_mid = 0.5 * (w[0].1 + w[1].1);
         let h = (y_mid - y0).max(1e-6); // fallen distance on screen
         let v = (2.0 * G * h).sqrt();

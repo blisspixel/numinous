@@ -430,8 +430,8 @@ impl TimesTablesAha {
 pub fn times_table_envelope(t: f64) -> (f64, f64) {
     let t = if t.is_finite() { t } else { 0.0 };
     (
-        2.0 / 3.0 * t.cos() + 1.0 / 3.0 * (2.0 * t).cos(),
-        2.0 / 3.0 * t.sin() + 1.0 / 3.0 * (2.0 * t).sin(),
+        2.0 / 3.0 * crate::fmath::cos(t) + 1.0 / 3.0 * crate::fmath::cos(2.0 * t),
+        2.0 / 3.0 * crate::fmath::sin(t) + 1.0 / 3.0 * crate::fmath::sin(2.0 * t),
     )
 }
 
@@ -440,8 +440,8 @@ pub fn times_table_envelope(t: f64) -> (f64, f64) {
 pub fn mandelbrot_main_cardioid(theta: f64) -> (f64, f64) {
     let theta = if theta.is_finite() { theta } else { 0.0 };
     (
-        0.5 * theta.cos() - 0.25 * (2.0 * theta).cos(),
-        0.5 * theta.sin() - 0.25 * (2.0 * theta).sin(),
+        0.5 * crate::fmath::cos(theta) - 0.25 * crate::fmath::cos(2.0 * theta),
+        0.5 * crate::fmath::sin(theta) - 0.25 * crate::fmath::sin(2.0 * theta),
     )
 }
 
@@ -488,8 +488,8 @@ fn to_pixel(cx: f64, cy: f64, radius: f64, aspect: f64, point: (f64, f64)) -> (i
 
 fn chord_point(i: usize, cx: f64, cy: f64, radius: f64, aspect: f64) -> (i32, i32) {
     let angle = (i as f64 / MORPH_POINTS as f64) * TAU - FRAC_PI_2;
-    let x = cx + radius * angle.cos();
-    let y = cy + radius * angle.sin() * aspect;
+    let x = cx + radius * crate::fmath::cos(angle);
+    let y = cy + radius * crate::fmath::sin(angle) * aspect;
     (x.round() as i32, y.round() as i32)
 }
 

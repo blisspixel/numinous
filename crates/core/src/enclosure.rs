@@ -219,7 +219,10 @@ impl Enclosure {
         if exponent < 0 {
             return Self::point(1.0) / self.powi(-exponent);
         }
-        let (a, b) = (self.lo.powi(exponent), self.hi.powi(exponent));
+        let (a, b) = (
+            crate::fmath::powi(self.lo, exponent),
+            crate::fmath::powi(self.hi, exponent),
+        );
         if exponent % 2 == 1 {
             return Self::exact(a, b, self.certainty);
         }
@@ -232,7 +235,11 @@ impl Enclosure {
     /// Natural exponential, which is increasing and nonnegative everywhere.
     #[must_use]
     pub fn exp(self) -> Self {
-        let widened = Self::elementary(self.lo.exp(), self.hi.exp(), self.certainty);
+        let widened = Self::elementary(
+            crate::fmath::exp(self.lo),
+            crate::fmath::exp(self.hi),
+            self.certainty,
+        );
         Self {
             lo: widened.lo.max(0.0),
             hi: widened.hi,
@@ -243,7 +250,11 @@ impl Enclosure {
     /// Hyperbolic tangent, which is increasing everywhere and stays in `[-1, 1]`.
     #[must_use]
     pub fn tanh(self) -> Self {
-        let widened = Self::elementary(self.lo.tanh(), self.hi.tanh(), self.certainty);
+        let widened = Self::elementary(
+            crate::fmath::tanh(self.lo),
+            crate::fmath::tanh(self.hi),
+            self.certainty,
+        );
         Self {
             lo: widened.lo.max(-1.0),
             hi: widened.hi.min(1.0),
@@ -258,7 +269,11 @@ impl Enclosure {
         if self.lo <= 0.0 {
             return Self::WHOLE;
         }
-        Self::elementary(self.lo.ln(), self.hi.ln(), self.certainty)
+        Self::elementary(
+            crate::fmath::ln(self.lo),
+            crate::fmath::ln(self.hi),
+            self.certainty,
+        )
     }
 
     /// Square root, which the negative part of the line has no real value for.
@@ -366,7 +381,7 @@ impl Enclosure {
         {
             return full;
         }
-        let at = |value: f64| (value + shift).sin();
+        let at = |value: f64| crate::fmath::sin(value + shift);
         let (mut lo, mut hi) = (at(self.lo).min(at(self.hi)), at(self.lo).max(at(self.hi)));
         // A peak sits a quarter turn past every whole turn; a trough sits three
         // quarters past. Walk the few turns the span can reach and take any
@@ -492,6 +507,7 @@ impl std::ops::Div for Enclosure {
 }
 
 #[cfg(test)]
+#[allow(clippy::disallowed_methods)] // Tests intentionally verify Enclosure against std::f64 as an independent oracle.
 mod tests {
     use super::{Certainty, ELEMENTARY_ULPS, Enclosure};
     use std::f64::consts::{FRAC_PI_2, PI, TAU};

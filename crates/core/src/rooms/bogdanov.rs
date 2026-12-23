@@ -55,8 +55,8 @@ fn draw(canvas: &mut dyn Surface, k: f64) {
         let mut x = sx;
         let mut y = sy;
         for _ in 0..ITERS {
-            let nx = (y + e * x + k * x * (1.0 - x.abs()) * 0.25).tanh();
-            let ny = (-x + 0.15 * y).tanh();
+            let nx = crate::fmath::tanh(y + e * x + k * x * (1.0 - x.abs()) * 0.25);
+            let ny = crate::fmath::tanh(-x + 0.15 * y);
             x = nx;
             y = ny;
             min_x = min_x.min(x);
@@ -144,8 +144,8 @@ impl Room for Bogdanov {
         let mut y = 0.0_f64;
         let mut max_r = 0.0_f64;
         for _ in 0..400 {
-            let nx = (y + e * x + k * x * (1.0 - x.abs()) * 0.25).tanh();
-            let ny = (-x + 0.15 * y).tanh();
+            let nx = crate::fmath::tanh(y + e * x + k * x * (1.0 - x.abs()) * 0.25);
+            let ny = crate::fmath::tanh(-x + 0.15 * y);
             x = nx;
             y = ny;
             max_r = max_r.max((x * x + y * y).sqrt());

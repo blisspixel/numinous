@@ -32,16 +32,16 @@ fn painted_edge_percent(t: f64) -> f64 {
 /// A point on the strip at ring angle `u` and width position `v` in [-W, W],
 /// with the half twist that makes it what it is.
 fn strip(u: f64, v: f64) -> (f64, f64, f64) {
-    let x = (R + v * (u / 2.0).cos()) * u.cos();
-    let y = (R + v * (u / 2.0).cos()) * u.sin();
-    let z = v * (u / 2.0).sin();
+    let x = (R + v * crate::fmath::cos(u / 2.0)) * crate::fmath::cos(u);
+    let y = (R + v * crate::fmath::cos(u / 2.0)) * crate::fmath::sin(u);
+    let z = v * crate::fmath::sin(u / 2.0);
     (x, y, z)
 }
 
 /// Project 3D to 2D: a fixed gentle tilt, so the twist reads.
 fn project(x: f64, y: f64, z: f64) -> (f64, f64) {
     let tilt = 0.9_f64;
-    (x, y * tilt.cos() * 0.55 + z * tilt.sin())
+    (x, y * crate::fmath::cos(tilt) * 0.55 + z * crate::fmath::sin(tilt))
 }
 
 /// The Mobius strip room.

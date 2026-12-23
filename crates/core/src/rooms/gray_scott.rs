@@ -437,8 +437,8 @@ mod tests {
             let kx = std::f64::consts::TAU * nx as f64 / W as f64;
             let ky = std::f64::consts::TAU * ny as f64 / H as f64;
             let field: [f64; CELLS] =
-                std::array::from_fn(|i| (kx * (i % W) as f64 + ky * (i / W) as f64).cos());
-            let eigenvalue = 2.0 * kx.cos() + 2.0 * ky.cos() - 4.0;
+                std::array::from_fn(|i| crate::fmath::cos(kx * (i % W) as f64 + ky * (i / W) as f64));
+            let eigenvalue = 2.0 * crate::fmath::cos(kx) + 2.0 * crate::fmath::cos(ky) - 4.0;
             let mut total = 0.0;
             for y in 0..H {
                 for x in 0..W {
@@ -455,15 +455,15 @@ mod tests {
     fn diffusion_matches_exact_mode_decay_and_fourth_order_time_refinement() {
         let kx = std::f64::consts::TAU * 8.0 / W as f64;
         let ky = std::f64::consts::TAU * 4.0 / H as f64;
-        let mode = |i: usize| (kx * (i % W) as f64 + ky * (i / W) as f64).cos();
+        let mode = |i: usize| crate::fmath::cos(kx * (i % W) as f64 + ky * (i / W) as f64);
         let mut field = uniform(0.0, 0.0);
         for (i, u) in field[..CELLS].iter_mut().enumerate() {
             *u = 0.5 + 0.1 * mode(i);
         }
-        let eigenvalue = DIFFUSION_U * (2.0 * kx.cos() + 2.0 * ky.cos() - 4.0);
+        let eigenvalue = DIFFUSION_U * (2.0 * crate::fmath::cos(kx) + 2.0 * crate::fmath::cos(ky) - 4.0);
         let mut exact = uniform(0.0, 0.0);
         for (i, u) in exact[..CELLS].iter_mut().enumerate() {
-            *u = 0.5 + 0.1 * (5.0 * eigenvalue).exp() * mode(i);
+            *u = 0.5 + 0.1 * crate::fmath::exp(5.0 * eigenvalue) * mode(i);
         }
         // V=0 and F=k=0 remove reaction and feed, isolating diffusion through
         // the actual coupled solver rather than a second stencil implementation.
@@ -488,7 +488,7 @@ mod tests {
         let k = std::f64::consts::TAU / 12.0;
         let mut errors = Vec::new();
         for spacing in [1.0, 0.5, 0.25] {
-            let field: [f64; CELLS] = std::array::from_fn(|i| (k * spacing * (i % W) as f64).cos());
+            let field: [f64; CELLS] = std::array::from_fn(|i| crate::fmath::cos(k * spacing * (i % W) as f64));
             let approximate = lap(&field, 0, 0) / (spacing * spacing);
             errors.push((approximate + k * k).abs());
         }

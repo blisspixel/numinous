@@ -57,7 +57,7 @@ fn draw(canvas: &mut dyn Surface, tau: usize, seed: u64) {
     for _ in 0..STEPS {
         let x = buf[idx];
         let x_tau = buf[(idx + buf.len() - tau) % buf.len()];
-        let dx = beta * x_tau / (1.0 + x_tau.powf(n)) - gamma * x;
+        let dx = beta * x_tau / (1.0 + crate::fmath::powf(x_tau, n)) - gamma * x;
         let nx = (x + dx * DT).max(0.0);
         idx = (idx + 1) % buf.len();
         buf[idx] = nx;

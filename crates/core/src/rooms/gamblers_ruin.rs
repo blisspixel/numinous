@@ -49,7 +49,7 @@ fn ruin_prob_reach_n(i: u32, n: u32, p: f64) -> f64 {
         return i as f64 / n as f64;
     }
     let r = q / p;
-    (1.0 - r.powi(i as i32)) / (1.0 - r.powi(n as i32))
+    (1.0 - crate::fmath::powi(r, i as i32)) / (1.0 - crate::fmath::powi(r, n as i32))
 }
 
 fn draw(canvas: &mut dyn Surface, p: f64, seed: u64) {

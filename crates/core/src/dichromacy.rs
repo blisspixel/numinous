@@ -121,7 +121,7 @@ fn encode(linear: f64) -> u8 {
     let encoded = if clamped <= 0.003_130_8 {
         12.92 * clamped
     } else {
-        1.055 * clamped.powf(1.0 / 2.4) - 0.055
+        1.055 * crate::fmath::powf(clamped, 1.0 / 2.4) - 0.055
     };
     (encoded * 255.0).round() as u8
 }
@@ -149,7 +149,7 @@ pub(crate) fn lab(rgb: [u8; 3]) -> [f64; 3] {
     // D65 white, the illuminant sRGB is defined against.
     let f = |t: f64| {
         if t > 216.0 / 24389.0 {
-            t.cbrt()
+            crate::fmath::cbrt(t)
         } else {
             (841.0 / 108.0) * t + 4.0 / 29.0
         }
@@ -166,7 +166,10 @@ pub(crate) fn lab(rgb: [u8; 3]) -> [f64; 3] {
 #[must_use]
 pub fn distance(a: [u8; 3], b: [u8; 3]) -> f64 {
     let (la, lb) = (lab(a), lab(b));
-    ((la[0] - lb[0]).powi(2) + (la[1] - lb[1]).powi(2) + (la[2] - lb[2]).powi(2)).sqrt()
+    (crate::fmath::powi(la[0] - lb[0], 2)
+        + crate::fmath::powi(la[1] - lb[1], 2)
+        + crate::fmath::powi(la[2] - lb[2], 2))
+    .sqrt()
 }
 
 /// The dichromacy that brings two colors closest together, and how close.

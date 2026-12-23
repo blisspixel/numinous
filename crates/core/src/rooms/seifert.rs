@@ -50,8 +50,8 @@ fn draw(canvas: &mut dyn Surface, tw: f64, seed: u64) {
         let mut prev: Option<(i32, i32)> = None;
         for i in 0..=64 {
             let th = 2.0 * std::f64::consts::PI * (i as f64 / 64.0);
-            let px = (cx + dx + r * 0.55 * th.cos()).round() as i32;
-            let py = (cy - r * 0.55 * th.sin() * 0.7).round() as i32;
+            let px = (cx + dx + r * 0.55 * crate::fmath::cos(th)).round() as i32;
+            let py = (cy - r * 0.55 * crate::fmath::sin(th) * 0.7).round() as i32;
             if let Some((ox, oy)) = prev {
                 canvas.line(ox, oy, px, py, ch);
             }
@@ -63,11 +63,11 @@ fn draw(canvas: &mut dyn Surface, tw: f64, seed: u64) {
     for s in 0..strips {
         let u = s as f64 / strips as f64;
         let th = u * 2.0 * std::f64::consts::PI + tw * 0.25;
-        let x0 = cx - gap + r * 0.55 * th.cos();
-        let y0 = cy - r * 0.55 * th.sin() * 0.7;
+        let x0 = cx - gap + r * 0.55 * crate::fmath::cos(th);
+        let y0 = cy - r * 0.55 * crate::fmath::sin(th) * 0.7;
         let th2 = th + tw;
-        let x1 = cx + gap + r * 0.55 * th2.cos();
-        let y1 = cy - r * 0.55 * th2.sin() * 0.7;
+        let x1 = cx + gap + r * 0.55 * crate::fmath::cos(th2);
+        let y1 = cy - r * 0.55 * crate::fmath::sin(th2) * 0.7;
         canvas.line(
             x0.round() as i32,
             y0.round() as i32,

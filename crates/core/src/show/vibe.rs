@@ -673,12 +673,12 @@ mod tests {
                 if let Some(prev) = previous_rgba.as_ref() {
                     if frame < 12 {
                         // Leaving half dims previous frame toward dark stage.
-                        let level = 1.0 - (frame as f64 / 12.0).powi(2);
+                        let level = 1.0 - crate::fmath::powi(frame as f64 / 12.0, 2);
                         rgba = dim_toward_stage(prev, level);
                     } else if frame < 33 {
                         // Arriving half rises from dark stage.
                         let q = (frame - 12) as f64 / 21.0;
-                        let level = 1.0 - (1.0 - q).powi(2);
+                        let level = 1.0 - crate::fmath::powi(1.0 - q, 2);
                         rgba = dim_toward_stage(&rgba, level);
                     }
                 }

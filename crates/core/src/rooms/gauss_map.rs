@@ -432,7 +432,7 @@ mod tests {
             (5f64.sqrt() - 1.0) / 2.0,
             2f64.sqrt() - 1.0,
             3f64.sqrt() - 1.0,
-            0.5f64.tanh(),
+            crate::fmath::tanh(0.5f64),
         ];
         for (digit, value) in VISITS.iter().zip(named) {
             let x0 = Expansion::irrational(*digit).point(0);

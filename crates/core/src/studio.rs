@@ -3104,7 +3104,7 @@ fn melody_semitone(freq: f32) -> Option<i32> {
     if !ratio.is_finite() || ratio <= 0.0 {
         return None;
     }
-    let semitones = 12.0 * ratio.log2();
+    let semitones = 12.0 * crate::fmath::log2_f32(ratio);
     if !semitones.is_finite() {
         return None;
     }
@@ -3184,7 +3184,7 @@ fn midi_hz(midi: f64) -> Option<f32> {
     if !midi.is_finite() || !(0.0..=127.0).contains(&midi) {
         return None;
     }
-    let freq = 440.0 * 2.0_f32.powf((midi as f32 - 69.0) / 12.0);
+    let freq = 440.0 * crate::fmath::powf_f32(2.0_f32, (midi as f32 - 69.0) / 12.0);
     (freq.is_finite() && freq > 0.0).then_some(freq)
 }
 
@@ -3361,18 +3361,18 @@ pub fn eval_named(expr: &Expr, x: f64, a: f64, sliders: &[crate::slider::StudioS
                 Op::Sub => lhs - rhs,
                 Op::Mul => lhs * rhs,
                 Op::Div => lhs / rhs,
-                Op::Pow => lhs.powf(rhs),
+                Op::Pow => crate::fmath::powf(lhs, rhs),
             }
         }
         Expr::Call(func, arg) => {
             let arg = eval_named(arg, x, a, sliders);
             match func {
-                Func::Sin => arg.sin(),
-                Func::Cos => arg.cos(),
-                Func::Tan => arg.tan(),
-                Func::Tanh => arg.tanh(),
-                Func::Exp => arg.exp(),
-                Func::Ln => arg.ln(),
+                Func::Sin => crate::fmath::sin(arg),
+                Func::Cos => crate::fmath::cos(arg),
+                Func::Tan => crate::fmath::tan(arg),
+                Func::Tanh => crate::fmath::tanh(arg),
+                Func::Exp => crate::fmath::exp(arg),
+                Func::Ln => crate::fmath::ln(arg),
                 Func::Abs => arg.abs(),
                 Func::Sqrt => arg.sqrt(),
                 Func::Floor => arg.floor(),
@@ -3602,7 +3602,7 @@ fn melody_from_norms(samples: &[f32], scale: StudioScale) -> SoundSpec {
         .map(|(i, &norm)| {
             let semitones = quantized_semitones(norm.clamp(0.0, 1.0) * 24.0, scale);
             Note {
-                freq: 220.0 * 2.0_f32.powf(semitones / 12.0),
+                freq: 220.0 * crate::fmath::powf_f32(2.0_f32, semitones / 12.0),
                 start: i as f32 * step,
                 dur: step * 1.4,
                 amp: 0.3,
@@ -3625,7 +3625,7 @@ fn melody_note(y: f64, index: usize, ymin: f64, ymax: f64, scale: StudioScale) -
     let norm = ((y / amplitude_scale - scaled_min) / span).clamp(0.0, 1.0) as f32;
     let semitones = quantized_semitones(norm * 24.0, scale);
     Note {
-        freq: 220.0 * 2.0_f32.powf(semitones / 12.0),
+        freq: 220.0 * crate::fmath::powf_f32(2.0_f32, semitones / 12.0),
         start: index as f32 * MELODY_STEP,
         dur: MELODY_STEP * 1.4,
         amp: 0.3,
@@ -5248,9 +5248,12 @@ mod tests {
             let x = std::f64::consts::PI * f64::from(k) / 4.0;
             let slow_y = eval(&slow, x, 1.0);
             let fast_y = eval(&fast, x, 1.0);
-            assert!((slow_y - x.sin()).abs() < 1e-12, "sin grid {k}: {slow_y}");
             assert!(
-                (fast_y - (9.0 * x).sin()).abs() < 1e-12,
+                (slow_y - crate::fmath::sin(x)).abs() < 1e-12,
+                "sin grid {k}: {slow_y}"
+            );
+            assert!(
+                (fast_y - crate::fmath::sin(9.0 * x)).abs() < 1e-12,
                 "sin9 grid {k}: {fast_y}"
             );
             assert!(
@@ -6351,8 +6354,8 @@ mod tests {
             1.0,
             creation.sliders(),
         );
-        assert!((at_default - (1.0_f64 * 0.5).sin()).abs() < 1e-12);
-        assert!((at_bound - (2.0_f64 * 0.5).sin()).abs() < 1e-12);
+        assert!((at_default - crate::fmath::sin(1.0_f64 * 0.5)).abs() < 1e-12);
+        assert!((at_bound - crate::fmath::sin(2.0_f64 * 0.5)).abs() < 1e-12);
 
         let pair =
             StudioCreation::new_parametric("cos(p*t)", "sin(q*t)", 0.0, std::f64::consts::TAU, 1.0)
@@ -6701,7 +6704,7 @@ mod tests {
         );
         let allowed = [0, 2, 4, 5, 7, 9, 11];
         for note in &major.notes {
-            let semitones = (12.0 * (note.freq / 220.0).log2()).round() as i32;
+            let semitones = (12.0 * crate::fmath::log2_f32(note.freq / 220.0)).round() as i32;
             assert!(allowed.contains(&semitones.rem_euclid(12)) || semitones == 24);
         }
     }
@@ -7217,8 +7220,8 @@ mod tests {
         let curve = parse("tanh(100*(x-a))").expect("tanh curve parses");
         let field = parse_field("tanh(z)").expect("tanh field parses");
         assert!((eval(&curve, 1.0, 1.0)).abs() < 1e-12);
-        assert!((eval(&curve, 1.05, 1.0) - (5.0_f64).tanh()).abs() < 1e-12);
-        assert!((eval(&curve, 0.95, 1.0) - (-5.0_f64).tanh()).abs() < 1e-12);
+        assert!((eval(&curve, 1.05, 1.0) - crate::fmath::tanh(5.0_f64)).abs() < 1e-12);
+        assert!((eval(&curve, 0.95, 1.0) - crate::fmath::tanh(-5.0_f64)).abs() < 1e-12);
         let z = Complex::new(0.4, 0.7);
         let expected = z.tanh();
         let actual = eval_field(&field, z, 1.0);

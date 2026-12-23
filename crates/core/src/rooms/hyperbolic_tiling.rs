@@ -47,19 +47,19 @@ fn draw(canvas: &mut dyn Surface, d: usize, seed: u64) {
     // boundary
     for i in 0..96 {
         let th = std::f64::consts::TAU * (i as f64 / 96.0);
-        let px = (cx + rad * th.cos()).round() as i32;
-        let py = (cy - rad * th.sin()).round() as i32;
+        let px = (cx + rad * crate::fmath::cos(th)).round() as i32;
+        let py = (cy - rad * crate::fmath::sin(th)).round() as i32;
         canvas.plot(px, py, '#');
     }
     // heptagon layers: approximate by regular n-gons at hyperbolic radii
     for layer in 1..=d {
-        let r = rad * (1.0 - (-0.55 * layer as f64).exp());
+        let r = rad * (1.0 - crate::fmath::exp(-0.55 * layer as f64));
         let n = 7 * layer;
         let mut prev: Option<(i32, i32)> = None;
         for i in 0..=n {
             let th = rot + std::f64::consts::TAU * (i as f64 / n as f64);
-            let px = (cx + r * th.cos()).round() as i32;
-            let py = (cy - r * th.sin()).round() as i32;
+            let px = (cx + r * crate::fmath::cos(th)).round() as i32;
+            let py = (cy - r * crate::fmath::sin(th)).round() as i32;
             if let Some((ox, oy)) = prev {
                 canvas.line(ox, oy, px, py, if layer % 2 == 0 { '*' } else { '+' });
             }
@@ -68,10 +68,10 @@ fn draw(canvas: &mut dyn Surface, d: usize, seed: u64) {
         // radial spokes every 7th vertex
         for k in 0..7 {
             let th = rot + std::f64::consts::TAU * (k as f64 / 7.0);
-            let x0 = (cx + 0.08 * rad * th.cos()).round() as i32;
-            let y0 = (cy - 0.08 * rad * th.sin()).round() as i32;
-            let x1 = (cx + r * th.cos()).round() as i32;
-            let y1 = (cy - r * th.sin()).round() as i32;
+            let x0 = (cx + 0.08 * rad * crate::fmath::cos(th)).round() as i32;
+            let y0 = (cy - 0.08 * rad * crate::fmath::sin(th)).round() as i32;
+            let x1 = (cx + r * crate::fmath::cos(th)).round() as i32;
+            let y1 = (cy - r * crate::fmath::sin(th)).round() as i32;
             canvas.line(x0, y0, x1, y1, '.');
         }
     }

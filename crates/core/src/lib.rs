@@ -67,6 +67,7 @@ pub mod encounter;
 pub mod era;
 pub mod field;
 pub mod fifteen;
+pub mod fmath;
 pub mod font;
 pub mod fractal;
 pub mod gauntlet;

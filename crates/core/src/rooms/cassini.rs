@@ -57,8 +57,8 @@ fn draw(canvas: &mut dyn Surface, ba: f64, show: f64, seed: u64) {
     } else {
         (seed % 7) as f64 * 0.04
     };
-    let cos_r = rot.cos();
-    let sin_r = rot.sin();
+    let cos_r = crate::fmath::cos(rot);
+    let sin_r = crate::fmath::sin(rot);
     let show = show.clamp(0.0, 1.0);
     // Polar form: r^2 = a^2 cos(2th) +/- sqrt(b^4 - a^4 sin^2(2th))
     let steps = 480;
@@ -75,8 +75,8 @@ fn draw(canvas: &mut dyn Surface, ba: f64, show: f64, seed: u64) {
         let mut prev: Option<(i32, i32)> = None;
         for i in 0..=steps {
             let th = 2.0 * std::f64::consts::PI * (i as f64 / steps as f64);
-            let c2 = (2.0 * th).cos();
-            let s2 = (2.0 * th).sin();
+            let c2 = crate::fmath::cos(2.0 * th);
+            let s2 = crate::fmath::sin(2.0 * th);
             let disc = b4 - a2 * a2 * s2 * s2;
             if disc < 0.0 {
                 prev = None;
@@ -88,8 +88,8 @@ fn draw(canvas: &mut dyn Surface, ba: f64, show: f64, seed: u64) {
                 continue;
             }
             let r = r2.sqrt();
-            let x = r * th.cos();
-            let y = r * th.sin();
+            let x = r * crate::fmath::cos(th);
+            let y = r * crate::fmath::sin(th);
             let xr = x * cos_r - y * sin_r;
             let yr = x * sin_r + y * cos_r;
             let px = (cx + xr).round() as i32;
@@ -106,8 +106,8 @@ fn draw(canvas: &mut dyn Surface, ba: f64, show: f64, seed: u64) {
         let mut prev: Option<(i32, i32)> = None;
         for i in 0..=drawn {
             let th = 2.0 * std::f64::consts::PI * (i as f64 / steps as f64);
-            let c2 = (2.0 * th).cos();
-            let s2 = (2.0 * th).sin();
+            let c2 = crate::fmath::cos(2.0 * th);
+            let s2 = crate::fmath::sin(2.0 * th);
             let disc = b4 - a2 * a2 * s2 * s2;
             if disc < 0.0 {
                 prev = None;
@@ -119,8 +119,8 @@ fn draw(canvas: &mut dyn Surface, ba: f64, show: f64, seed: u64) {
                 continue;
             }
             let r = r2.sqrt();
-            let x = r * th.cos();
-            let y = r * th.sin();
+            let x = r * crate::fmath::cos(th);
+            let y = r * crate::fmath::sin(th);
             let xr = x * cos_r - y * sin_r;
             let yr = x * sin_r + y * cos_r;
             let px = (cx + xr).round() as i32;

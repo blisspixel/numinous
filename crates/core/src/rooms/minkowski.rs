@@ -162,7 +162,7 @@ impl Room for Minkowski {
         let o = order(t, hands.last().copied());
         let n = curve(o).len();
         // Minkowski sausage dim = ln8/ln4 = 1.5.
-        let dim = 8.0_f64.ln() / 4.0_f64.ln();
+        let dim = crate::fmath::ln(8.0_f64) / crate::fmath::ln(4.0_f64);
         Some(format!("o={o}  pts={n}  dim={dim:.2}"))
     }
 

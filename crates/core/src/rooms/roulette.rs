@@ -60,8 +60,8 @@ fn draw(canvas: &mut dyn Surface, k: f64, seed: u64) {
     let mut prev: Option<(i32, i32)> = None;
     for i in 0..=steps {
         let th = 3.0 * std::f64::consts::TAU * (i as f64 / steps as f64);
-        let x = r_sum * th.cos() - d * ((r_sum / r) * th).cos();
-        let y = r_sum * th.sin() - d * ((r_sum / r) * th).sin();
+        let x = r_sum * crate::fmath::cos(th) - d * crate::fmath::cos((r_sum / r) * th);
+        let y = r_sum * crate::fmath::sin(th) - d * crate::fmath::sin((r_sum / r) * th);
         let px = (cx + scale * x).round() as i32;
         let py = (cy - scale * y).round() as i32;
         if let Some((ox, oy)) = prev {
@@ -76,8 +76,8 @@ fn draw(canvas: &mut dyn Surface, k: f64, seed: u64) {
     prev = None;
     for i in 0..=steps {
         let th = 3.0 * std::f64::consts::TAU * (i as f64 / steps as f64);
-        let x = r_diff * th.cos() + d2 * ((r_diff / r) * th).cos();
-        let y = r_diff * th.sin() - d2 * ((r_diff / r) * th).sin();
+        let x = r_diff * crate::fmath::cos(th) + d2 * crate::fmath::cos((r_diff / r) * th);
+        let y = r_diff * crate::fmath::sin(th) - d2 * crate::fmath::sin((r_diff / r) * th);
         let px = (cx + scale2 * x).round() as i32;
         let py = (cy - scale2 * y).round() as i32;
         if let Some((ox, oy)) = prev {

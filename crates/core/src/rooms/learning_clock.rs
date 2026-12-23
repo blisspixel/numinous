@@ -26,7 +26,7 @@ fn finite_pokes(pokes: &[(f64, f64)]) -> Vec<(f64, f64)> {
 
 /// Loss for task with target weight w*.
 fn loss(w: f64, target: f64) -> f64 {
-    (w - target).powi(2)
+    crate::fmath::powi(w - target, 2)
 }
 
 /// Train toward target for n steps from w0.

@@ -307,8 +307,8 @@ mod tests {
             let path = evolved(model, duration, steps);
             let [x0, v0] = model.initial;
             let expected = [
-                x0 * duration.cos() + v0 * duration.sin(),
-                -x0 * duration.sin() + v0 * duration.cos(),
+                x0 * crate::fmath::cos(duration) + v0 * crate::fmath::sin(duration),
+                -x0 * crate::fmath::sin(duration) + v0 * crate::fmath::cos(duration),
             ];
             assert!(distance(*path.last().unwrap(), expected) < 1e-8);
             for state in path {

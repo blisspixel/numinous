@@ -101,7 +101,7 @@ fn draw(canvas: &mut dyn Surface, n: u64, seed: u64) {
         }
     }
     // Density trend of twin count.
-    let dens = twins as f64 / (n as f64).ln().max(1.0);
+    let dens = twins as f64 / crate::fmath::ln(n as f64).max(1.0);
     let hy = ((1.0 - dens * 0.15) * height.saturating_sub(1) as f64)
         .round()
         .clamp(0.0, height.saturating_sub(1) as f64) as i32;

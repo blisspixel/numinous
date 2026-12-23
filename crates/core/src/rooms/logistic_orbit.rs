@@ -216,11 +216,11 @@ mod tests {
         // double each step on average, so 32 legs keep the drawn orbit within
         // about 1e-6 of the true one, far below a pixel.
         for x0 in [0.2_f64, 0.35, 0.1234, 0.77] {
-            let theta = x0.sqrt().asin();
+            let theta = crate::fmath::asin(x0.sqrt());
             let mut x: f64 = x0;
             for n in 1..=LEGS {
                 x = 4.0 * x * (1.0 - x);
-                let exact = (theta * 2f64.powi(n as i32)).sin().powi(2);
+                let exact = crate::fmath::powi(crate::fmath::sin(theta * crate::fmath::powi(2f64, n as i32)), 2);
                 assert!((x - exact).abs() < 1e-4, "seed {x0} leg {n}: {x} vs {exact}");
             }
         }

@@ -20,7 +20,7 @@ const WAVE_SCALE_STEPS: [i32; 5] = [0, 2, 4, 7, 9];
 
 fn stereo_gains(pan: f32) -> (f32, f32) {
     let angle = (pan.clamp(-1.0, 1.0) + 1.0) * FRAC_PI_4;
-    (angle.cos(), angle.sin())
+    (crate::fmath::cos_f32(angle), crate::fmath::sin_f32(angle))
 }
 
 struct Tone {
@@ -46,9 +46,9 @@ fn add_tone(samples: &mut [f32], sample_rate: u32, tone: Tone) {
         let seconds = frame as f32 / rate;
         let progress = seconds / tone.duration;
         let attack = (seconds / 0.003).clamp(0.0, 1.0);
-        let envelope = attack * (1.0 - progress).max(0.0).powi(tone.decay_power);
+        let envelope = attack * crate::fmath::powi_f32((1.0 - progress).max(0.0), tone.decay_power);
         let phase = TAU * tone.frequency * seconds;
-        let timbre = phase.sin().mul_add(0.78, (phase * 2.01).sin() * 0.22);
+        let timbre = crate::fmath::sin_f32(phase).mul_add(0.78, crate::fmath::sin_f32(phase * 2.01) * 0.22);
         let sample = timbre * tone.amplitude * envelope;
         stereo[0] += sample * left_gain;
         stereo[1] += sample * right_gain;

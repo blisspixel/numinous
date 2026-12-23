@@ -7771,7 +7771,7 @@ fn listen_and_sing_receipts_are_digest_stable_and_exclude_wav_bytes() {
         .expect("notes")
     {
         let frequency = note["frequency_hz"].as_f64().expect("frequency");
-        let semitones = (12.0 * (frequency / 220.0).log2()).round() as i32;
+        let semitones = (12.0 * numinous_core::fmath::log2(frequency / 220.0)).round() as i32;
         assert!(allowed.contains(&semitones.rem_euclid(12)) || semitones == 24);
     }
 }

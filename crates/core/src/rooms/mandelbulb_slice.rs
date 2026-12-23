@@ -45,14 +45,14 @@ fn escape(cx: f64, cy: f64, cz: f64) -> u32 {
             return i;
         }
         // Spherical: r^n, theta*n, phi*n
-        let theta = (y.hypot(x)).atan2(z);
-        let phi = y.atan2(x);
-        let rn = r.powf(POWER);
+        let theta = crate::fmath::atan2(crate::fmath::hypot(y, x), z);
+        let phi = crate::fmath::atan2(y, x);
+        let rn = crate::fmath::powf(r, POWER);
         let nt = theta * POWER;
         let np = phi * POWER;
-        x = rn * nt.sin() * np.cos() + cx;
-        y = rn * nt.sin() * np.sin() + cy;
-        z = rn * nt.cos() + cz;
+        x = rn * crate::fmath::sin(nt) * crate::fmath::cos(np) + cx;
+        y = rn * crate::fmath::sin(nt) * crate::fmath::sin(np) + cy;
+        z = rn * crate::fmath::cos(nt) + cz;
     }
     MAX_ITER
 }

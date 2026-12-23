@@ -52,7 +52,7 @@ fn coupling(t: f64, hand: Option<(f64, f64)>, seed: u64) -> f64 {
     if let Some((x, _)) = hand {
         x * 0.5 + s
     } else {
-        let breath = (1.0 - (std::f64::consts::TAU * phase_unit(t)).cos()) / 2.0;
+        let breath = (1.0 - crate::fmath::cos(std::f64::consts::TAU * phase_unit(t))) / 2.0;
         breath * AMBIENT_PEAK + s
     }
 }
@@ -75,7 +75,7 @@ fn step([x, y]: [f64; 2], eps: f64) -> [f64; 2] {
 /// orbit multiplies a small gap `x - y` by the same `2 (1 - 2 eps)` each step.
 /// Negative means the diagonal attracts. It crosses zero at `eps = 1/4`.
 fn transverse_exponent(eps: f64) -> f64 {
-    std::f64::consts::LN_2 + (1.0 - 2.0 * eps).abs().ln()
+    std::f64::consts::LN_2 + crate::fmath::ln((1.0 - 2.0 * eps).abs())
 }
 
 /// Whether the pair locks, from the sign of the exact exponent.
@@ -132,12 +132,12 @@ fn draw(canvas: &mut dyn Surface, eps: f64, seed: u64) {
     if busiest == 0 {
         return;
     }
-    let top = f64::from(busiest).ln_1p();
+    let top = crate::fmath::ln_1p(f64::from(busiest));
     for (cell, &count) in counts.iter().enumerate() {
         if count == 0 {
             continue;
         }
-        let level = f64::from(count).ln_1p() / top;
+        let level = crate::fmath::ln_1p(f64::from(count)) / top;
         let mark = RAMP[((level * RAMP.len() as f64) as usize).min(RAMP.len() - 1)];
         canvas.plot((cell % width) as i32, (cell / width) as i32, mark);
     }
@@ -310,7 +310,7 @@ mod tests {
                     base = step(base, eps);
                     moved = step(moved, eps);
                 }
-                rates.push((gap(moved, base).abs() / first).ln() / f64::from(STEPS));
+                rates.push(crate::fmath::ln(gap(moved, base).abs() / first) / f64::from(STEPS));
             }
             let mean = rates.iter().sum::<f64>() / rates.len() as f64;
             let predicted = transverse_exponent(eps);

@@ -38,7 +38,7 @@ fn angle(t: f64, hand: Option<(f64, f64)>, seed: u64) -> f64 {
 
 fn malus_intensity(theta: f64) -> f64 {
     if theta.is_finite() {
-        theta.cos().powi(2).clamp(0.0, 1.0)
+        crate::fmath::powi(crate::fmath::cos(theta), 2).clamp(0.0, 1.0)
     } else {
         0.0
     }
@@ -87,8 +87,8 @@ fn draw(canvas: &mut dyn Surface, theta: f64, seed: u64) {
         '|',
     );
     // rotatable
-    let dx = len * theta.sin();
-    let dy = len * theta.cos();
+    let dx = len * crate::fmath::sin(theta);
+    let dy = len * crate::fmath::cos(theta);
     canvas.line(
         (cx - dx).round() as i32,
         (cy - dy).round() as i32,

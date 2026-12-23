@@ -61,10 +61,10 @@ fn draw(canvas: &mut dyn Surface, m: f64, seed: u64) {
         let mut found = None;
         for j in 1..120 {
             let r = j as f64 * 0.03;
-            let x = r * th.cos();
-            let y = r * th.sin();
-            let d1 = ((x + f).powi(2) + y * y).sqrt();
-            let d2 = ((x - f).powi(2) + y * y).sqrt();
+            let x = r * crate::fmath::cos(th);
+            let y = r * crate::fmath::sin(th);
+            let d1 = (crate::fmath::powi(x + f, 2) + y * y).sqrt();
+            let d2 = (crate::fmath::powi(x - f, 2) + y * y).sqrt();
             if (m * d1 + d2 - k).abs() < 0.05 {
                 found = Some((x, y));
                 break;

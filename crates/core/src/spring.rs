@@ -147,7 +147,7 @@ impl Spring {
             return;
         }
         let omega = self.omega;
-        let decay = (-omega * seconds).exp();
+        let decay = crate::fmath::exp(-omega * seconds);
         let toward = self.velocity + omega * self.offset;
         let offset = (self.offset + toward * seconds) * decay;
         let velocity = (self.velocity - omega * toward * seconds) * decay;
@@ -233,7 +233,7 @@ mod tests {
                 eased.advance(dt);
             }
             let t: f64 = 0.1;
-            let expected = -(1.0 + OMEGA * t) * (-OMEGA * t).exp();
+            let expected = -(1.0 + OMEGA * t) * crate::fmath::exp(-OMEGA * t);
             assert!(
                 (eased.offset() - expected).abs() < 1e-11,
                 "{steps} steps of {dt}: {} against {expected}",

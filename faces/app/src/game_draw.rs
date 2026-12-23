@@ -600,8 +600,8 @@ pub fn draw_arcade(
                 if !(0.9..=5.4).contains(&a) {
                     continue;
                 }
-                let px = center_x + (f64::from(r) * a.cos()) as i32;
-                let py = center_y + (f64::from(r) * a.sin()) as i32;
+                let px = center_x + (f64::from(r) * numinous_core::fmath::cos(a)) as i32;
+                let py = center_y + (f64::from(r) * numinous_core::fmath::sin(a)) as i32;
                 raster.plot(px, py, '#');
                 raster.plot(px + 1, py, '#');
             }

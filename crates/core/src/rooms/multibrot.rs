@@ -33,7 +33,7 @@ fn params(t: f64, hand: Option<(f64, f64)>) -> (f64, f64) {
         (2.0 + x * 6.0, 0.6 + y * 1.8)
     } else {
         // Smooth reversible sweep across budding lobes near classic z^2..z^2.75 at steady zoom.
-        let u = 0.5 * (1.0 - (TAU * phase_unit(t)).cos());
+        let u = 0.5 * (1.0 - crate::fmath::cos(TAU * phase_unit(t)));
         (2.0 + u * 0.75, 1.28)
     }
 }
@@ -47,11 +47,11 @@ fn escape(cx: f64, cy: f64, power: f64) -> u32 {
             return i;
         }
         let r = r2.sqrt();
-        let theta = zy.atan2(zx);
-        let rn = r.powf(power);
+        let theta = crate::fmath::atan2(zy, zx);
+        let rn = crate::fmath::powf(r, power);
         let nt = theta * power;
-        zx = rn * nt.cos() + cx;
-        zy = rn * nt.sin() + cy;
+        zx = rn * crate::fmath::cos(nt) + cx;
+        zy = rn * crate::fmath::sin(nt) + cy;
     }
     MAX_ITER
 }

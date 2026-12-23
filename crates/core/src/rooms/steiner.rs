@@ -46,7 +46,7 @@ fn draw_circle(
     let mut prev: Option<(i32, i32)> = None;
     for s in 0..=steps {
         let a = TAU * s as f64 / steps as f64;
-        let p = to_px(cx + r * a.cos(), cy + r * a.sin());
+        let p = to_px(cx + r * crate::fmath::cos(a), cy + r * crate::fmath::sin(a));
         if let Some(o) = prev {
             canvas.line(o.0, o.1, p.0, p.1, ch);
         }
@@ -77,8 +77,8 @@ fn draw(canvas: &mut dyn Surface, n: usize, rot: f64, seed: u64) {
     let orbit = r_in + r;
     for i in 0..n {
         let a = rot + TAU * i as f64 / n as f64;
-        let cx = ox + orbit * a.cos();
-        let cy = oy + orbit * a.sin();
+        let cx = ox + orbit * crate::fmath::cos(a);
+        let cy = oy + orbit * crate::fmath::sin(a);
         draw_circle(canvas, cx, cy, r, '*', width, height);
     }
 }
@@ -138,7 +138,7 @@ impl Room for Steiner {
         let n = 6 + (phase_unit(t) * 6.0) as usize;
         let rot = hands
             .last()
-            .map(|&(x, y)| (y - 0.5).atan2(x - 0.5))
+            .map(|&(x, y)| crate::fmath::atan2(y - 0.5, x - 0.5))
             .unwrap_or(0.0);
         draw(canvas, n, rot, self.seed);
         if let Some(&(x, y)) = hands.last() {
@@ -161,7 +161,7 @@ impl Room for Steiner {
         let n = 6 + (phase_unit(t) * 6.0) as usize;
         let rot = hands
             .last()
-            .map(|&(x, y)| (y - 0.5).atan2(x - 0.5))
+            .map(|&(x, y)| crate::fmath::atan2(y - 0.5, x - 0.5))
             .unwrap_or(0.0);
         Some(format!(
             "SPIN rot={:.0}deg  n={n}  CLOSED",

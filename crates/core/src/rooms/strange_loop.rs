@@ -45,31 +45,31 @@ fn cdiv(numer: (f64, f64), denom: (f64, f64)) -> (f64, f64) {
 }
 
 fn cabs(value: (f64, f64)) -> f64 {
-    value.0.hypot(value.1)
+    crate::fmath::hypot(value.0, value.1)
 }
 
 fn cexp(value: (f64, f64)) -> (f64, f64) {
-    let radius = value.0.exp();
-    (radius * value.1.cos(), radius * value.1.sin())
+    let radius = crate::fmath::exp(value.0);
+    (radius * crate::fmath::cos(value.1), radius * crate::fmath::sin(value.1))
 }
 
 /// `beta = 2 pi i / (2 pi i - ln(1/256))`.
 fn beta() -> (f64, f64) {
-    let period = DROSTE_SCALE.ln();
+    let period = crate::fmath::ln(DROSTE_SCALE);
     let two_pi = std::f64::consts::TAU;
     cdiv((0.0, two_pi), (period, two_pi))
 }
 
 /// The multiplier of the inner copy: `(1/256)^beta`.
 fn inner_copy() -> (f64, f64) {
-    let period = DROSTE_SCALE.ln();
+    let period = crate::fmath::ln(DROSTE_SCALE);
     cexp((-period * beta().0, -period * beta().1))
 }
 
 /// Clockwise degrees of one bent period. Page 446's 157.6255960832....
 fn turn_degrees() -> f64 {
     let copy = inner_copy();
-    -copy.1.atan2(copy.0).to_degrees()
+    -crate::fmath::atan2(copy.1, copy.0).to_degrees()
 }
 
 /// How many times smaller that inner copy is. The paper's factor of about 22.58.
@@ -120,19 +120,19 @@ fn scene_at(t: f64, inputs: &[RoomInput]) -> Scene {
 /// Log-polar sample after the zoom. The bent branch divides by `beta` first,
 /// so one period subtracts exactly `ln(256)` and the frame repeats.
 fn sample_log(dx: f64, dy: f64, scene: &Scene, origin: f64) -> Option<(f64, f64)> {
-    let radius = dx.hypot(dy);
+    let radius = crate::fmath::hypot(dx, dy);
     if radius < 1e-8 {
         return None;
     }
-    let rho = radius.ln();
-    let theta = dy.atan2(dx) + origin;
+    let rho = crate::fmath::ln(radius);
+    let theta = crate::fmath::atan2(dy, dx) + origin;
     let (rho, theta) = if scene.bend {
         cdiv((rho, theta), beta())
     } else {
-        (rho - scene.t * zoom_factor().ln(), theta)
+        (rho - scene.t * crate::fmath::ln(zoom_factor()), theta)
     };
     let rho = if scene.bend {
-        rho - scene.t * DROSTE_SCALE.ln()
+        rho - scene.t * crate::fmath::ln(DROSTE_SCALE)
     } else {
         rho
     };
@@ -143,7 +143,7 @@ fn mark_of(dx: f64, dy: f64, scene: &Scene, origin: f64) -> char {
     let Some((rho, theta)) = sample_log(dx, dy, scene, origin) else {
         return ' ';
     };
-    let period = DROSTE_SCALE.ln();
+    let period = crate::fmath::ln(DROSTE_SCALE);
     let u = (rho / period).rem_euclid(1.0);
     let v = (theta / std::f64::consts::TAU).rem_euclid(1.0);
     let frame = u < 0.07 || u > 0.93 || v < 0.07 || v > 0.93;
@@ -198,7 +198,7 @@ fn slot_name(slot: usize) -> &'static str {
 }
 
 fn readout(scene: &Scene) -> String {
-    let scale = zoom_factor().powf(scene.t);
+    let scale = crate::fmath::powf(zoom_factor(), scene.t);
     let turn = if scene.bend {
         turn_degrees() * scene.t
     } else {

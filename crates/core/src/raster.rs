@@ -28,9 +28,9 @@ fn scale(color: [u8; 3], factor: f32) -> [u8; 3] {
 
 /// Convert linear sRGB (`[0, 1]`) to OKLab `(L, a, b)` (Ottosson 2020).
 fn linear_srgb_to_oklab(r: f64, g: f64, b: f64) -> (f64, f64, f64) {
-    let l = (0.412_221_470_8 * r + 0.536_332_536_3 * g + 0.051_445_992_9 * b).cbrt();
-    let m = (0.211_903_498_2 * r + 0.680_699_545_1 * g + 0.107_396_956_6 * b).cbrt();
-    let s = (0.088_302_461_9 * r + 0.281_718_837_6 * g + 0.629_978_700_5 * b).cbrt();
+    let l = crate::fmath::cbrt(0.412_221_470_8 * r + 0.536_332_536_3 * g + 0.051_445_992_9 * b);
+    let m = crate::fmath::cbrt(0.211_903_498_2 * r + 0.680_699_545_1 * g + 0.107_396_956_6 * b);
+    let s = crate::fmath::cbrt(0.088_302_461_9 * r + 0.281_718_837_6 * g + 0.629_978_700_5 * b);
     (
         0.210_454_255_3 * l + 0.793_617_785_0 * m - 0.004_072_046_8 * s,
         1.977_998_495_1 * l - 2.428_592_205_0 * m + 0.450_593_709_9 * s,
@@ -40,9 +40,9 @@ fn linear_srgb_to_oklab(r: f64, g: f64, b: f64) -> (f64, f64, f64) {
 
 /// Convert OKLab `(L, a, b)` to linear sRGB.
 fn oklab_to_linear_srgb(l_lab: f64, a_lab: f64, b_lab: f64) -> (f64, f64, f64) {
-    let l = (l_lab + 0.396_337_777_4 * a_lab + 0.215_803_757_3 * b_lab).powi(3);
-    let m = (l_lab - 0.105_561_345_8 * a_lab - 0.063_854_172_8 * b_lab).powi(3);
-    let s = (l_lab - 0.089_484_177_5 * a_lab - 1.291_485_548_0 * b_lab).powi(3);
+    let l = crate::fmath::powi(l_lab + 0.396_337_777_4 * a_lab + 0.215_803_757_3 * b_lab, 3);
+    let m = crate::fmath::powi(l_lab - 0.105_561_345_8 * a_lab - 0.063_854_172_8 * b_lab, 3);
+    let s = crate::fmath::powi(l_lab - 0.089_484_177_5 * a_lab - 1.291_485_548_0 * b_lab, 3);
     (
         4.076_741_662_1 * l - 3.307_711_591_3 * m + 0.230_969_929_2 * s,
         -1.268_438_004_6 * l + 2.609_757_401_1 * m - 0.341_319_396_5 * s,
@@ -55,7 +55,7 @@ fn linear_to_srgb_u8(linear: f64) -> u8 {
     let encoded = if clamped <= 0.003_130_8 {
         12.92 * clamped
     } else {
-        1.055 * clamped.powf(1.0 / 2.4) - 0.055
+        1.055 * crate::fmath::powf(clamped, 1.0 / 2.4) - 0.055
     };
     (encoded * 255.0).round().clamp(0.0, 255.0) as u8
 }

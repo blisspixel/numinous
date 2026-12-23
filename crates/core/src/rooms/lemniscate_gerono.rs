@@ -54,8 +54,8 @@ fn draw(canvas: &mut dyn Surface, a: f64, seed: u64) {
     let mut prev: Option<(i32, i32)> = None;
     for i in 0..=steps {
         let th = rot + std::f64::consts::TAU * (i as f64 / steps as f64);
-        let x = rad * th.cos();
-        let y = rad * th.sin() * th.cos();
+        let x = rad * crate::fmath::cos(th);
+        let y = rad * crate::fmath::sin(th) * crate::fmath::cos(th);
         let px = (cx + x).round() as i32;
         let py = (cy - y * 0.9).round() as i32;
         if let Some((ox, oy)) = prev {

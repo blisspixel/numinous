@@ -338,8 +338,8 @@ impl ListenDisplayState {
         let reticle_r = (h / 8).max(4) as f64;
         for step in 0..48 {
             let angle = TAU * step as f64 / 48.0;
-            let rx = (w as f64 * 0.5 + reticle_r * angle.cos()).round() as i32;
-            let ry = (mid_y as f64 + reticle_r * angle.sin()).round() as i32;
+            let rx = (w as f64 * 0.5 + reticle_r * crate::fmath::cos(angle)).round() as i32;
+            let ry = (mid_y as f64 + reticle_r * crate::fmath::sin(angle)).round() as i32;
             raster.plot(rx, ry, '.');
         }
 
@@ -365,12 +365,12 @@ impl ListenDisplayState {
                 };
                 // Scale gently by smoothed energy so sudden clicks cannot strobe.
                 let env = (0.35 + 0.65 * f64::from(mean_energy)).min(1.0);
-                let window = (u * std::f64::consts::PI).sin().powf(0.45);
+                let window = crate::fmath::powf(crate::fmath::sin(u * std::f64::consts::PI), 0.45);
                 let main = finite * env * window;
                 let ghost = self.harmonic_sample(u, 0.5) * window * 0.6;
                 (main, ghost)
             } else {
-                let window = (u * std::f64::consts::PI).sin().powf(0.5);
+                let window = crate::fmath::powf(crate::fmath::sin(u * std::f64::consts::PI), 0.5);
                 let main = self.harmonic_sample(u, 1.0) * window;
                 let ghost = self.harmonic_sample(u, 0.5) * window * 0.55;
                 (main, ghost)
@@ -398,12 +398,14 @@ impl ListenDisplayState {
         for (band, &level) in self.smoothed.iter().enumerate() {
             let freq = (band as f64 + 1.0) * 1.5;
             let amp = f64::from(level);
-            sum +=
-                amp * (TAU * freq * u + self.phase * phase_scale * (1.0 + 0.2 * band as f64)).sin();
+            sum += amp
+                * crate::fmath::sin(
+                    TAU * freq * u + self.phase * phase_scale * (1.0 + 0.2 * band as f64),
+                );
             weight += 1.0;
         }
         // Calm subtle idle wave when silent so the scope still looks finished.
-        let idle = 0.04 * (TAU * 2.0 * u + self.phase * 0.25).sin();
+        let idle = 0.04 * crate::fmath::sin(TAU * 2.0 * u + self.phase * 0.25);
         (sum / (weight * 0.55) + idle).clamp(-1.0, 1.0)
     }
 
@@ -432,17 +434,18 @@ impl ListenDisplayState {
             while x < w {
                 let nx = (x as f64 - cx) / scale;
                 let r = (nx * nx + ny * ny).sqrt();
-                let theta = ny.atan2(nx);
+                let theta = crate::fmath::atan2(ny, nx);
 
-                let radial = (r * (6.0 + 3.0 * bass) - phase * 1.4).cos();
-                let angular = (theta * 3.0 + r * 3.5 + phase * 0.7).cos();
-                let lattice = (nx * 5.0 + phase * 0.5).cos() * (ny * 5.0 - phase * 0.5).cos();
+                let radial = crate::fmath::cos(r * (6.0 + 3.0 * bass) - phase * 1.4);
+                let angular = crate::fmath::cos(theta * 3.0 + r * 3.5 + phase * 0.7);
+                let lattice = crate::fmath::cos(nx * 5.0 + phase * 0.5)
+                    * crate::fmath::cos(ny * 5.0 - phase * 0.5);
 
                 let field = 0.45 * radial * (0.35 + 0.65 * bass)
                     + 0.35 * angular * (0.25 + 0.75 * mid)
                     + 0.20 * lattice * (0.20 + 0.80 * treble);
                 // Soft radial vignette holds a calm centered jewel in silence or sound.
-                let envelope = (-0.55 * r * r).exp();
+                let envelope = crate::fmath::exp(-0.55 * r * r);
                 let density =
                     ((field * 0.5 + 0.5) * envelope * (0.42 + 0.58 * mean)).clamp(0.0, 1.0);
 
@@ -580,7 +583,7 @@ mod tests {
                     let wave: Vec<f32> = (0..64)
                         .map(|i| {
                             if (frame / 3).is_multiple_of(2) {
-                                ((i as f32 * 0.25).sin()).clamp(-1.0, 1.0)
+                                (crate::fmath::sin_f32(i as f32 * 0.25)).clamp(-1.0, 1.0)
                             } else {
                                 0.0
                             }

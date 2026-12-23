@@ -42,8 +42,8 @@ fn draw(canvas: &mut dyn Surface, n: usize, seed: u64) {
     // boundary circle
     for i in 0..128 {
         let th = std::f64::consts::TAU * (i as f64 / 128.0);
-        let px = (cx + rad * th.cos()).round() as i32;
-        let py = (cy - rad * th.sin()).round() as i32;
+        let px = (cx + rad * crate::fmath::cos(th)).round() as i32;
+        let py = (cy - rad * crate::fmath::sin(th)).round() as i32;
         canvas.plot(px, py, '#');
     }
     let rot = if seed == 0 {
@@ -56,10 +56,10 @@ fn draw(canvas: &mut dyn Surface, n: usize, seed: u64) {
     for k in 0..n {
         let th = rot + std::f64::consts::TAU * (k as f64 / n as f64);
         // diameter geodesic
-        let x0 = (cx + rad * th.cos()).round() as i32;
-        let y0 = (cy - rad * th.sin()).round() as i32;
-        let x1 = (cx - rad * th.cos()).round() as i32;
-        let y1 = (cy + rad * th.sin()).round() as i32;
+        let x0 = (cx + rad * crate::fmath::cos(th)).round() as i32;
+        let y0 = (cy - rad * crate::fmath::sin(th)).round() as i32;
+        let x1 = (cx - rad * crate::fmath::cos(th)).round() as i32;
+        let y1 = (cy + rad * crate::fmath::sin(th)).round() as i32;
         canvas.line(x0, y0, x1, y1, if k % 2 == 0 { '*' } else { '+' });
     }
     // concentric Euclidean circles (not geodesics, but show conformal shells)
@@ -67,8 +67,8 @@ fn draw(canvas: &mut dyn Surface, n: usize, seed: u64) {
         let r = rad * (ring as f64 / 5.0);
         for i in 0..64 {
             let th = std::f64::consts::TAU * (i as f64 / 64.0) + rot * 0.3;
-            let px = (cx + r * th.cos()).round() as i32;
-            let py = (cy - r * th.sin()).round() as i32;
+            let px = (cx + r * crate::fmath::cos(th)).round() as i32;
+            let py = (cy - r * crate::fmath::sin(th)).round() as i32;
             canvas.plot(px, py, '.');
         }
     }
@@ -82,9 +82,9 @@ fn draw(canvas: &mut dyn Surface, n: usize, seed: u64) {
             let u = s as f64 / 40.0;
             let th = a + (b - a) * u;
             // Push inward with a bulge factor so chord bows as hyperbolic arc
-            let bulge = 0.55 + 0.35 * (std::f64::consts::PI * u).sin();
-            let px = (cx + rad * bulge * th.cos()).round() as i32;
-            let py = (cy - rad * bulge * th.sin()).round() as i32;
+            let bulge = 0.55 + 0.35 * crate::fmath::sin(std::f64::consts::PI * u);
+            let px = (cx + rad * bulge * crate::fmath::cos(th)).round() as i32;
+            let py = (cy - rad * bulge * crate::fmath::sin(th)).round() as i32;
             if let Some((ox, oy)) = prev {
                 canvas.line(ox, oy, px, py, '+');
             }

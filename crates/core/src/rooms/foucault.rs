@@ -53,15 +53,15 @@ fn draw(canvas: &mut dyn Surface, lat: f64, t: f64, seed: u64) {
         } else {
             (seed % 4) as f64 * 0.03
         };
-    let precess = omega * lat.sin() * (2.0 + phase_unit(t) * 8.0);
+    let precess = omega * crate::fmath::sin(lat) * (2.0 + phase_unit(t) * 8.0);
     let swing_n = 28;
     let mut prev: Option<(i32, i32)> = None;
     for i in 0..=swing_n * 12 {
         let u = i as f64 / (swing_n * 12) as f64;
-        let swing = (u * swing_n as f64 * std::f64::consts::PI).sin();
+        let swing = crate::fmath::sin(u * swing_n as f64 * std::f64::consts::PI);
         let ang = precess * u;
-        let x = amp * swing * ang.cos();
-        let y = amp * swing * ang.sin() * 0.55;
+        let x = amp * swing * crate::fmath::cos(ang);
+        let y = amp * swing * crate::fmath::sin(ang) * 0.55;
         let px = (cx + x).round() as i32;
         let py = (cy - y).round() as i32;
         if let Some((ox, oy)) = prev {
@@ -138,7 +138,7 @@ impl Room for Foucault {
         let lat = latitude(t, hands.last().copied(), self.seed);
         let deg = lat.to_degrees();
         // Precession period: T_earth / sin(lat); sidereal day ~ 0.997 d.
-        let sin_l = lat.sin().abs().max(1e-6);
+        let sin_l = crate::fmath::sin(lat).abs().max(1e-6);
         let hours = 23.934 / sin_l;
         Some(format!("lat={deg:.0}  T~{hours:.1}h  precess"))
     }

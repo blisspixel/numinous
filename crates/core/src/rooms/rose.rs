@@ -61,9 +61,9 @@ fn draw(canvas: &mut dyn Surface, k: f64, show: f64, seed: u64) {
     let mut prev: Option<(i32, i32)> = None;
     for i in 0..=steps {
         let th = rot + std::f64::consts::TAU * 2.0 * (i as f64 / steps as f64);
-        let r = (k * th).cos().abs();
-        let px = (cx + rad * r * th.cos()).round() as i32;
-        let py = (cy - rad * r * th.sin()).round() as i32;
+        let r = crate::fmath::cos(k * th).abs();
+        let px = (cx + rad * r * crate::fmath::cos(th)).round() as i32;
+        let py = (cy - rad * r * crate::fmath::sin(th)).round() as i32;
         if let Some((ox, oy)) = prev {
             canvas.line(ox, oy, px, py, '.');
         }
@@ -73,9 +73,9 @@ fn draw(canvas: &mut dyn Surface, k: f64, show: f64, seed: u64) {
     prev = None;
     for i in 0..=drawn {
         let th = rot + std::f64::consts::TAU * 2.0 * (i as f64 / steps as f64);
-        let r = (k * th).cos().abs();
-        let px = (cx + rad * r * th.cos()).round() as i32;
-        let py = (cy - rad * r * th.sin()).round() as i32;
+        let r = crate::fmath::cos(k * th).abs();
+        let px = (cx + rad * r * crate::fmath::cos(th)).round() as i32;
+        let py = (cy - rad * r * crate::fmath::sin(th)).round() as i32;
         if let Some((ox, oy)) = prev {
             canvas.line(ox, oy, px, py, stroke);
             canvas.line(ox, oy + 1, px, py + 1, '*');
@@ -83,9 +83,9 @@ fn draw(canvas: &mut dyn Surface, k: f64, show: f64, seed: u64) {
         prev = Some((px, py));
     }
     let pen_th = rot + show * std::f64::consts::TAU * 2.0;
-    let pen_r = (k * pen_th).cos().abs();
-    let pen_x = (cx + rad * pen_r * pen_th.cos()).round() as i32;
-    let pen_y = (cy - rad * pen_r * pen_th.sin()).round() as i32;
+    let pen_r = crate::fmath::cos(k * pen_th).abs();
+    let pen_x = (cx + rad * pen_r * crate::fmath::cos(pen_th)).round() as i32;
+    let pen_y = (cy - rad * pen_r * crate::fmath::sin(pen_th)).round() as i32;
     for dy in -2..=2 {
         for dx in -2..=2 {
             if dx * dx + dy * dy <= 5 {

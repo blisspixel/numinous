@@ -221,7 +221,7 @@ fn draw_edges(
         let along = step as f64 / steps as f64;
         let turned = twist * TAU * along;
         let x = (wall + span * along).round() as i32;
-        let offset = half * turned.cos();
+        let offset = half * crate::fmath::cos(turned);
         let top = (cy - offset).round() as i32;
         let bottom = (cy + offset).round() as i32;
         if let Some((previous_x, previous_top, previous_bottom)) = previous {
@@ -281,16 +281,16 @@ fn draw_belt(canvas: &mut dyn Surface, belt: Belt) {
     let ring = ((stone_r * 8.0) as usize).max(24);
     for step in 0..ring {
         let angle = TAU * step as f64 / ring as f64;
-        let x = (stone_x + stone_r * angle.cos()).round() as i32;
-        let y = (cy + stone_r * angle.sin() * aspect).round() as i32;
+        let x = (stone_x + stone_r * crate::fmath::cos(angle)).round() as i32;
+        let y = (cy + stone_r * crate::fmath::sin(angle) * aspect).round() as i32;
         canvas.plot(x, y, 'O');
     }
     let facing = belt.turns * TAU;
     canvas.line(
         stone_x.round() as i32,
         cy.round() as i32,
-        (stone_x + stone_r * facing.cos()).round() as i32,
-        (cy + stone_r * facing.sin() * aspect).round() as i32,
+        (stone_x + stone_r * crate::fmath::cos(facing)).round() as i32,
+        (cy + stone_r * crate::fmath::sin(facing) * aspect).round() as i32,
         '#',
     );
 }

@@ -54,12 +54,12 @@ fn great_circle_point(theta: f64, tilt: f64, yaw: f64) -> (f64, f64, f64) {
         0.0
     };
     let yaw = if yaw.is_finite() { yaw } else { 0.0 };
-    let x = tilt.cos() * theta.cos();
-    let y = theta.sin();
-    let z = -tilt.sin() * theta.cos();
+    let x = crate::fmath::cos(tilt) * crate::fmath::cos(theta);
+    let y = crate::fmath::sin(theta);
+    let z = -crate::fmath::sin(tilt) * crate::fmath::cos(theta);
     (
-        x * yaw.cos() - y * yaw.sin(),
-        x * yaw.sin() + y * yaw.cos(),
+        x * crate::fmath::cos(yaw) - y * crate::fmath::sin(yaw),
+        x * crate::fmath::sin(yaw) + y * crate::fmath::cos(yaw),
         z,
     )
 }
@@ -76,8 +76,8 @@ fn draw(canvas: &mut dyn Surface, alpha: f64, seed: u64) {
     let mut prev: Option<(i32, i32)> = None;
     for i in 0..=64 {
         let th = 2.0 * std::f64::consts::PI * (i as f64 / 64.0);
-        let px = (cx + r * th.cos()).round() as i32;
-        let py = (cy - r * th.sin() * 0.55).round() as i32;
+        let px = (cx + r * crate::fmath::cos(th)).round() as i32;
+        let py = (cy - r * crate::fmath::sin(th) * 0.55).round() as i32;
         if let Some((ox, oy)) = prev {
             canvas.line(ox, oy, px, py, '.');
         }
@@ -87,7 +87,7 @@ fn draw(canvas: &mut dyn Surface, alpha: f64, seed: u64) {
     prev = None;
     for i in 0..=48 {
         let th = 2.0 * std::f64::consts::PI * (i as f64 / 48.0);
-        let px = (cx + r * th.cos()).round() as i32;
+        let px = (cx + r * crate::fmath::cos(th)).round() as i32;
         let py = cy.round() as i32;
         if let Some((ox, oy)) = prev {
             canvas.line(ox, oy, px, py, '.');

@@ -56,8 +56,8 @@ fn draw(canvas: &mut dyn Surface, w: f64, seed: u64) {
         (-side * 0.5, side / (2.0 * sqrt3)),
         (side * 0.5, side / (2.0 * sqrt3)),
     ];
-    let cos_r = rot.cos();
-    let sin_r = rot.sin();
+    let cos_r = crate::fmath::cos(rot);
+    let sin_r = crate::fmath::sin(rot);
     let v: [(f64, f64); 3] = std::array::from_fn(|i| {
         let (x, y) = verts[i];
         (x * cos_r - y * sin_r, x * sin_r + y * cos_r)
@@ -68,8 +68,8 @@ fn draw(canvas: &mut dyn Surface, w: f64, seed: u64) {
         let (ox, oy) = v[center_i];
         let a = v[(center_i + 1) % 3];
         let b = v[(center_i + 2) % 3];
-        let ang0 = (a.1 - oy).atan2(a.0 - ox);
-        let mut ang1 = (b.1 - oy).atan2(b.0 - ox);
+        let ang0 = crate::fmath::atan2(a.1 - oy, a.0 - ox);
+        let mut ang1 = crate::fmath::atan2(b.1 - oy, b.0 - ox);
         // Shortest 60-degree sweep.
         let mut d = ang1 - ang0;
         while d > std::f64::consts::PI {
@@ -99,8 +99,8 @@ fn draw(canvas: &mut dyn Surface, w: f64, seed: u64) {
         for s in 0..=steps {
             let u = s as f64 / steps as f64;
             let ang = ang0 + d * u;
-            let px = (cx + ox + side * ang.cos()).round() as i32;
-            let py = (cy - (oy + side * ang.sin())).round() as i32;
+            let px = (cx + ox + side * crate::fmath::cos(ang)).round() as i32;
+            let py = (cy - (oy + side * crate::fmath::sin(ang))).round() as i32;
             if let Some((qx, qy)) = prev {
                 canvas.line(qx, qy, px, py, ch);
             }

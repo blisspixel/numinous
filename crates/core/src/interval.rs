@@ -122,7 +122,7 @@ impl Interval {
         if !(from.is_finite() && to.is_finite()) || from <= 0.0 || to <= 0.0 {
             return None;
         }
-        let signed = CENTS_PER_OCTAVE * (to / from).log2();
+        let signed = CENTS_PER_OCTAVE * crate::fmath::log2(to / from);
         let cents = signed.abs();
         let direction = if cents < f64::EPSILON {
             Direction::Level
@@ -214,7 +214,8 @@ fn nearest_whole_ratio(cents: f64) -> Option<WholeRatio> {
             if numerator * denominator > MAX_RATIO_COMPLEXITY || gcd(numerator, denominator) != 1 {
                 continue;
             }
-            let size = CENTS_PER_OCTAVE * (f64::from(numerator) / f64::from(denominator)).log2();
+            let size = CENTS_PER_OCTAVE
+                * crate::fmath::log2(f64::from(numerator) / f64::from(denominator));
             let off = within - size;
             if best.is_none_or(|(_, _, seen): (u32, u32, f64)| off.abs() < seen.abs()) {
                 best = Some((numerator, denominator, off));
@@ -268,7 +269,7 @@ mod tests {
     fn equal_tempered_steps_take_their_names_with_the_error_shown() {
         // A tempered fifth is not 3:2. The name is the nearest one; the ratio
         // is the nearest one; the cents say exactly how far apart they are.
-        let tempered = 2f64.powf(7.0 / 12.0);
+        let tempered = crate::fmath::powf(2f64, 7.0 / 12.0);
         let step = Interval::between(440.0, 440.0 * tempered).expect("finite pair");
         assert_eq!(step.name, Some("perfect fifth"));
         let ratio = step.ratio.expect("near 3:2");
@@ -283,7 +284,7 @@ mod tests {
     fn a_step_between_the_names_claims_neither() {
         // A quarter tone sits equally far from two names. Naming one would be
         // the tool deciding what the player heard.
-        let quarter = 2f64.powf(0.5 / 12.0);
+        let quarter = crate::fmath::powf(2f64, 0.5 / 12.0);
         let step = Interval::between(440.0, 440.0 * quarter).expect("finite pair");
         assert_eq!(step.name, None, "{step:?}");
         assert!((step.cents - 50.0).abs() < 0.01);
@@ -295,8 +296,8 @@ mod tests {
         // silence rather than a search result. Allow enough complexity and
         // every step finds something, which tells the player nothing.
         for semitones in [1.0, 11.0] {
-            let step =
-                Interval::between(440.0, 440.0 * 2f64.powf(semitones / 12.0)).expect("finite pair");
+            let step = Interval::between(440.0, 440.0 * crate::fmath::powf(2f64, semitones / 12.0))
+                .expect("finite pair");
             assert!(step.name.is_some(), "{step:?}");
             assert_eq!(
                 step.ratio, None,
@@ -313,7 +314,8 @@ mod tests {
         let mut sizes = 0;
         for tenth_cents in 0..40_000 {
             let cents = f64::from(tenth_cents) / 10.0;
-            let Some(step) = Interval::between(100.0, 100.0 * (cents / 1200.0).exp2()) else {
+            let Some(step) = Interval::between(100.0, 100.0 * crate::fmath::exp2(cents / 1200.0))
+            else {
                 continue;
             };
             let Some(ratio) = step.ratio else { continue };
@@ -337,7 +339,8 @@ mod tests {
         // The most useful thing measurement can say about a piano: its major
         // third sits well above the ratio it is reaching for, and the size in
         // cents is what proves it rather than a claim about taste.
-        let step = Interval::between(440.0, 440.0 * 2f64.powf(4.0 / 12.0)).expect("finite pair");
+        let step = Interval::between(440.0, 440.0 * crate::fmath::powf(2f64, 4.0 / 12.0))
+            .expect("finite pair");
         assert_eq!(step.name, Some("major third"));
         let ratio = step.ratio.expect("near 5:4");
         assert_eq!((ratio.numerator, ratio.denominator), (5, 4));

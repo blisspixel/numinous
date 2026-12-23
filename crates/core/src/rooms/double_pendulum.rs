@@ -47,15 +47,14 @@ fn finite_gesture_point(point: (f64, f64, f64)) -> bool {
 /// Time derivative for the standard equal-mass, equal-length double pendulum.
 fn derivative(s: State) -> State {
     let delta = s.t1 - s.t2;
-    let den = 3.0 - (2.0 * delta).cos();
-    let a1 = (-3.0 * G * s.t1.sin()
-        - G * (s.t1 - 2.0 * s.t2).sin()
-        - 2.0 * delta.sin() * (s.w2 * s.w2 + s.w1 * s.w1 * delta.cos()))
+    let (s1, c1) = crate::fmath::sin_cos(s.t1);
+    let (sd, cd) = crate::fmath::sin_cos(delta);
+    let den = 3.0 - crate::fmath::cos(2.0 * delta);
+    let a1 = (-3.0 * G * s1
+        - G * crate::fmath::sin(s.t1 - 2.0 * s.t2)
+        - 2.0 * sd * (s.w2 * s.w2 + s.w1 * s.w1 * cd))
         / den;
-    let a2 = (2.0
-        * delta.sin()
-        * (2.0 * s.w1 * s.w1 + 2.0 * G * s.t1.cos() + s.w2 * s.w2 * delta.cos()))
-        / den;
+    let a2 = (2.0 * sd * (2.0 * s.w1 * s.w1 + 2.0 * G * c1 + s.w2 * s.w2 * cd)) / den;
     State {
         t1: s.w1,
         t2: s.w2,
@@ -132,24 +131,26 @@ fn trace_and_state(
     for i in 0..bounded_steps {
         s = step(s);
         if i % 3 == 0 {
-            let x = s.t1.sin() + s.t2.sin();
-            let y = s.t1.cos() + s.t2.cos();
-            path.push((x, y));
+            let (s1, c1) = crate::fmath::sin_cos(s.t1);
+            let (s2, c2) = crate::fmath::sin_cos(s.t2);
+            path.push((s1 + s2, c1 + c2));
         }
     }
     (path, s)
 }
 
 fn arm_points(state: State) -> ((f64, f64), (f64, f64)) {
-    let joint = (state.t1.sin(), state.t1.cos());
-    let tip = (joint.0 + state.t2.sin(), joint.1 + state.t2.cos());
+    let (s1, c1) = crate::fmath::sin_cos(state.t1);
+    let (s2, c2) = crate::fmath::sin_cos(state.t2);
+    let joint = (s1, c1);
+    let tip = (joint.0 + s2, joint.1 + c2);
     (joint, tip)
 }
 
 fn tip_gap(main: State, shadow: State) -> f64 {
     let main_tip = arm_points(main).1;
     let shadow_tip = arm_points(shadow).1;
-    (main_tip.0 - shadow_tip.0).hypot(main_tip.1 - shadow_tip.1)
+    crate::fmath::hypot(main_tip.0 - shadow_tip.0, main_tip.1 - shadow_tip.1)
 }
 
 fn divergence_gaps<const N: usize>(
@@ -335,7 +336,7 @@ impl DoublePendulum {
         let root_hz = crate::chiptune::pitch(VOICE_ROOT_HZ, VOICE_ROOT_STEPS[root_index]);
         let bend = ((state.second - state.first).abs() / 0.6).clamp(0.0, 1.0);
         let ratio = (1.0 + bend * 0.5) as f32;
-        let speed = state.w1.hypot(state.w2) / (MAX_FLING * std::f64::consts::SQRT_2);
+        let speed = crate::fmath::hypot(state.w1, state.w2) / (MAX_FLING * std::f64::consts::SQRT_2);
         let gain = VOICE_REST_GAIN + VOICE_FLING_GAIN * speed.clamp(0.0, 1.0) as f32;
         ParametricSound::new(root_hz, ratio, gain)
             .expect("bounded pendulum gesture makes a valid voice")
@@ -620,7 +621,7 @@ mod tests {
     fn the_tip_stays_within_reach() {
         // Two unit arms: the tip can never be farther than 2 from the pivot.
         for &(x, y) in &trace(0.0, 6_000) {
-            assert!(x.hypot(y) <= 2.0 + 1e-6, "escaped: ({x}, {y})");
+            assert!(crate::fmath::hypot(x, y) <= 2.0 + 1e-6, "escaped: ({x}, {y})");
         }
     }
 
@@ -633,8 +634,8 @@ mod tests {
             w2: 0.0,
         };
         let (joint, tip) = arm_points(state);
-        assert!((joint.0.hypot(joint.1) - 1.0).abs() < 1e-12);
-        assert!(((tip.0 - joint.0).hypot(tip.1 - joint.1) - 1.0).abs() < 1e-12);
+        assert!((crate::fmath::hypot(joint.0, joint.1) - 1.0).abs() < 1e-12);
+        assert!((crate::fmath::hypot(tip.0 - joint.0, tip.1 - joint.1) - 1.0).abs() < 1e-12);
     }
 
     #[test]
@@ -642,9 +643,9 @@ mod tests {
         fn energy(state: State) -> f64 {
             state.w1 * state.w1
                 + 0.5 * state.w2 * state.w2
-                + state.w1 * state.w2 * (state.t1 - state.t2).cos()
-                - 2.0 * super::G * state.t1.cos()
-                - super::G * state.t2.cos()
+                + state.w1 * state.w2 * crate::fmath::cos(state.t1 - state.t2)
+                - 2.0 * super::G * crate::fmath::cos(state.t1)
+                - super::G * crate::fmath::cos(state.t2)
         }
 
         fn integrate(mut state: State, dt: f64, steps: usize) -> State {
@@ -687,7 +688,7 @@ mod tests {
             let refined_early = integrate(initial, super::DT * 0.5, 2_000);
             let coarse_tip = super::arm_points(coarse_early).1;
             let refined_tip = super::arm_points(refined_early).1;
-            let refinement_gap = (coarse_tip.0 - refined_tip.0).hypot(coarse_tip.1 - refined_tip.1);
+            let refinement_gap = crate::fmath::hypot(coarse_tip.0 - refined_tip.0, coarse_tip.1 - refined_tip.1);
             assert!(
                 refinement_gap < 1e-4,
                 "dt refinement changed the tip by {refinement_gap}"
@@ -701,7 +702,7 @@ mod tests {
         let b = trace(super::SHADOW_OFFSET, 6_000);
         let (ax, ay) = *a.last().unwrap();
         let (bx, by) = *b.last().unwrap();
-        let gap = ((ax - bx).powi(2) + (ay - by).powi(2)).sqrt();
+        let gap = (crate::fmath::powi(ax - bx, 2) + crate::fmath::powi(ay - by, 2)).sqrt();
         assert!(gap > 0.1, "the twins should part company: gap {gap}");
     }
 
@@ -810,7 +811,7 @@ mod tests {
         for &(x, _) in &[(0.0, 0.0), (0.5, 0.5), (1.0, 1.0)] {
             let (first, second) = hand_drop_angles(x, 0.5, 0.0);
             for &(px, py) in &trace_from_angles(first, second, 0.0, 3000) {
-                assert!(px.hypot(py) <= 2.0 + 1e-6, "still two unit arms");
+                assert!(crate::fmath::hypot(px, py) <= 2.0 + 1e-6, "still two unit arms");
             }
         }
         let room = DoublePendulum::new();

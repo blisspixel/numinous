@@ -39,7 +39,7 @@ fn runge_f(x: f64) -> f64 {
 fn cheb_node(i: usize, n: usize) -> f64 {
     // Roots of T_{n+1}: cos( (2i+1)pi / (2n+2) )
     let nn = n + 1;
-    ((2.0 * i as f64 + 1.0) * std::f64::consts::PI / (2.0 * nn as f64)).cos()
+    crate::fmath::cos((2.0 * i as f64 + 1.0) * std::f64::consts::PI / (2.0 * nn as f64))
 }
 
 fn lagrange_cheb(x: f64, n: usize) -> f64 {

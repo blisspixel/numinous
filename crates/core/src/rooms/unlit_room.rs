@@ -72,7 +72,7 @@ fn draw(canvas: &mut dyn Surface, lantern: (f64, f64), dark: (f64, f64), phase: 
     let lp = to_px(lantern.0, lantern.1);
     canvas.plot(lp.0, lp.1, 'O');
     // Rays; deliberately skip the angular sector aimed at the dark pocket.
-    let dark_ang = (dark.1 - lantern.1).atan2(dark.0 - lantern.0);
+    let dark_ang = crate::fmath::atan2(dark.1 - lantern.1, dark.0 - lantern.0);
     for i in 0..RAYS {
         let a = TAU * (i as f64 + phase) / RAYS as f64;
         // Soften rays near the dark angle to keep the pocket dark (toy).
@@ -83,8 +83,8 @@ fn draw(canvas: &mut dyn Surface, lantern: (f64, f64), dark: (f64, f64), phase: 
         {
             continue;
         }
-        let ex = lantern.0 + 0.55 * a.cos();
-        let ey = lantern.1 + 0.55 * a.sin();
+        let ex = lantern.0 + 0.55 * crate::fmath::cos(a);
+        let ey = lantern.1 + 0.55 * crate::fmath::sin(a);
         let ep = to_px(ex, ey);
         canvas.line(lp.0, lp.1, ep.0, ep.1, '.');
     }
@@ -155,7 +155,7 @@ impl Room for UnlitRoom {
         }
         let (x, y) = *hands.last().unwrap();
         let d = dark_point(self.seed);
-        let dist = (x - d.0).hypot(y - d.1);
+        let dist = crate::fmath::hypot(x - d.0, y - d.1);
         Some(format!(
             "LAMP@{:.0}%{:.0}%  dDARK={dist:.2}  UNLIT",
             x * 100.0,

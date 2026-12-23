@@ -32,17 +32,17 @@ impl Model {
     // of clamping an invalid population back into the physical state space.
     fn step(self, log_population: [f64; 2], dt: f64) -> [f64; 2] {
         crate::numerics::rk4(log_population, dt, |[u, v]| {
-            [self.alpha - BETA * v.exp(), DELTA * u.exp() - self.gamma]
+            [self.alpha - BETA * crate::fmath::exp(v), DELTA * crate::fmath::exp(u) - self.gamma]
         })
     }
 
     fn trajectory(self, start: [f64; 2]) -> Vec<[f64; 2]> {
-        let mut state = start.map(f64::ln);
+        let mut state = start.map(crate::fmath::ln);
         let mut points = Vec::with_capacity(STEPS + 1);
         points.push(start);
         for _ in 0..STEPS {
             state = self.step(state, DT);
-            points.push(state.map(f64::exp));
+            points.push(state.map(crate::fmath::exp));
         }
         points
     }
@@ -229,7 +229,7 @@ mod tests {
         for alpha in [0.4, 0.6, 1.0, 1.6, 2.0, 2.2] {
             for seed in 0..4 {
                 let model = Model::new(alpha, seed);
-                let invariant = |[x, y]: [f64; 2]| DELTA * x - model.gamma * x.ln() + BETA * y - alpha * y.ln();
+                let invariant = |[x, y]: [f64; 2]| DELTA * x - model.gamma * crate::fmath::ln(x) + BETA * y - alpha * crate::fmath::ln(y);
                 for orbit in 0..ORBITS {
                     let start = initial_population(orbit);
                     let initial = invariant(start);
@@ -250,7 +250,7 @@ mod tests {
     fn coexistence_equilibrium_is_stationary() {
         for seed in 0..4 {
             let model = Model::new(1.2, seed);
-            let start = model.equilibrium().map(f64::ln);
+            let start = model.equilibrium().map(crate::fmath::ln);
             let next = model.step(start, DT);
             assert!((next[0] - start[0]).abs() < 1e-14);
             assert!((next[1] - start[1]).abs() < 1e-14);
@@ -261,13 +261,13 @@ mod tests {
     fn trajectory_refinement_has_fourth_order_convergence() {
         let model = Model::new(1.6, 2);
         let integrate = |steps| {
-            let mut state = initial_population(0).map(f64::ln);
+            let mut state = initial_population(0).map(crate::fmath::ln);
             for _ in 0..steps {
                 state = model.step(state, 4.0 / steps as f64);
             }
             state
         };
-        let distance = |a: [f64; 2], b: [f64; 2]| (a[0] - b[0]).hypot(a[1] - b[1]);
+        let distance = |a: [f64; 2], b: [f64; 2]| crate::fmath::hypot(a[0] - b[0], a[1] - b[1]);
         let coarse = integrate(100);
         let fine = integrate(200);
         let reference = integrate(400);

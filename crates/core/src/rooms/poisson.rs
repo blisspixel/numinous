@@ -66,7 +66,7 @@ fn draw(canvas: &mut dyn Surface, lam: f64, horizon: f64, seed: u64) {
     let n_scale = height as f64 * 0.85 / (lam * 1.0 * 2.2).max(4.0);
     while t < t_max {
         let u = next_u01(&mut state).clamp(1e-12, 1.0 - 1e-12);
-        let wait = -u.ln() / lam;
+        let wait = -crate::fmath::ln(u) / lam;
         t += wait;
         if t > t_max {
             break;
@@ -184,7 +184,7 @@ impl Room for Poisson {
         let mut n = 0u32;
         while t_acc < 1.0 {
             let u = next_u01(&mut state).clamp(1e-12, 1.0 - 1e-12);
-            t_acc += -u.ln() / lam;
+            t_acc += -crate::fmath::ln(u) / lam;
             if t_acc > 1.0 {
                 break;
             }

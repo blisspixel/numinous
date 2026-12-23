@@ -56,9 +56,9 @@ fn draw(canvas: &mut dyn Surface, b: f64, seed: u64) {
     let mut prev: Option<(i32, i32)> = None;
     for i in 0..=steps {
         let t = 2.0 * std::f64::consts::PI * (i as f64 / steps as f64);
-        let x = (a * t).sin();
-        let y = (b * t + 0.3).sin();
-        let z = (c * t + 0.7).sin();
+        let x = crate::fmath::sin(a * t);
+        let y = crate::fmath::sin(b * t + 0.3);
+        let z = crate::fmath::sin(c * t + 0.7);
         let d = 1.0 / (2.2 + z * 0.45);
         let px = (cx + x * sc * d).round() as i32;
         let py = (cy - y * sc * d * 0.7).round() as i32;

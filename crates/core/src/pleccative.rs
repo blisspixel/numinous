@@ -1155,8 +1155,8 @@ pub fn render_pleccative(session: &PleccativeSession, surface: &mut dyn Surface)
     // Draw the three 120-degree rays (+ right, - upper-left, P lower-left).
     for (ray, mark) in [(Ray::Plus, '*'), (Ray::Minus, '+'), (Ray::Plec, '~')] {
         let ang = ray.angle_rad();
-        let ex = cx + (radius * ang.cos()).round() as i32;
-        let ey = cy - (radius * ang.sin()).round() as i32;
+        let ex = cx + (radius * crate::fmath::cos(ang)).round() as i32;
+        let ey = cy - (radius * crate::fmath::sin(ang)).round() as i32;
         surface.line(cx, cy, ex, ey, mark);
     }
 
@@ -1188,8 +1188,8 @@ pub fn render_pleccative(session: &PleccativeSession, surface: &mut dyn Surface)
             ThreeRayValue::Zero => s.plot(cx, cy, glyph),
             ThreeRayValue::OnRay { ray, mag } => {
                 let r = (radius * (mag.min(8) as f64 / 8.0)).max(2.0);
-                let px = cx + (r * ray.angle_rad().cos()).round() as i32;
-                let py = cy - (r * ray.angle_rad().sin()).round() as i32;
+                let px = cx + (r * crate::fmath::cos(ray.angle_rad())).round() as i32;
+                let py = cy - (r * crate::fmath::sin(ray.angle_rad())).round() as i32;
                 s.plot(px, py, glyph);
                 s.line(cx, cy, px, py, glyph);
             }

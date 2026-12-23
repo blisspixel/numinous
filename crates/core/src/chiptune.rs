@@ -245,7 +245,7 @@ fn amplitude_ratio_db(numerator: f64, denominator: f64) -> f64 {
         (false, false) => 0.0,
         (false, true) => -120.0,
         (true, false) => 120.0,
-        (true, true) => (20.0 * (numerator / denominator).log10()).clamp(-120.0, 120.0),
+        (true, true) => (20.0 * crate::fmath::log10(numerator / denominator)).clamp(-120.0, 120.0),
     }
 }
 
@@ -253,7 +253,7 @@ fn amplitude_ratio_db(numerator: f64, denominator: f64) -> f64 {
 fn wave(voice: Voice, phase: f32, noise: &mut SplitMix64) -> f32 {
     let frac = phase.fract();
     match voice {
-        Voice::Sine => (TAU * frac).sin(),
+        Voice::Sine => crate::fmath::sin_f32(TAU * frac),
         Voice::Square => {
             if frac < 0.5 {
                 0.6
@@ -313,7 +313,7 @@ fn edge_envelope(index: usize, length: usize, sample_rate: u32) -> f32 {
         .min((length - 1) as f32 / 2.0);
     let distance = index.min(length - 1 - index) as f32;
     let linear = (distance / fade).clamp(0.0, 1.0);
-    0.5 - 0.5 * (std::f32::consts::PI * linear).cos()
+    0.5 - 0.5 * crate::fmath::cos_f32(std::f32::consts::PI * linear)
 }
 
 /// A short noise crunch for Munch bite juice (one-shot, not a loop bed).
@@ -329,7 +329,7 @@ pub fn munch_crunch(sample_rate: u32, seed: u64) -> Vec<f32> {
     let mut out = Vec::with_capacity(length);
     for i in 0..length {
         let t = i as f32 / length as f32;
-        let envelope = (1.0 - t).powi(3) * edge_envelope(i, length, rate);
+        let envelope = crate::fmath::powi_f32(1.0 - t, 3) * edge_envelope(i, length, rate);
         let sample = wave(Voice::Noise, 0.0, &mut noise) * 0.35 * envelope;
         out.push(sample.clamp(-1.0, 1.0));
     }
@@ -349,7 +349,7 @@ pub fn game_tick(sample_rate: u32, good: bool) -> Vec<f32> {
     let mut out = Vec::with_capacity(length);
     for i in 0..length {
         let t = i as f32 / length as f32;
-        let envelope = (1.0 - t).powi(2) * edge_envelope(i, length, rate);
+        let envelope = crate::fmath::powi_f32(1.0 - t, 2) * edge_envelope(i, length, rate);
         let sample = wave(Voice::Square, freq, &mut SplitMix64::new(1)) * 0.28 * envelope;
         out.push(sample.clamp(-1.0, 1.0));
     }
@@ -366,7 +366,7 @@ pub fn game_buzz(sample_rate: u32, seed: u64) -> Vec<f32> {
     let mut out = Vec::with_capacity(length);
     for i in 0..length {
         let t = i as f32 / length as f32;
-        let envelope = (1.0 - t).powi(2) * edge_envelope(i, length, rate);
+        let envelope = crate::fmath::powi_f32(1.0 - t, 2) * edge_envelope(i, length, rate);
         let square = wave(Voice::Square, 110.0 + (seed % 7) as f32 * 4.0, &mut noise);
         let grit = wave(Voice::Noise, 0.0, &mut noise) * 0.35;
         out.push(((square * 0.22 + grit * 0.12) * envelope).clamp(-1.0, 1.0));
@@ -407,7 +407,8 @@ impl Arrangement {
                 0.0
             };
             let angle = (pan + 1.0) * std::f32::consts::FRAC_PI_4;
-            let (left_gain, right_gain) = (angle.cos(), angle.sin());
+            let (left_gain, right_gain) =
+                (crate::fmath::cos_f32(angle), crate::fmath::sin_f32(angle));
             let level = note.level.clamp(0.0, 1.0);
             let mut envelope = Envelope::new(note.articulation, gate, rate);
             for index in 0..envelope.len() {
@@ -450,7 +451,7 @@ const PENTATONIC: [i32; 5] = [0, 3, 5, 7, 10];
 /// A note frequency: `root` shifted by `semitones` in equal temperament.
 #[must_use]
 pub fn pitch(root: f32, semitones: i32) -> f32 {
-    root * 2.0_f32.powf(semitones as f32 / 12.0)
+    root * crate::fmath::powf_f32(2.0_f32, semitones as f32 / 12.0)
 }
 
 /// Compose a deterministic chip tune: a pentatonic lead over a root-fifth

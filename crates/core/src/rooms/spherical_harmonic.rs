@@ -34,19 +34,19 @@ fn degree_l(t: f64, hand: Option<(f64, f64)>, seed: u64) -> f64 {
 
 /// Associated Legendre-ish real spherical harmonic stand-in.
 fn y_lm(l: usize, m: usize, theta: f64, phi: f64) -> f64 {
-    let c = theta.cos();
+    let c = crate::fmath::cos(theta);
     // P_l^m rough via (1-c^2)^{m/2} * P_l style
     let p = match (l, m) {
         (0, _) => 1.0,
         (1, 0) => c,
-        (1, _) => theta.sin(),
+        (1, _) => crate::fmath::sin(theta),
         (2, 0) => 1.5 * c * c - 0.5,
-        (2, 1) => -3.0 * c * theta.sin(),
-        (2, _) => 3.0 * theta.sin().powi(2),
+        (2, 1) => -3.0 * c * crate::fmath::sin(theta),
+        (2, _) => 3.0 * crate::fmath::powi(crate::fmath::sin(theta), 2),
         (3, 0) => 2.5 * c * c * c - 1.5 * c,
-        (3, 1) => -1.5 * (5.0 * c * c - 1.0) * theta.sin(),
-        (3, 2) => 15.0 * c * theta.sin().powi(2),
-        (3, _) => -15.0 * theta.sin().powi(3),
+        (3, 1) => -1.5 * (5.0 * c * c - 1.0) * crate::fmath::sin(theta),
+        (3, 2) => 15.0 * c * crate::fmath::powi(crate::fmath::sin(theta), 2),
+        (3, _) => -15.0 * crate::fmath::powi(crate::fmath::sin(theta), 3),
         _ => {
             // higher: Legendre recurrence shadow
             let mut p0 = 1.0;
@@ -56,11 +56,11 @@ fn y_lm(l: usize, m: usize, theta: f64, phi: f64) -> f64 {
                 p0 = p1;
                 p1 = p2;
             }
-            p1 * theta.sin().powi(m.min(2) as i32)
+            p1 * crate::fmath::powi(crate::fmath::sin(theta), m.min(2) as i32)
         }
     };
     let mf = m as f64;
-    p * (mf * phi).cos()
+    p * crate::fmath::cos(mf * phi)
 }
 
 fn draw(canvas: &mut dyn Surface, l_f: f64, seed: u64) {
@@ -82,8 +82,8 @@ fn draw(canvas: &mut dyn Surface, l_f: f64, seed: u64) {
     let mut prev: Option<(i32, i32)> = None;
     for i in 0..=48 {
         let th = 2.0 * std::f64::consts::PI * (i as f64 / 48.0);
-        let px = (cx + r * th.cos()).round() as i32;
-        let py = (cy - r * th.sin() * 0.55).round() as i32;
+        let px = (cx + r * crate::fmath::cos(th)).round() as i32;
+        let py = (cy - r * crate::fmath::sin(th) * 0.55).round() as i32;
         if let Some((ox, oy)) = prev {
             canvas.line(ox, oy, px, py, '.');
         }
@@ -97,9 +97,9 @@ fn draw(canvas: &mut dyn Surface, l_f: f64, seed: u64) {
             let y = y_lm(l, m, theta, phi);
             if y.abs() < 0.12 {
                 // nodal
-                let x = theta.sin() * phi.cos();
-                let yy = theta.sin() * phi.sin();
-                let z = theta.cos();
+                let x = crate::fmath::sin(theta) * crate::fmath::cos(phi);
+                let yy = crate::fmath::sin(theta) * crate::fmath::sin(phi);
+                let z = crate::fmath::cos(theta);
                 if z < -0.05 {
                     continue;
                 }
@@ -107,9 +107,9 @@ fn draw(canvas: &mut dyn Surface, l_f: f64, seed: u64) {
                 let py = (cy - r * yy * 0.55).round() as i32;
                 canvas.line(px, py, px, py, '+');
             } else if y > 0.35 {
-                let x = theta.sin() * phi.cos();
-                let yy = theta.sin() * phi.sin();
-                let z = theta.cos();
+                let x = crate::fmath::sin(theta) * crate::fmath::cos(phi);
+                let yy = crate::fmath::sin(theta) * crate::fmath::sin(phi);
+                let z = crate::fmath::cos(theta);
                 if z < -0.1 {
                     continue;
                 }

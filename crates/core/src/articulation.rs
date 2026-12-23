@@ -139,11 +139,11 @@ impl Envelope {
     fn with_shape(shape: Shape, gate: usize, release: usize, sample_rate: u32) -> Self {
         let decay_samples = f64::from(shape.decay) * f64::from(sample_rate.max(1));
         let decay_factor = if decay_samples > 0.0 {
-            (-DECAY_TIME_CONSTANTS / decay_samples).exp()
+            crate::fmath::exp(-DECAY_TIME_CONSTANTS / decay_samples)
         } else {
             0.0
         };
-        let release_floor = (-RELEASE_DEPTH).exp();
+        let release_floor = crate::fmath::exp(-RELEASE_DEPTH);
         Self {
             index: 0,
             gate,
@@ -155,7 +155,7 @@ impl Envelope {
             release_level: 0.0,
             release_curve: 1.0,
             release_factor: if release > 0 {
-                (-RELEASE_DEPTH / release as f64).exp()
+                crate::fmath::exp(-RELEASE_DEPTH / release as f64)
             } else {
                 0.0
             },

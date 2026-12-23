@@ -66,16 +66,16 @@ fn geometry(th: f64, seed: u64, width: usize, height: usize) -> (Triangle, Trian
         (seed % 4) as f64 * 0.08
     };
     let a = (
-        cx + sc * (th.cos() * 0.9 + jitter),
-        cy - sc * (th.sin() * 0.5 + 0.3),
+        cx + sc * (crate::fmath::cos(th) * 0.9 + jitter),
+        cy - sc * (crate::fmath::sin(th) * 0.5 + 0.3),
     );
     let b = (
-        cx + sc * ((th + 2.1).cos() * 1.1),
-        cy - sc * ((th + 2.1).sin() * 0.7),
+        cx + sc * (crate::fmath::cos(th + 2.1) * 1.1),
+        cy - sc * (crate::fmath::sin(th + 2.1) * 0.7),
     );
     let c = (
-        cx + sc * ((th + 4.0).cos() * 0.85 - jitter),
-        cy - sc * ((th + 4.0).sin() * 0.9),
+        cx + sc * (crate::fmath::cos(th + 4.0) * 0.85 - jitter),
+        cy - sc * (crate::fmath::sin(th + 4.0) * 0.9),
     );
     let p_ab = rot60(a.0, a.1, b.0, b.1, 1.0);
     let p_bc = rot60(b.0, b.1, c.0, c.1, 1.0);

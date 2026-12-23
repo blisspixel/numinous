@@ -103,8 +103,8 @@ fn path(n: usize, seed: u64) -> Vec<(f64, f64)> {
             Sym::R => dir = (dir - 1).rem_euclid(6),
             Sym::A | Sym::B => {
                 let a = dir as f64 * std::f64::consts::FRAC_PI_3;
-                x += a.cos();
-                y += a.sin();
+                x += crate::fmath::cos(a);
+                y += crate::fmath::sin(a);
                 pts.push((x, y));
             }
         }

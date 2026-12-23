@@ -37,7 +37,7 @@ impl CpuPostRenderer {
         let tone_map = (0..=TONE_MAP_STEPS)
             .map(|index| {
                 let hdr = index as f32 * TONE_MAP_MAX / TONE_MAP_STEPS as f32;
-                let mapped = 1.0 - (-hdr).exp();
+                let mapped = 1.0 - numinous_core::fmath::exp_f32(-hdr);
                 (linear_to_srgb(mapped) * 255.0).round() as u8
             })
             .collect();
@@ -272,7 +272,7 @@ fn srgb_to_linear(value: f32) -> f32 {
     if value <= 0.04045 {
         value / 12.92
     } else {
-        ((value + 0.055) / 1.055).powf(2.4)
+        numinous_core::fmath::powf_f32((value + 0.055) / 1.055, 2.4)
     }
 }
 
@@ -280,7 +280,7 @@ fn linear_to_srgb(value: f32) -> f32 {
     if value <= 0.0031308 {
         value * 12.92
     } else {
-        1.055 * value.powf(1.0 / 2.4) - 0.055
+        1.055 * numinous_core::fmath::powf_f32(value, 1.0 / 2.4) - 0.055
     }
 }
 

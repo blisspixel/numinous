@@ -50,7 +50,7 @@ fn enumerate(depth: usize) -> Vec<(u32, u32, usize, f64)> {
             return;
         }
         // Left a/(a+b), right (a+b)/b
-        let w = 0.5f64.powi(level as i32 + 1);
+        let w = crate::fmath::powi(0.5f64, level as i32 + 1);
         rec(out, a, a + b, level + 1, max, u - w);
         rec(out, a + b, b, level + 1, max, u + w);
     }

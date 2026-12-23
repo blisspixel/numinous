@@ -44,11 +44,11 @@ fn planck(x: f64, t: f64) -> f64 {
     if u > 40.0 {
         return 0.0;
     }
-    let denom = u.exp() - 1.0;
+    let denom = crate::fmath::exp(u) - 1.0;
     if denom <= 0.0 {
         return 0.0;
     }
-    x.powi(-5) / denom
+    crate::fmath::powi(x, -5) / denom
 }
 
 fn draw(canvas: &mut dyn Surface, t_kelvin: f64, seed: u64) {

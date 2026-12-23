@@ -51,7 +51,7 @@ fn displacement(x: f64, y: f64, n: u32, m: u32) -> f64 {
     let my = f64::from(m) * PI * y;
     let mx = f64::from(m) * PI * x;
     let ny = f64::from(n) * PI * y;
-    nx.cos() * my.cos() - mx.cos() * ny.cos()
+    crate::fmath::cos(nx) * crate::fmath::cos(my) - crate::fmath::cos(mx) * crate::fmath::cos(ny)
 }
 
 /// Ambient gallery pair selected by phase and variation.

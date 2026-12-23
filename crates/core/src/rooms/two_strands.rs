@@ -28,9 +28,9 @@ pub fn strand_pair_3d(u: f64, seed: u64) -> ((f64, f64, f64), (f64, f64, f64)) {
         (seed % 5) as f64 * 0.12
     };
     let angle = TAU * u + shift;
-    let x = (angle).sin();
-    let y = 0.72 * (2.0 * angle).sin();
-    let z = DEPTH_AMPLITUDE * (3.0 * angle).cos();
+    let x = crate::fmath::sin(angle);
+    let y = 0.72 * crate::fmath::sin(2.0 * angle);
+    let z = DEPTH_AMPLITUDE * crate::fmath::cos(3.0 * angle);
     ((x, y, z), (x, y, -z))
 }
 
@@ -38,10 +38,10 @@ pub fn strand_pair_3d(u: f64, seed: u64) -> ((f64, f64, f64), (f64, f64, f64)) {
 #[must_use]
 pub fn project_with_parallax(p: (f64, f64, f64), yaw: f64, pitch: f64) -> (f64, f64, f64) {
     let (x, y, z) = p;
-    let (sy, cy) = yaw.sin_cos();
+    let (sy, cy) = crate::fmath::sin_cos(yaw);
     let x1 = x * cy + z * sy;
     let z1 = -x * sy + z * cy;
-    let (sp, cp) = pitch.sin_cos();
+    let (sp, cp) = crate::fmath::sin_cos(pitch);
     let y2 = y * cp - z1 * sp;
     let z2 = y * sp + z1 * cp;
     (x1, y2, z2)
@@ -56,7 +56,7 @@ pub fn shadow_residual(yaw: f64, pitch: f64, seed: u64) -> f64 {
         let (a, b) = strand_pair_3d(u, seed);
         let pa = project_with_parallax(a, yaw, pitch);
         let pb = project_with_parallax(b, yaw, pitch);
-        let dist = ((pa.0 - pb.0).powi(2) + (pa.1 - pb.1).powi(2)).sqrt();
+        let dist = (crate::fmath::powi(pa.0 - pb.0, 2) + crate::fmath::powi(pa.1 - pb.1, 2)).sqrt();
         if dist > max_dist {
             max_dist = dist;
         }
@@ -71,7 +71,7 @@ pub fn depth_separation(seed: u64) -> f64 {
     for i in 0..=SAMPLES {
         let u = i as f64 / SAMPLES as f64;
         let (a, b) = strand_pair_3d(u, seed);
-        let d = ((a.0 - b.0).powi(2) + (a.1 - b.1).powi(2) + (a.2 - b.2).powi(2)).sqrt();
+        let d = (crate::fmath::powi(a.0 - b.0, 2) + crate::fmath::powi(a.1 - b.1, 2) + crate::fmath::powi(a.2 - b.2, 2)).sqrt();
         total += d;
     }
     total / (SAMPLES + 1) as f64
@@ -113,8 +113,8 @@ fn parallax_angles(t: f64, hand: Option<(f64, f64)>) -> (f64, f64, bool) {
         (yaw, pitch, true)
     } else {
         // Automatic tour breathes smoothly across aligned z=0 shadow to slight parallax.
-        let wave = (TAU * phase_unit(t)).sin();
-        (0.28 * wave, 0.05 * ((TAU * phase_unit(t)).cos() - 1.0), false)
+        let wave = crate::fmath::sin(TAU * phase_unit(t));
+        (0.28 * wave, 0.05 * (crate::fmath::cos(TAU * phase_unit(t)) - 1.0), false)
     }
 }
 
@@ -146,7 +146,7 @@ fn draw(canvas: &mut dyn Surface, yaw: f64, pitch: f64, seed: u64, phase: f64) {
     let mut prev_a: Option<(i32, i32)> = None;
     let mut prev_b: Option<(i32, i32)> = None;
     for i in 0..=SAMPLES {
-        let u = (i as f64 / SAMPLES as f64 + 0.05 * (TAU * phase).sin()).rem_euclid(1.0);
+        let u = (i as f64 / SAMPLES as f64 + 0.05 * crate::fmath::sin(TAU * phase)).rem_euclid(1.0);
         let (a, b) = strand_pair_3d(u, seed);
         let pa = project_with_parallax(a, yaw, pitch);
         let pb = project_with_parallax(b, yaw, pitch);

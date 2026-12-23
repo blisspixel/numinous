@@ -141,13 +141,13 @@ impl Room for Collatz {
         // Play the orbit: each value a note, pitched by its log2, stepping in time.
         let orbit = collatz_orbit(Self::start_for(t, self.seed));
         let max = orbit.iter().copied().max().unwrap_or(1);
-        let log_max = (max as f32).log2().max(1.0);
+        let log_max = crate::fmath::log2_f32(max as f32).max(1.0);
         let step = 0.09_f32;
         let notes: Vec<Note> = orbit
             .iter()
             .enumerate()
             .map(|(i, &value)| Note {
-                freq: 220.0 * 2.0_f32.powf((value as f32).log2() / log_max),
+                freq: 220.0 * crate::fmath::powf_f32(2.0_f32, crate::fmath::log2_f32(value as f32) / log_max),
                 start: i as f32 * step,
                 dur: step * 1.6,
                 amp: 0.25,
@@ -217,12 +217,12 @@ fn draw_orbit(canvas: &mut dyn Surface, orbit: &[u64], ink: char) {
     let max_x = width.saturating_sub(1).min(MAX_DIM.saturating_sub(1)) as f64;
     let max_y = height.saturating_sub(1).min(MAX_DIM.saturating_sub(1)) as f64;
     let max = orbit.iter().copied().max().unwrap_or(1);
-    let log_max = (max as f64).log2().max(1e-9);
+    let log_max = crate::fmath::log2(max as f64).max(1e-9);
     let last = orbit.len() - 1;
 
     let to_pixel = |i: usize, value: u64| -> (i32, i32) {
         let x = (i as f64 / last as f64) * max_x;
-        let normalized = (value as f64).log2() / log_max;
+        let normalized = crate::fmath::log2(value as f64) / log_max;
         let y = max_y - normalized * max_y;
         (x.round() as i32, y.round() as i32)
     };

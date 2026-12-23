@@ -44,8 +44,8 @@ impl OscillatorPair {
 
     fn point(self, theta: f64) -> (f64, f64) {
         (
-            (self.frequency_x * theta + FRAC_PI_2 + self.phase_x).sin(),
-            (self.frequency_y * theta + self.phase_y).sin(),
+            crate::fmath::sin(self.frequency_x * theta + FRAC_PI_2 + self.phase_x),
+            crate::fmath::sin(self.frequency_y * theta + self.phase_y),
         )
     }
 
@@ -416,13 +416,13 @@ mod tests {
                     for axis in 0..2 {
                         assert!(values[axis].is_finite() && (-1.0..=1.0).contains(&values[axis]));
                         let residual =
-                            neighbors[axis] - 2.0 * (frequencies[axis] * step).cos() * values[axis];
+                            neighbors[axis] - 2.0 * crate::fmath::cos(frequencies[axis] * step) * values[axis];
                         assert!(
                             residual.abs() < 1e-12,
                             "seed={seed} axis={axis}: harmonic residual {residual}"
                         );
                         mean[axis] += values[axis] / SAMPLES as f64;
-                        mean_square[axis] += values[axis].powi(2) / SAMPLES as f64;
+                        mean_square[axis] += crate::fmath::powi(values[axis], 2) / SAMPLES as f64;
                     }
                     previous = current;
                     current = next;
@@ -525,7 +525,7 @@ mod tests {
         let pair = Lissajous::new().oscillators(0.5, None);
         let start = pair.point(0.0);
         let halfway = pair.point(TAU);
-        assert!((start.0 - halfway.0).hypot(start.1 - halfway.1) < 1e-12);
+        assert!(crate::fmath::hypot(start.0 - halfway.0, start.1 - halfway.1) < 1e-12);
         let y_velocity = |theta| {
             let h = 1e-5;
             (pair.point(theta + h).1 - pair.point(theta - h).1) / (2.0 * h)
@@ -535,7 +535,7 @@ mod tests {
         for theta in [0.0, 0.27, 1.13] {
             let p = pair.point(theta);
             let q = pair.point(theta + 2.0 * TAU);
-            assert!((p.0 - q.0).hypot(p.1 - q.1) < 1e-12);
+            assert!(crate::fmath::hypot(p.0 - q.0, p.1 - q.1) < 1e-12);
         }
     }
 

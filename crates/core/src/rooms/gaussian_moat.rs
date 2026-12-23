@@ -157,7 +157,7 @@ fn view_params(t: f64, hand: Option<(f64, f64)>, seed: u64) -> (i32, f64, bool) 
         let sweep_frac = y.clamp(0.0, 1.0);
         (STEP_LEVELS[level_idx], sweep_frac, true)
     } else {
-        let u = 0.5 - 0.5 * (TAU * phase_unit(t)).cos();
+        let u = 0.5 - 0.5 * crate::fmath::cos(TAU * phase_unit(t));
         let level_idx = ((u * 2.999).floor() as usize).min(STEP_LEVELS.len() - 2);
         (STEP_LEVELS[level_idx], (0.55 + 0.45 * u + seed_ring).min(1.0), false)
     }
@@ -221,17 +221,17 @@ fn draw(canvas: &mut dyn Surface, step_sq: i32, focus: f64) {
         let a0 = TAU * (seg as f64) / 32.0;
         let a1 = TAU * ((seg + 1) as f64) / 32.0;
         canvas.line(
-            (cx + moat_r * a0.cos() * sx).round() as i32,
-            (cy - moat_r * a0.sin() * sy).round() as i32,
-            (cx + moat_r * a1.cos() * sx).round() as i32,
-            (cy - moat_r * a1.sin() * sy).round() as i32,
+            (cx + moat_r * crate::fmath::cos(a0) * sx).round() as i32,
+            (cy - moat_r * crate::fmath::sin(a0) * sy).round() as i32,
+            (cx + moat_r * crate::fmath::cos(a1) * sx).round() as i32,
+            (cy - moat_r * crate::fmath::sin(a1) * sy).round() as i32,
             '+',
         );
         canvas.line(
-            (cx + probe_r * a0.cos() * sx).round() as i32,
-            (cy - probe_r * a0.sin() * sy).round() as i32,
-            (cx + probe_r * a1.cos() * sx).round() as i32,
-            (cy - probe_r * a1.sin() * sy).round() as i32,
+            (cx + probe_r * crate::fmath::cos(a0) * sx).round() as i32,
+            (cy - probe_r * crate::fmath::sin(a0) * sy).round() as i32,
+            (cx + probe_r * crate::fmath::cos(a1) * sx).round() as i32,
+            (cy - probe_r * crate::fmath::sin(a1) * sy).round() as i32,
             '*',
         );
     }

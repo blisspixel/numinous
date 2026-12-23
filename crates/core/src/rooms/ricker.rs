@@ -61,19 +61,19 @@ fn r_param(t: f64, hand: Option<(f64, f64)>, seed: u64) -> f64 {
     if let Some((x, _)) = hand {
         HAND_LOW + x * HAND_SPAN + s
     } else {
-        let breath = (1.0 - (std::f64::consts::TAU * phase_unit(t)).cos()) / 2.0;
+        let breath = (1.0 - crate::fmath::cos(std::f64::consts::TAU * phase_unit(t))) / 2.0;
         AMBIENT_LOW + breath * AMBIENT_SPAN + s
     }
 }
 
 fn ricker(x: f64, r: f64) -> f64 {
-    x * (r * (1.0 - x)).exp()
+    x * crate::fmath::exp(r * (1.0 - x))
 }
 
 /// The hump's peak, `f(1/r) = e^(r-1) / r`: no population ever exceeds it
 /// after one generation.
 fn peak(r: f64) -> f64 {
-    (r - 1.0).exp() / r
+    crate::fmath::exp(r - 1.0) / r
 }
 
 /// The extent of both axes, fixed for a whole mode of play.
@@ -317,7 +317,7 @@ mod tests {
                 x = ricker(x, r);
             }
             let mean = sum / f64::from(n);
-            let predicted = 1.0 + (start.ln() - x.ln()) / (r * f64::from(n));
+            let predicted = 1.0 + (crate::fmath::ln(start) - crate::fmath::ln(x)) / (r * f64::from(n));
             assert!((mean - predicted).abs() < 1e-9, "r {r}: {mean} vs {predicted}");
             assert!((mean - 1.0).abs() < 1e-3, "r {r}: mean {mean}");
         }
@@ -327,7 +327,7 @@ mod tests {
             let history = attractor(r, 0);
             let mean = history.iter().sum::<f64>() / GENERATIONS as f64;
             let low = ricker(peak(r), r);
-            let bound = (peak(r) / low).ln() / (GENERATIONS as f64 * r) + 1e-12;
+            let bound = crate::fmath::ln(peak(r) / low) / (GENERATIONS as f64 * r) + 1e-12;
             assert!((mean - 1.0).abs() <= bound, "r {r}: mean {mean}, bound {bound}");
         }
     }

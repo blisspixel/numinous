@@ -63,13 +63,13 @@ fn status_line(e: f64) -> String {
 /// A point on the positive-speed branch, including its exact endpoints.
 /// The fraction parameter samples angle, not physical time along the orbit.
 fn contour_point(e: f64, fraction: f64) -> (f64, f64) {
-    let extent = if e < 1.0 { (-e).acos() } else { PI };
+    let extent = if e < 1.0 { crate::fmath::acos(-e) } else { PI };
     let theta = extent * (2.0 * fraction - 1.0);
     let speed = if e <= 1.0 && (fraction == 0.0 || fraction == 1.0) {
         // acos(-E) is a turning point; roundoff must not open a libration.
         0.0
     } else {
-        (2.0 * (e + theta.cos())).max(0.0).sqrt()
+        (2.0 * (e + crate::fmath::cos(theta))).max(0.0).sqrt()
     };
     (theta, speed)
 }
@@ -189,7 +189,7 @@ mod tests {
                 assert!(theta.is_finite() && speed.is_finite());
                 assert!((-std::f64::consts::PI..=std::f64::consts::PI).contains(&theta));
                 for omega in [-speed, speed] {
-                    let measured_energy = omega * omega / 2.0 - theta.cos();
+                    let measured_energy = omega * omega / 2.0 - crate::fmath::cos(theta);
                     assert!(
                         (measured_energy - e).abs() < 2e-14,
                         "E={e}, theta={theta}, omega={omega}: residual {}",
@@ -228,7 +228,7 @@ mod tests {
         for index in 0..=128 {
             let (theta, speed) = contour_point(1.0, index as f64 / 128.0);
             for direction in [-1.0, 1.0] {
-                let expected = direction * 2.0 * (theta / 2.0).cos();
+                let expected = direction * 2.0 * crate::fmath::cos(theta / 2.0);
                 assert!((direction * speed - expected).abs() < 1e-14);
             }
         }

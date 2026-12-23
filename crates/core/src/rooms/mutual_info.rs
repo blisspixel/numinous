@@ -58,7 +58,7 @@ fn mutual_bits(r: f64) -> f64 {
     let mut hxy = 0.0;
     for p in joint {
         if p > 1e-15 {
-            hxy -= p * p.log2();
+            hxy -= p * crate::fmath::log2(p);
         }
     }
     (2.0 - hxy).clamp(0.0, 1.0)

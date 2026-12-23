@@ -35,7 +35,7 @@ impl Room for Tetractys {
         let cy = height as f64 / 2.0;
         let extent = (width as f64 / 2.0).min(height as f64 / (2.0 * aspect)) * 0.8;
         // The ten points breathe gently with t.
-        let breath = 1.0 + 0.06 * (TAU * t.clamp(0.0, 1.0)).sin();
+        let breath = 1.0 + 0.06 * crate::fmath::sin(TAU * t.clamp(0.0, 1.0));
         let spacing = extent / 2.0 * breath;
         // Row r (0..4) has r+1 points, centered; the triangle points upward.
         for row in 0..4u32 {
@@ -48,8 +48,8 @@ impl Room for Tetractys {
                 for i in 0..steps {
                     let theta = TAU * f64::from(i) / f64::from(steps);
                     for reach in 0..=(radius as i32) {
-                        let px = x + f64::from(reach) * theta.cos();
-                        let py = y + f64::from(reach) * theta.sin() * aspect;
+                        let px = x + f64::from(reach) * crate::fmath::cos(theta);
+                        let py = y + f64::from(reach) * crate::fmath::sin(theta) * aspect;
                         canvas.plot(px as i32, py as i32, '#');
                     }
                 }

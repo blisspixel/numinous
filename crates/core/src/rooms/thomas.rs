@@ -46,9 +46,9 @@ fn integrate(b: f64) -> Vec<(f64, f64, f64)> {
     let mut z: f64 = 0.0;
     let mut out = Vec::with_capacity(STEPS);
     for _ in 0..STEPS {
-        let dx = y.sin() - b * x;
-        let dy = z.sin() - b * y;
-        let dz = x.sin() - b * z;
+        let dx = crate::fmath::sin(y) - b * x;
+        let dy = crate::fmath::sin(z) - b * y;
+        let dz = crate::fmath::sin(x) - b * z;
         x += DT * dx;
         y += DT * dy;
         z += DT * dz;
@@ -163,9 +163,9 @@ impl Room for Thomas {
         let mut y = 0.0_f64;
         let mut z = 0.0_f64;
         for _ in 0..200 {
-            let dx = y.sin() - b * x;
-            let dy = z.sin() - b * y;
-            let dz = x.sin() - b * z;
+            let dx = crate::fmath::sin(y) - b * x;
+            let dy = crate::fmath::sin(z) - b * y;
+            let dz = crate::fmath::sin(x) - b * z;
             x += DT * dx;
             y += DT * dy;
             z += DT * dz;
@@ -175,9 +175,9 @@ impl Room for Thomas {
         let mut min_y = y;
         let mut max_y = y;
         for _ in 0..800 {
-            let dx = y.sin() - b * x;
-            let dy = z.sin() - b * y;
-            let dz = x.sin() - b * z;
+            let dx = crate::fmath::sin(y) - b * x;
+            let dy = crate::fmath::sin(z) - b * y;
+            let dz = crate::fmath::sin(x) - b * z;
             x += DT * dx;
             y += DT * dy;
             z += DT * dz;

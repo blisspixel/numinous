@@ -76,7 +76,7 @@ pub fn bessel_j1_deriv(x: f64) -> f64 {
 #[must_use]
 pub fn disk_neumann_mode(r: f64, theta: f64, orientation: f64) -> f64 {
     let rc = r.clamp(0.0, 1.0);
-    bessel_j1(J1_PRIME_FIRST_ZERO * rc) * (theta - orientation).cos()
+    bessel_j1(J1_PRIME_FIRST_ZERO * rc) * crate::fmath::cos(theta - orientation)
 }
 
 /// Exact analytical gradient norm `|grad u_1(r, theta)|` inside the insulated unit disk.
@@ -88,8 +88,8 @@ pub fn disk_gradient_norm(r: f64, theta: f64, orientation: f64) -> f64 {
         return 0.5 * k;
     }
     let ang = theta - orientation;
-    let d_r = k * bessel_j1_deriv(k * rc) * ang.cos();
-    let d_theta = -(bessel_j1(k * rc) / rc) * ang.sin();
+    let d_r = k * bessel_j1_deriv(k * rc) * crate::fmath::cos(ang);
+    let d_theta = -(bessel_j1(k * rc) / rc) * crate::fmath::sin(ang);
     (d_r * d_r + d_theta * d_theta).sqrt()
 }
 
@@ -99,10 +99,10 @@ pub fn discrete_rect_neumann_residual(nx: usize, ny: usize) -> (f64, bool) {
     if nx <= ny || ny < 2 {
         return (1.0, false);
     }
-    let lambda = 2.0 - 2.0 * (PI / nx as f64).cos();
+    let lambda = 2.0 - 2.0 * crate::fmath::cos(PI / nx as f64);
     let val = |i: usize, j: usize| -> f64 {
         let _ = j;
-        (PI * (i as f64 + 0.5) / nx as f64).cos()
+        crate::fmath::cos(PI * (i as f64 + 0.5) / nx as f64)
     };
     let mut max_res = 0.0_f64;
     let mut global_max = f64::NEG_INFINITY;
@@ -166,7 +166,7 @@ fn view_params(t: f64, hand: Option<(f64, f64)>, seed: u64) -> (f64, f64, bool) 
         (r_probe, alpha, true)
     } else {
         // Smooth cosine sweep for continuous radial probe & nodal rotation.
-        let u = 0.5 * (1.0 - (TAU * phase_unit(t)).cos());
+        let u = 0.5 * (1.0 - crate::fmath::cos(TAU * phase_unit(t)));
         let r_probe = 0.14 + 0.84 * u;
         let alpha = base_rot + 0.55 * u;
         (r_probe, alpha, false)
@@ -194,10 +194,10 @@ fn draw(canvas: &mut dyn Surface, r_probe: f64, alpha: f64) {
         let a0 = TAU * (seg as f64) / 48.0;
         let a1 = TAU * ((seg + 1) as f64) / 48.0;
         canvas.line(
-            (cx + a0.cos() * sx).round() as i32,
-            (cy - a0.sin() * sy).round() as i32,
-            (cx + a1.cos() * sx).round() as i32,
-            (cy - a1.sin() * sy).round() as i32,
+            (cx + crate::fmath::cos(a0) * sx).round() as i32,
+            (cy - crate::fmath::sin(a0) * sy).round() as i32,
+            (cx + crate::fmath::cos(a1) * sx).round() as i32,
+            (cy - crate::fmath::sin(a1) * sy).round() as i32,
             '*',
         );
     }
@@ -205,10 +205,10 @@ fn draw(canvas: &mut dyn Surface, r_probe: f64, alpha: f64) {
     // Nodal diameter perpendicular to hot-cold dipole orientation.
     let nod_a = alpha + std::f64::consts::FRAC_PI_2;
     canvas.line(
-        (cx - nod_a.cos() * sx).round() as i32,
-        (cy + nod_a.sin() * sy).round() as i32,
-        (cx + nod_a.cos() * sx).round() as i32,
-        (cy - nod_a.sin() * sy).round() as i32,
+        (cx - crate::fmath::cos(nod_a) * sx).round() as i32,
+        (cy + crate::fmath::sin(nod_a) * sy).round() as i32,
+        (cx + crate::fmath::cos(nod_a) * sx).round() as i32,
+        (cy - crate::fmath::sin(nod_a) * sy).round() as i32,
         '-',
     );
 
@@ -218,20 +218,20 @@ fn draw(canvas: &mut dyn Surface, r_probe: f64, alpha: f64) {
             let a0 = TAU * (seg as f64) / 32.0;
             let a1 = TAU * ((seg + 1) as f64) / 32.0;
             canvas.line(
-                (cx + r * a0.cos() * sx).round() as i32,
-                (cy - r * a0.sin() * sy).round() as i32,
-                (cx + r * a1.cos() * sx).round() as i32,
-                (cy - r * a1.sin() * sy).round() as i32,
+                (cx + r * crate::fmath::cos(a0) * sx).round() as i32,
+                (cy - r * crate::fmath::sin(a0) * sy).round() as i32,
+                (cx + r * crate::fmath::cos(a1) * sx).round() as i32,
+                (cy - r * crate::fmath::sin(a1) * sy).round() as i32,
                 mark,
             );
         }
     }
 
     // Hot (+) and cold (-) global extrema sitting strictly on boundary rim r = 1.
-    let hx = (cx + alpha.cos() * sx).round() as i32;
-    let hy = (cy - alpha.sin() * sy).round() as i32;
-    let lx = (cx - alpha.cos() * sx).round() as i32;
-    let ly = (cy + alpha.sin() * sy).round() as i32;
+    let hx = (cx + crate::fmath::cos(alpha) * sx).round() as i32;
+    let hy = (cy - crate::fmath::sin(alpha) * sy).round() as i32;
+    let lx = (cx - crate::fmath::cos(alpha) * sx).round() as i32;
+    let ly = (cy + crate::fmath::sin(alpha) * sy).round() as i32;
     canvas.plot(hx, hy, '#');
     canvas.plot(lx, ly, '.');
 

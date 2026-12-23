@@ -65,7 +65,7 @@ impl Harmonograph {
         } else {
             0.0
         };
-        center + 0.006 * (TAU * phase).sin()
+        center + 0.006 * crate::fmath::sin(TAU * phase)
     }
 
     /// Draw one decaying trace with the given physics, sampled at `steps`
@@ -114,9 +114,9 @@ fn point(s: f64, detune: f64) -> (f64, f64) {
 
 /// The pen position with the damping itself in hand: how fast the swings die.
 fn point_damped(s: f64, detune: f64, damp: f64) -> (f64, f64) {
-    let decay = (-damp * s).exp();
-    let x = ((2.0 * s).sin() + ((3.0 + detune) * s + 1.0).sin()) * 0.5 * decay;
-    let y = ((3.0 * s).sin() + ((2.0 - detune) * s + 0.7).sin()) * 0.5 * decay;
+    let decay = crate::fmath::exp(-damp * s);
+    let x = (crate::fmath::sin(2.0 * s) + crate::fmath::sin((3.0 + detune) * s + 1.0)) * 0.5 * decay;
+    let y = (crate::fmath::sin(3.0 * s) + crate::fmath::sin((2.0 - detune) * s + 0.7)) * 0.5 * decay;
     (x, y)
 }
 
@@ -233,7 +233,7 @@ mod tests {
     #[test]
     fn the_swing_decays() {
         let (x_early, _) = point(1.0, 0.0);
-        let envelope_late = (-DAMP * 50.0_f64).exp();
+        let envelope_late = crate::fmath::exp(-DAMP * 50.0_f64);
         assert!(envelope_late < 1.0);
         // Late motion is bounded by the (smaller) envelope.
         let (x_late, y_late) = point(50.0, 0.0);

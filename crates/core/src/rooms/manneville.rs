@@ -145,7 +145,7 @@ impl Room for Manneville {
         }
         let e = epsilon(t, hands.last().copied(), self.seed).max(1e-6);
         // Type-I intermittency: mean laminar length ~ eps^{-0.5}.
-        let lam = e.powf(-0.5);
+        let lam = crate::fmath::powf(e, -0.5);
         Some(format!("eps={e:.4}  laminar~{lam:.1}"))
     }
 

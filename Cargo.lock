@@ -1571,6 +1571,9 @@ dependencies = [
 [[package]]
 name = "numinous-core"
 version = "0.5.0-alpha.27"
+dependencies = [
+ "libm",
+]
 
 [[package]]
 name = "numinous-gpu"

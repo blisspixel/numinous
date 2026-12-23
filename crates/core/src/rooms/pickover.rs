@@ -10,9 +10,9 @@ const ITERS: usize = 24_000;
 
 fn step([x, y, z]: [f64; 3], [a, b, c, d]: [f64; 4]) -> [f64; 3] {
     [
-        (a * y).sin() - z * (b * x).cos(),
-        z * (c * x).sin() - (d * y).cos(),
-        x.sin(),
+        crate::fmath::sin(a * y) - z * crate::fmath::cos(b * x),
+        z * crate::fmath::sin(c * x) - crate::fmath::cos(d * y),
+        crate::fmath::sin(x),
     ]
 }
 

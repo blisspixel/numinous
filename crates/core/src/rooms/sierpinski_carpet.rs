@@ -121,7 +121,7 @@ impl Room for SierpinskiCarpet {
     fn status(&self, t: f64) -> Option<String> {
         let d = depth(t, None);
         // Remaining area fraction (8/9)^d
-        let area = (8.0_f64 / 9.0).powi(d as i32);
+        let area = crate::fmath::powi(8.0_f64 / 9.0, d as i32);
         Some(format!("depth={d}  area~{area:.3}  DRAG:CUT"))
     }
 
@@ -138,9 +138,9 @@ impl Room for SierpinskiCarpet {
             return self.status(t);
         }
         let d = depth(t, hands.last().copied());
-        let area = (8.0_f64 / 9.0).powi(d as i32);
+        let area = crate::fmath::powi(8.0_f64 / 9.0, d as i32);
         // Hausdorff dim log 8 / log 3
-        let dim = 8.0_f64.ln() / 3.0_f64.ln();
+        let dim = crate::fmath::ln(8.0_f64) / crate::fmath::ln(3.0_f64);
         Some(format!("CUT d={d}  area={area:.3}  dim={dim:.2}"))
     }
 

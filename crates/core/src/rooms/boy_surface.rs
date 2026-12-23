@@ -56,23 +56,23 @@ fn draw(canvas: &mut dyn Surface, th0: f64, seed: u64) {
         let mut prev: Option<(i32, i32)> = None;
         for u_i in 0..=90 {
             let u = std::f64::consts::TAU * (u_i as f64) / 90.0 + th0 * 0.1;
-            let w = u.cos() + v.cos() * g.sqrt() * 0.0; // keep real
+            let w = crate::fmath::cos(u) + crate::fmath::cos(v) * g.sqrt() * 0.0; // keep real
             let _ = w;
-            let z = u.cos() + std::f64::consts::FRAC_1_SQRT_2 * v.cos() * (u * 0.0 + 1.0);
+            let z = crate::fmath::cos(u) + std::f64::consts::FRAC_1_SQRT_2 * crate::fmath::cos(v) * (u * 0.0 + 1.0);
             let re = (2.0 / 3.0)
-                * (u.cos() * v.cos() * (3.0 * u).cos()
-                    - 2.0 * (1.0 + (u * 0.0)).sqrt() * (2.0 * u).sin() * (2.0 * v).sin());
+                * (crate::fmath::cos(u) * crate::fmath::cos(v) * crate::fmath::cos(3.0 * u)
+                    - 2.0 * (1.0 + (u * 0.0)).sqrt() * crate::fmath::sin(2.0 * u) * crate::fmath::sin(2.0 * v));
             // simplified parametric:
             let x = ((2.0 / 3.0)
-                * (u.cos() * (2.0 * u).cos() * (2.0 * v).sin()
-                    + std::f64::consts::SQRT_2 * (2.0 * u).sin() * v.cos() * v.cos()))
-                / (g - std::f64::consts::SQRT_2 * (2.0 * u).sin() * (3.0 * v).sin());
+                * (crate::fmath::cos(u) * crate::fmath::cos(2.0 * u) * crate::fmath::sin(2.0 * v)
+                    + std::f64::consts::SQRT_2 * crate::fmath::sin(2.0 * u) * crate::fmath::cos(v) * crate::fmath::cos(v)))
+                / (g - std::f64::consts::SQRT_2 * crate::fmath::sin(2.0 * u) * crate::fmath::sin(3.0 * v));
             let y = ((2.0 / 3.0)
-                * (u.cos() * (2.0 * u).sin() * (2.0 * v).sin()
-                    - std::f64::consts::SQRT_2 * (2.0 * u).cos() * v.cos() * v.cos()))
-                / (g - std::f64::consts::SQRT_2 * (2.0 * u).sin() * (3.0 * v).sin());
-            let zz = ((2.0 / 3.0) * u.cos() * u.cos() * (2.0 * v).cos())
-                / (g - std::f64::consts::SQRT_2 * (2.0 * u).sin() * (3.0 * v).sin());
+                * (crate::fmath::cos(u) * crate::fmath::sin(2.0 * u) * crate::fmath::sin(2.0 * v)
+                    - std::f64::consts::SQRT_2 * crate::fmath::cos(2.0 * u) * crate::fmath::cos(v) * crate::fmath::cos(v)))
+                / (g - std::f64::consts::SQRT_2 * crate::fmath::sin(2.0 * u) * crate::fmath::sin(3.0 * v));
+            let zz = ((2.0 / 3.0) * crate::fmath::cos(u) * crate::fmath::cos(u) * crate::fmath::cos(2.0 * v))
+                / (g - std::f64::consts::SQRT_2 * crate::fmath::sin(2.0 * u) * crate::fmath::sin(3.0 * v));
             let _ = (re, z);
             if !x.is_finite() || !y.is_finite() || !zz.is_finite() {
                 prev = None;

@@ -52,7 +52,7 @@ pub fn ball_area(v: f64) -> f64 {
     if v <= 0.0 || !v.is_finite() {
         return 0.0;
     }
-    (36.0 * PI).cbrt() * v.powf(2.0 / 3.0)
+    crate::fmath::cbrt(36.0 * PI) * crate::fmath::powf(v, 2.0 / 3.0)
 }
 
 /// Surface area of a unit-period circular cylinder enclosing volume `v` in `T^3`.
@@ -119,13 +119,13 @@ fn view_params(t: f64, hand: Option<(f64, f64)>, seed: u64) -> (f64, f64) {
         };
         (v, tilt)
     } else {
-        let u = 0.5 - 0.5 * (TAU * phase_unit(t)).cos();
+        let u = 0.5 - 0.5 * crate::fmath::cos(TAU * phase_unit(t));
         (0.03 + 0.45 * u, base_yaw)
     }
 }
 
 fn project_iso(p: (f64, f64, f64), yaw: f64, center: (f64, f64), scale: (f64, f64)) -> (i32, i32) {
-    let (s, c) = yaw.sin_cos();
+    let (s, c) = crate::fmath::sin_cos(yaw);
     let rx = p.0 * c - p.1 * s;
     let ry = p.0 * s + p.1 * c;
     let pitch_x = rx;
@@ -178,15 +178,15 @@ fn draw(canvas: &mut dyn Surface, volume: f64, yaw: f64) {
     let (phase_kind, area) = minimal_phase(volume);
     match phase_kind {
         TorusPhase::Ball => {
-            let rad = ((3.0 * volume) / (4.0 * PI)).cbrt().min(0.49);
+            let rad = crate::fmath::cbrt((3.0 * volume) / (4.0 * PI)).min(0.49);
             for lat in [-0.6, 0.0, 0.6] {
-                let zr = rad * (lat * PI * 0.5).sin();
-                let rr = rad * (lat * PI * 0.5).cos();
+                let zr = rad * crate::fmath::sin(lat * PI * 0.5);
+                let rr = rad * crate::fmath::cos(lat * PI * 0.5);
                 for seg in 0..24 {
                     let a0 = TAU * (seg as f64) / 24.0;
                     let a1 = TAU * ((seg + 1) as f64) / 24.0;
-                    let p0 = pt(rr * a0.cos(), rr * a0.sin(), zr);
-                    let p1 = pt(rr * a1.cos(), rr * a1.sin(), zr);
+                    let p0 = pt(rr * crate::fmath::cos(a0), rr * crate::fmath::sin(a0), zr);
+                    let p1 = pt(rr * crate::fmath::cos(a1), rr * crate::fmath::sin(a1), zr);
                     canvas.line(p0.0, p0.1, p1.0, p1.1, '#');
                 }
             }
@@ -195,8 +195,8 @@ fn draw(canvas: &mut dyn Surface, volume: f64, yaw: f64) {
                 for seg in 0..24 {
                     let th0 = TAU * (seg as f64) / 24.0;
                     let th1 = TAU * ((seg + 1) as f64) / 24.0;
-                    let p0 = pt(rad * th0.cos() * phi.cos(), rad * th0.cos() * phi.sin(), rad * th0.sin());
-                    let p1 = pt(rad * th1.cos() * phi.cos(), rad * th1.cos() * phi.sin(), rad * th1.sin());
+                    let p0 = pt(rad * crate::fmath::cos(th0) * crate::fmath::cos(phi), rad * crate::fmath::cos(th0) * crate::fmath::sin(phi), rad * crate::fmath::sin(th0));
+                    let p1 = pt(rad * crate::fmath::cos(th1) * crate::fmath::cos(phi), rad * crate::fmath::cos(th1) * crate::fmath::sin(phi), rad * crate::fmath::sin(th1));
                     canvas.line(p0.0, p0.1, p1.0, p1.1, '*');
                 }
             }
@@ -207,15 +207,15 @@ fn draw(canvas: &mut dyn Surface, volume: f64, yaw: f64) {
                 for seg in 0..24 {
                     let a0 = TAU * (seg as f64) / 24.0;
                     let a1 = TAU * ((seg + 1) as f64) / 24.0;
-                    let p0 = pt(rad * a0.cos(), rad * a0.sin(), z);
-                    let p1 = pt(rad * a1.cos(), rad * a1.sin(), z);
+                    let p0 = pt(rad * crate::fmath::cos(a0), rad * crate::fmath::sin(a0), z);
+                    let p1 = pt(rad * crate::fmath::cos(a1), rad * crate::fmath::sin(a1), z);
                     canvas.line(p0.0, p0.1, p1.0, p1.1, '#');
                 }
             }
             for rib in 0..8 {
                 let a = TAU * (rib as f64) / 8.0;
-                let p0 = pt(rad * a.cos(), rad * a.sin(), -0.5);
-                let p1 = pt(rad * a.cos(), rad * a.sin(), 0.5);
+                let p0 = pt(rad * crate::fmath::cos(a), rad * crate::fmath::sin(a), -0.5);
+                let p1 = pt(rad * crate::fmath::cos(a), rad * crate::fmath::sin(a), 0.5);
                 canvas.line(p0.0, p0.1, p1.0, p1.1, '*');
             }
         }

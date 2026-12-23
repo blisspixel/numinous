@@ -8,7 +8,7 @@ pub(crate) fn source_frame(width: u32, height: u32) -> Vec<u8> {
             let normalized_y = y as f32 * height_scale;
             let dx = normalized_x - 0.52;
             let dy = normalized_y - 0.46;
-            let glow = (-42.0 * (dx * dx + dy * dy)).exp();
+            let glow = numinous_core::fmath::exp_f32(-42.0 * (dx * dx + dy * dy));
             let index = (y as usize * width as usize + x as usize) * 4;
             rgba[index] = ((0.05 + normalized_x * 0.35 + glow * 0.85).min(1.0) * 255.0) as u8;
             rgba[index + 1] = ((0.03 + normalized_y * 0.22 + glow * 0.70).min(1.0) * 255.0) as u8;

@@ -55,12 +55,12 @@ fn bloch_loop_point(radius: f64, tilt: f64, azimuth: f64) -> (f64, f64, f64) {
     let tilt = if tilt.is_finite() { tilt } else { 0.0 };
     let azimuth = if azimuth.is_finite() { azimuth } else { 0.0 };
     let z = (1.0 - radius * radius).sqrt();
-    let x = radius * azimuth.cos();
-    let y = radius * azimuth.sin();
+    let x = radius * crate::fmath::cos(azimuth);
+    let y = radius * crate::fmath::sin(azimuth);
     (
         x,
-        y * tilt.cos() - z * tilt.sin(),
-        y * tilt.sin() + z * tilt.cos(),
+        y * crate::fmath::cos(tilt) - z * crate::fmath::sin(tilt),
+        y * crate::fmath::sin(tilt) + z * crate::fmath::cos(tilt),
     )
 }
 
@@ -113,8 +113,8 @@ fn draw(canvas: &mut dyn Surface, rho: f64, seed: u64) {
     let mut prev: Option<(i32, i32)> = None;
     for i in 0..=48 {
         let th = 2.0 * std::f64::consts::PI * (i as f64 / 48.0);
-        let px = (cx + r_sphere * th.cos()).round() as i32;
-        let py = (cy - r_sphere * th.sin() * 0.55).round() as i32;
+        let px = (cx + r_sphere * crate::fmath::cos(th)).round() as i32;
+        let py = (cy - r_sphere * crate::fmath::sin(th) * 0.55).round() as i32;
         if let Some((ox, oy)) = prev {
             canvas.line(ox, oy, px, py, '.');
         }
@@ -152,11 +152,11 @@ fn draw(canvas: &mut dyn Surface, rho: f64, seed: u64) {
         f64::from(base.0 - pole.0),
         f64::from(base.1 - pole.1),
     );
-    let reach = away.0.hypot(away.1).max(1.0);
+    let reach = crate::fmath::hypot(away.0, away.1).max(1.0);
     let heading = (away.0 / reach, away.1 / reach);
     let turned = (
-        heading.0 * phase.cos() - heading.1 * phase.sin(),
-        heading.0 * phase.sin() + heading.1 * phase.cos(),
+        heading.0 * crate::fmath::cos(phase) - heading.1 * crate::fmath::sin(phase),
+        heading.0 * crate::fmath::sin(phase) + heading.1 * crate::fmath::cos(phase),
     );
     let tip = |direction: (f64, f64)| {
         (

@@ -55,9 +55,9 @@ fn draw(canvas: &mut dyn Surface, k: f64, seed: u64) {
     let mut prev: Option<(i32, i32)> = None;
     for i in 0..=160 {
         let th = std::f64::consts::TAU * (i as f64) / 160.0;
-        let wiggle = k * 0.35 * (3.0 * th + phase).sin() + k * 0.2 * (5.0 * th).cos();
-        let x = r * (th.cos() + 0.25 * k * (2.0 * th).sin());
-        let y = r * (th.sin() + wiggle * 0.5) * 0.7;
+        let wiggle = k * 0.35 * crate::fmath::sin(3.0 * th + phase) + k * 0.2 * crate::fmath::cos(5.0 * th);
+        let x = r * (crate::fmath::cos(th) + 0.25 * k * crate::fmath::sin(2.0 * th));
+        let y = r * (crate::fmath::sin(th) + wiggle * 0.5) * 0.7;
         let px = (cx + x).round() as i32;
         let py = (cy - y).round() as i32;
         if let Some((ox, oy)) = prev {
@@ -69,8 +69,8 @@ fn draw(canvas: &mut dyn Surface, k: f64, seed: u64) {
     prev = None;
     for i in 0..=60 {
         let th = std::f64::consts::TAU * (i as f64) / 60.0;
-        let x = r * 0.85 * th.cos();
-        let y = r * 0.85 * th.sin() * 0.7;
+        let x = r * 0.85 * crate::fmath::cos(th);
+        let y = r * 0.85 * crate::fmath::sin(th) * 0.7;
         let px = (cx + x).round() as i32;
         let py = (cy - y).round() as i32;
         if i % 2 == 0

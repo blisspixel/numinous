@@ -60,8 +60,8 @@ fn draw(canvas: &mut dyn Surface, k_c: f64, seed: u64) {
     let mut prev2: Option<(i32, i32)> = None;
     for col in 0..width {
         let t = t_end * (col as f64) / width.saturating_sub(1).max(1) as f64;
-        let xs = (w_s * t + phase).sin();
-        let xa = (w_a * t).sin();
+        let xs = crate::fmath::sin(w_s * t + phase);
+        let xa = crate::fmath::sin(w_a * t);
         // show mixture: mostly symmetric with a bit of anti for visual
         let x1 = 0.7 * xs + 0.3 * xa;
         let x2 = 0.7 * xs - 0.3 * xa;

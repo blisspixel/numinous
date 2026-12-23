@@ -34,7 +34,7 @@ impl Experiment {
     }
 
     fn paths(self, x: f64) -> [f64; 2] {
-        self.sources().map(|s| (x - s).hypot(self.distance))
+        self.sources().map(|s| crate::fmath::hypot(x - s, self.distance))
     }
 
     // Equal in-phase amplitudes, normalized to the central maximum. Distances
@@ -43,7 +43,7 @@ impl Experiment {
     fn intensity(self, x: f64) -> f64 {
         let [r1, r2] = self.paths(x);
         let phase = std::f64::consts::TAU * (r1 - r2) / self.wavelength;
-        0.5 * (1.0 + phase.cos())
+        0.5 * (1.0 + crate::fmath::cos(phase))
     }
 }
 
@@ -222,7 +222,7 @@ mod tests {
         }
         let x = super::DETECTOR_X;
         let [a, b] = base.sources();
-        let difference = ((x - a).hypot(base.distance) - (x - b).hypot(base.distance)).abs();
+        let difference = (crate::fmath::hypot(x - a, base.distance) - crate::fmath::hypot(x - b, base.distance)).abs();
         let bright = super::Experiment {
             wavelength: difference,
             ..base

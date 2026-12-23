@@ -87,8 +87,8 @@ mod tests {
         let fy = (lightness + 16.0) / 116.0;
         let (fx, fz) = (fy + a / 500.0, fy - b / 200.0);
         let inverse = |t: f64| {
-            if t.powi(3) > 216.0 / 24389.0 {
-                t.powi(3)
+            if crate::fmath::powi(t, 3) > 216.0 / 24389.0 {
+                crate::fmath::powi(t, 3)
             } else {
                 (t - 4.0 / 29.0) * 108.0 / 841.0
             }
@@ -106,7 +106,7 @@ mod tests {
         let coded = if clamped <= 0.003_130_8 {
             12.92 * clamped
         } else {
-            1.055 * clamped.powf(1.0 / 2.4) - 0.055
+            1.055 * crate::fmath::powf(clamped, 1.0 / 2.4) - 0.055
         };
         (coded * 255.0).round() as u8
     }
@@ -223,8 +223,8 @@ mod tests {
             assert!(accent_in_band(moved), "{accent:?} -> {moved:?}");
             let [_, a0, b0] = dichromacy::lab(accent);
             let [_, a1, b1] = dichromacy::lab(moved);
-            if a0.hypot(b0) > 10.0 {
-                let turn = (b1.atan2(a1) - b0.atan2(a0)).abs();
+            if crate::fmath::hypot(a0, b0) > 10.0 {
+                let turn = (crate::fmath::atan2(b1, a1) - crate::fmath::atan2(b0, a0)).abs();
                 let turn = turn.min(std::f64::consts::TAU - turn);
                 assert!(turn < 0.12, "{accent:?} -> {moved:?} turned {turn:.3} rad");
             }

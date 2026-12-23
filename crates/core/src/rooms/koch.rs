@@ -69,7 +69,7 @@ fn snowflake(depth: usize) -> Vec<(f64, f64)> {
 
 fn perimeter_factor(depth: usize) -> f64 {
     // Each generation multiplies edge count by 4/3 relative length.
-    (4.0_f64 / 3.0).powi(depth as i32)
+    crate::fmath::powi(4.0_f64 / 3.0, depth as i32)
 }
 
 fn draw(canvas: &mut dyn Surface, pts: &[(f64, f64)]) {

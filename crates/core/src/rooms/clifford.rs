@@ -55,8 +55,8 @@ fn params(t: f64, hand: Option<(f64, f64)>, seed: u64) -> (f64, f64, f64, f64) {
 
 fn step((x, y): (f64, f64), [a, b, c, d]: [f64; 4]) -> (f64, f64) {
     (
-        (a * y).sin() + c * (a * x).cos(),
-        (b * x).sin() + d * (b * y).cos(),
+        crate::fmath::sin(a * y) + c * crate::fmath::cos(a * x),
+        crate::fmath::sin(b * x) + d * crate::fmath::cos(b * y),
     )
 }
 

@@ -31,8 +31,8 @@ fn sites(t: f64, variation: u64) -> Vec<(f64, f64)> {
             let phase = rng.next_f64() * TAU;
             let angle = phase + TAU * t;
             (
-                (home.0 + orbit * angle.cos()).rem_euclid(1.0),
-                (home.1 + orbit * angle.sin()).rem_euclid(1.0),
+                (home.0 + orbit * crate::fmath::cos(angle)).rem_euclid(1.0),
+                (home.1 + orbit * crate::fmath::sin(angle)).rem_euclid(1.0),
             )
         })
         .collect()
@@ -196,7 +196,7 @@ impl Room for Voronoi {
                 let mut best_i = 0usize;
                 let mut best_d = f64::INFINITY;
                 for (i, &(wx, wy)) in wells.iter().enumerate() {
-                    let d = (x - wx).hypot(y - wy);
+                    let d = crate::fmath::hypot(x - wx, y - wy);
                     if d < best_d {
                         best_d = d;
                         best_i = i;

@@ -31,7 +31,7 @@ fn gamma(t: f64, hand: Option<(f64, f64)>, seed: u64) -> f64 {
 fn flow([x, v]: State, time: f64, drive: f64) -> State {
     [
         v,
-        x - x.powi(3) - DAMPING * v + drive * (DRIVE_FREQUENCY * time).cos(),
+        x - crate::fmath::powi(x, 3) - DAMPING * v + drive * crate::fmath::cos(DRIVE_FREQUENCY * time),
     ]
 }
 
@@ -201,7 +201,7 @@ mod tests {
     use crate::room::{MAX_ROOM_POKES, Room, RoomInput, inputs_from_pokes};
 
     fn energy([x, v]: State) -> f64 {
-        0.5 * v * v - 0.5 * x * x + 0.25 * x.powi(4)
+        0.5 * v * v - 0.5 * x * x + 0.25 * crate::fmath::powi(x, 4)
     }
 
     fn distance(a: State, b: State) -> f64 {
@@ -220,13 +220,13 @@ mod tests {
         for x in [-2.0, -1.0, -0.1, 0.0, 0.1, 1.0, 2.0] {
             let h = 1e-5;
             let gradient = (energy([x + h, 0.0]) - energy([x - h, 0.0])) / (2.0 * h);
-            assert!((gradient - (-x + x.powi(3))).abs() < 1e-8);
+            assert!((gradient - (-x + crate::fmath::powi(x, 3))).abs() < 1e-8);
             for v in [-1.3, 0.0, 0.7] {
                 for time in [0.0, 0.25, 1.0, 3.0] {
                     let [dx, dv] = flow([x, v], time, 0.6);
                     assert_eq!(dx, v);
-                    let rate = (-x + x.powi(3)) * dx + v * dv;
-                    let supplied_minus_lost = 0.6 * v * (1.2 * time).cos() - 0.3 * v * v;
+                    let rate = (-x + crate::fmath::powi(x, 3)) * dx + v * dv;
+                    let supplied_minus_lost = 0.6 * v * crate::fmath::cos(1.2 * time) - 0.3 * v * v;
                     assert!((rate - supplied_minus_lost).abs() < 1e-12);
                 }
             }
@@ -266,7 +266,7 @@ mod tests {
     fn energy_change_matches_work_and_dissipation_over_the_drawn_horizon() {
         let power = |state: State, time: f64, drive: f64| {
             let v = state[1];
-            drive * v * (DRIVE_FREQUENCY * time).cos() - DAMPING * v * v
+            drive * v * crate::fmath::cos(DRIVE_FREQUENCY * time) - DAMPING * v * v
         };
         let mut worst = 0.0_f64;
         for drive in [0.1, 0.3, 0.6, 0.9, 1.02] {

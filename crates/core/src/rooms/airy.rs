@@ -41,8 +41,8 @@ fn airy_i(x: f64) -> f64 {
     if x.abs() < 1e-6 {
         return 1.0;
     }
-    let s = x.sin() / x;
-    (s * s * (1.0 + 0.15 * (x / 4.0).cos().powi(2))).clamp(0.0, 1.0)
+    let s = crate::fmath::sin(x) / x;
+    (s * s * (1.0 + 0.15 * crate::fmath::powi(crate::fmath::cos(x / 4.0), 2))).clamp(0.0, 1.0)
 }
 
 fn draw(canvas: &mut dyn Surface, sc: f64, seed: u64) {
@@ -80,8 +80,8 @@ fn draw(canvas: &mut dyn Surface, sc: f64, seed: u64) {
         let mut prev: Option<(i32, i32)> = None;
         for i in 0..=steps {
             let th = 2.0 * std::f64::consts::PI * (i as f64 / steps as f64) + rot;
-            let px = (cx + rr * th.cos()).round() as i32;
-            let py = (cy - rr * th.sin() * 0.55).round() as i32; // char aspect-ish
+            let px = (cx + rr * crate::fmath::cos(th)).round() as i32;
+            let py = (cy - rr * crate::fmath::sin(th) * 0.55).round() as i32; // char aspect-ish
             if let Some((ox, oy)) = prev
                 && (px - ox).abs() + (py - oy).abs() > 0
             {

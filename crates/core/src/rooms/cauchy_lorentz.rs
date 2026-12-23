@@ -70,7 +70,7 @@ fn draw(canvas: &mut dyn Surface, g: f64, seed: u64) {
     for col in (0..width).step_by(2) {
         let x = -4.0 + 8.0 * (col as f64) / width.saturating_sub(1).max(1) as f64;
         let z = (x - x0) / sig;
-        let f = gpeak * (-0.5 * z * z).exp();
+        let f = gpeak * crate::fmath::exp(-0.5 * z * z);
         let py = (y0 - f * g_scale).round() as i32;
         if let Some((ox, oy)) = prev {
             canvas.line(ox, oy, col as i32, py, '.');

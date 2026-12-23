@@ -54,8 +54,8 @@ fn params(t: f64, hand: Option<(f64, f64)>, seed: u64) -> (f64, f64, f64, f64) {
 }
 
 fn clifford_step(x: f64, y: f64, a: f64, b: f64, c: f64, d: f64) -> (f64, f64) {
-    let nx = (a * y).sin() + c * (a * x).cos();
-    let ny = (b * x).sin() + d * (b * y).cos();
+    let nx = crate::fmath::sin(a * y) + c * crate::fmath::cos(a * x);
+    let ny = crate::fmath::sin(b * x) + d * crate::fmath::cos(b * y);
     (nx, ny)
 }
 
