@@ -397,3 +397,64 @@ fn rabinovich_fabrikant_tour_stays_inside_the_regional_flash_budget() {
         failures.join("\n")
     );
 }
+
+#[test]
+fn wave5_smoothed_faster_tours_clear_regional_budget_and_move() {
+    use crate::photosensitivity::frame_luminance;
+    const TARGETS: &[&str] = &[
+        "clifford",
+        "dejong",
+        "hofstadter-q",
+        "menagerie",
+        "pickover",
+        "rossler",
+        "sandpile",
+        "sieve",
+        "whispering-table",
+    ];
+    let mut failures = Vec::new();
+    for &id in TARGETS {
+        let room = room_by_id(id).expect("catalog room");
+        let mut captures = [(
+            Era::Modern,
+            RegionalFlashCapture::new(FLASH_REFERENCE.0, FLASH_REFERENCE.1).expect("raster"),
+        )];
+        let mut min_lum = f64::INFINITY;
+        let mut max_lum = f64::NEG_INFINITY;
+        super::visit_era_frames(
+            room.as_ref(),
+            FLASH_REFERENCE,
+            &mut captures,
+            |capture, frame| {
+                assert!(capture.push(frame), "raster size");
+                let lum = frame_luminance(frame);
+                min_lum = min_lum.min(lum);
+                max_lum = max_lum.max(lum);
+            },
+        );
+        let swing = max_lum - min_lum;
+        if swing <= 0.01 {
+            failures.push(format!("{id}: swing {swing:.5} <= 0.01 (tour too static)"));
+        }
+        for (era, capture) in captures {
+            for step in SPEEDS {
+                let measured = capture
+                    .at_step(step, crate::APP_FRAMES_PER_SECOND as usize)
+                    .expect("capture");
+                let general = super::flash_overage(measured.general.rate);
+                let red = super::flash_overage(measured.red.rate);
+                if general != 0 || red != 0 {
+                    failures.push(format!(
+                        "{id} {era:?} at {step}x: general {general} (raw {}), red {red} (raw {}), swing {swing:.4}",
+                        measured.general.rate, measured.red.rate
+                    ));
+                }
+            }
+        }
+    }
+    assert!(
+        failures.is_empty(),
+        "wave5 smoothed faster tours:\n{}",
+        failures.join("\n")
+    );
+}

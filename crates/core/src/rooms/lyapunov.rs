@@ -44,7 +44,7 @@ fn lyap(r: f64) -> f64 {
     for _ in 0..200 {
         x = r * x * (1.0 - x);
         let der = (r * (1.0 - 2.0 * x)).abs().max(1e-12);
-        sum += der.ln();
+        sum += crate::fmath::ln(der);
     }
     sum / 200.0
 }

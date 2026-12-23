@@ -42,10 +42,10 @@ fn loss(x: f64, y: f64, seed: u64) -> f64 {
     } else {
         (seed % 5) as f64 * 0.05
     };
-    let b1 = (x - 0.8 - s).powi(2) + (y - 0.6).powi(2);
-    let b2 = 0.6 * ((x + 1.0 + s).powi(2) + (y + 0.8).powi(2));
-    let ridge = 0.15 * (-((x + y) * 0.8).powi(2)).exp() * (x * y).abs();
-    b1.min(b2) + ridge + 0.05 * (x * 3.0 + phase_unit(0.0)).sin().abs()
+    let b1 = crate::fmath::powi(x - 0.8 - s, 2) + crate::fmath::powi(y - 0.6, 2);
+    let b2 = 0.6 * (crate::fmath::powi(x + 1.0 + s, 2) + crate::fmath::powi(y + 0.8, 2));
+    let ridge = 0.15 * crate::fmath::exp(-crate::fmath::powi((x + y) * 0.8, 2)) * (x * y).abs();
+    b1.min(b2) + ridge + 0.05 * crate::fmath::sin(x * 3.0 + phase_unit(0.0)).abs()
 }
 
 fn grad(x: f64, y: f64, seed: u64) -> (f64, f64) {
@@ -144,7 +144,7 @@ impl Room for GradientValley {
 
     fn render(&self, canvas: &mut dyn Surface, t: f64) {
         let a = phase_unit(t) * std::f64::consts::TAU;
-        let start = (1.5 * a.cos(), 1.2 * a.sin());
+        let start = (1.5 * crate::fmath::cos(a), 1.2 * crate::fmath::sin(a));
         let path = descend(start, self.seed, 0.15);
         draw(canvas, self.seed, &path, t);
     }
@@ -169,7 +169,7 @@ impl Room for GradientValley {
 
     fn status(&self, t: f64) -> Option<String> {
         let a = phase_unit(t) * std::f64::consts::TAU;
-        let start = (1.5 * a.cos(), 1.2 * a.sin());
+        let start = (1.5 * crate::fmath::cos(a), 1.2 * crate::fmath::sin(a));
         let path = descend(start, self.seed, 0.15);
         let end = *path.last().unwrap_or(&start);
         let l = loss(end.0, end.1, self.seed);

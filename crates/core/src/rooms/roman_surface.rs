@@ -48,16 +48,16 @@ fn draw(canvas: &mut dyn Surface, ang: f64, seed: u64) {
     // (scaled Steiner immersion)
     let u_n = 28;
     let v_n = 28;
-    let cos_a = ang.cos();
-    let sin_a = ang.sin();
+    let cos_a = crate::fmath::cos(ang);
+    let sin_a = crate::fmath::sin(ang);
     for ui in 0..=u_n {
         let u = std::f64::consts::PI * (ui as f64 / u_n as f64);
         let mut prev: Option<(i32, i32)> = None;
         for vi in 0..=v_n {
             let v = std::f64::consts::PI * (vi as f64 / v_n as f64);
-            let x = (2.0 * u).sin() * v.cos().powi(2);
-            let y = (2.0 * v).sin() * u.cos().powi(2);
-            let z = (2.0 * u).cos() * (2.0 * v).cos();
+            let x = crate::fmath::sin(2.0 * u) * crate::fmath::powi(crate::fmath::cos(v), 2);
+            let y = crate::fmath::sin(2.0 * v) * crate::fmath::powi(crate::fmath::cos(u), 2);
+            let z = crate::fmath::cos(2.0 * u) * crate::fmath::cos(2.0 * v);
             let xr = x * cos_a - z * sin_a;
             let zr = x * sin_a + z * cos_a;
             let d = 1.0 / (2.2 + zr * 0.4);

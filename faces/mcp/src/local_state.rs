@@ -168,6 +168,7 @@ pub(super) fn forget_tool(args: &Value, paths: &LocalStatePaths) -> Value {
                     "Rust toolchain",
                     "bundled canonical Cairn stones",
                 ],
+                "summary": text,
             }),
         );
     }
@@ -197,12 +198,13 @@ pub(super) fn forget_tool(args: &Value, paths: &LocalStatePaths) -> Value {
             after.total_managed_bytes()
         ));
     }
+    let summary = format!(
+        "Selected local state erased and verified. {} managed stores and {} known bytes remain. Bundled canonical Cairn stones and user-selected exports were not changed.",
+        after.managed_residue_count(),
+        after.total_managed_bytes()
+    );
     super::tool_structured(
-        &format!(
-            "Selected local state erased and verified. {} managed stores and {} known bytes remain. Bundled canonical Cairn stones and user-selected exports were not changed.",
-            after.managed_residue_count(),
-            after.total_managed_bytes()
-        ),
+        &summary,
         json!({
             "action": "erase",
             "confirmed": true,
@@ -218,6 +220,7 @@ pub(super) fn forget_tool(args: &Value, paths: &LocalStatePaths) -> Value {
             "all_local": all_local,
             "before": inventory_json(&before),
             "residue": inventory_json(&after),
+            "summary": summary,
         }),
     )
 }

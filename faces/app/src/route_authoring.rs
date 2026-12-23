@@ -1536,8 +1536,8 @@ impl Panel {
                     / self.workbench.town().junctions as f64
                     - std::f64::consts::FRAC_PI_2;
                 (
-                    (width as f64 * (0.5 + 0.35 * angle.cos())) as i32,
-                    (height as f64 * (0.5 + 0.35 * angle.sin())) as i32,
+                    (width as f64 * (0.5 + 0.35 * numinous_core::fmath::cos(angle))) as i32,
+                    (height as f64 * (0.5 + 0.35 * numinous_core::fmath::sin(angle))) as i32,
                 )
             })
             .collect::<Vec<_>>();
@@ -1553,11 +1553,11 @@ impl Panel {
                     / self.workbench.town().junctions as f64
                     - std::f64::consts::FRAC_PI_2;
                 (
-                    0.5 + 0.35 * angle.cos(),
+                    0.5 + 0.35 * numinous_core::fmath::cos(angle),
                     if search {
-                        0.55 + 0.065 * angle.sin()
+                        0.55 + 0.065 * numinous_core::fmath::sin(angle)
                     } else {
-                        0.73 + 0.11 * angle.sin()
+                        0.73 + 0.11 * numinous_core::fmath::sin(angle)
                     },
                 )
             })

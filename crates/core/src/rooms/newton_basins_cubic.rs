@@ -36,7 +36,7 @@ fn c_param(t: f64, hand: Option<(f64, f64)>, seed: u64) -> (f64, f64) {
         } else {
             (seed % 5) as f64 * 0.05
         };
-        (-0.5 + u * 0.4 + s, 0.3 * (u * std::f64::consts::TAU).sin())
+        (-0.5 + u * 0.4 + s, 0.3 * crate::fmath::sin(u * std::f64::consts::TAU))
     }
 }
 
@@ -74,13 +74,13 @@ fn basin(re: f64, im: f64, cr: f64, ci: f64) -> (u32, u32) {
             return (0, k);
         }
         // three sectors by argument
-        let arg = zi.atan2(zr);
+        let arg = crate::fmath::atan2(zi, zr);
         let sector = ((arg + std::f64::consts::PI) / (std::f64::consts::TAU / 3.0)).floor() as i32;
         if k > 4 && (zr * zr + zi * zi - 1.0).abs() < 0.15 {
             return ((sector.rem_euclid(3) as u32) + 1, k);
         }
     }
-    let arg = zi.atan2(zr);
+    let arg = crate::fmath::atan2(zi, zr);
     let sector = ((arg + std::f64::consts::PI) / (std::f64::consts::TAU / 3.0)).floor() as i32;
     ((sector.rem_euclid(3) as u32) + 1, MAX_ITER)
 }

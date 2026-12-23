@@ -17,10 +17,10 @@ const GRID_H: usize = 41;
 const THRESHOLD: u16 = 4;
 /// Grains poured by each hand press.
 const POUR_GRAINS: u16 = 24;
-/// Center pour at first contact (enough ink for a legible opening pile).
-const ENTRY_GRAINS: u32 = 80;
-/// Additional center grains as `t` sweeps to 1.
-const SWEEP_GRAINS: u32 = 720;
+/// Center pour at first contact (already in the dense avalanche regime).
+const ENTRY_GRAINS: u32 = 540;
+/// Additional gentle center grains as `t` sweeps monotonically to 1.
+const SWEEP_GRAINS: u32 = 96;
 /// Salt mixed into nonzero variation so pour sites drift.
 const VARIATION_SALT: u64 = 0x5A4D_D71E_5EED_0001;
 

@@ -56,8 +56,8 @@ fn draw(canvas: &mut dyn Surface, n: f64, seed: u64) {
     let mut prev: Option<(i32, i32)> = None;
     for i in 0..=steps {
         let th = 2.0 * std::f64::consts::PI * (i as f64 / steps as f64);
-        let c = th.cos().abs().powf(2.0 / n) * th.cos().signum();
-        let s = th.sin().abs().powf(2.0 / n) * th.sin().signum();
+        let c = crate::fmath::powf(crate::fmath::cos(th).abs(), 2.0 / n) * crate::fmath::cos(th).signum();
+        let s = crate::fmath::powf(crate::fmath::sin(th).abs(), 2.0 / n) * crate::fmath::sin(th).signum();
         // polar form of superellipse: x = a |cos|^{2/n} sgn cos, y = b |sin|^{2/n} sgn sin
         let x = a * c;
         let y = b * s;

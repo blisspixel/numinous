@@ -52,15 +52,15 @@ fn draw(canvas: &mut dyn Surface, ab: f64, seed: u64) {
     } else {
         (seed % 7) as f64 * 0.05
     };
-    let cos_r = rot.cos();
-    let sin_r = rot.sin();
+    let cos_r = crate::fmath::cos(rot);
+    let sin_r = crate::fmath::sin(rot);
     // Polar form: r^2 = (a^2 sin^2 - b^2 cos^2) / (sin^2 - cos^2)
     let steps = 360;
     let mut prev: Option<(i32, i32)> = None;
     for i in 0..=steps {
         let th = 2.0 * std::f64::consts::PI * (i as f64 / steps as f64);
-        let s2 = th.sin().powi(2);
-        let c2 = th.cos().powi(2);
+        let s2 = crate::fmath::powi(crate::fmath::sin(th), 2);
+        let c2 = crate::fmath::powi(crate::fmath::cos(th), 2);
         let den = s2 - c2;
         if den.abs() < 0.05 {
             prev = None;
@@ -73,8 +73,8 @@ fn draw(canvas: &mut dyn Surface, ab: f64, seed: u64) {
             continue;
         }
         let r = r2.sqrt();
-        let x = r * th.cos();
-        let y = r * th.sin();
+        let x = r * crate::fmath::cos(th);
+        let y = r * crate::fmath::sin(th);
         let xr = x * cos_r - y * sin_r;
         let yr = x * sin_r + y * cos_r;
         let px = (cx + xr * scale).round() as i32;

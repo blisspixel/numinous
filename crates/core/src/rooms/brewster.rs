@@ -38,25 +38,25 @@ fn angle(t: f64, hand: Option<(f64, f64)>, seed: u64) -> f64 {
 
 fn fresnel_r(i: f64, n1: f64, n2: f64) -> f64 {
     // intensity reflectance average of s and p (toy)
-    let sin_r = (n1 / n2) * i.sin();
+    let sin_r = (n1 / n2) * crate::fmath::sin(i);
     if sin_r > 1.0 {
         return 1.0;
     }
-    let r = sin_r.asin();
+    let r = crate::fmath::asin(sin_r);
     // rp vanishes at brewster
-    let rp_num = n2 * i.cos() - n1 * r.cos();
-    let rp_den = n2 * i.cos() + n1 * r.cos();
-    let rs_num = n1 * i.cos() - n2 * r.cos();
-    let rs_den = n1 * i.cos() + n2 * r.cos();
+    let rp_num = n2 * crate::fmath::cos(i) - n1 * crate::fmath::cos(r);
+    let rp_den = n2 * crate::fmath::cos(i) + n1 * crate::fmath::cos(r);
+    let rs_num = n1 * crate::fmath::cos(i) - n2 * crate::fmath::cos(r);
+    let rs_den = n1 * crate::fmath::cos(i) + n2 * crate::fmath::cos(r);
     let rp = if rp_den.abs() < 1e-12 {
         0.0
     } else {
-        (rp_num / rp_den).powi(2)
+        crate::fmath::powi(rp_num / rp_den, 2)
     };
     let rs = if rs_den.abs() < 1e-12 {
         1.0
     } else {
-        (rs_num / rs_den).powi(2)
+        crate::fmath::powi(rs_num / rs_den, 2)
     };
     0.5 * (rp + rs)
 }
@@ -73,7 +73,7 @@ fn draw(canvas: &mut dyn Surface, i_ang: f64, seed: u64) {
         } else {
             (seed % 3) as f64 * 0.05
         };
-    let brewster = (n2 / n1).atan();
+    let brewster = crate::fmath::atan(n2 / n1);
     // plot R vs angle as curve
     let mut prev: Option<(i32, i32)> = None;
     for col in 0..width {
@@ -142,7 +142,7 @@ impl Room for Brewster {
 
     fn status(&self, t: f64) -> Option<String> {
         let i = angle(t, None, self.seed);
-        let ib = 1.5_f64.atan();
+        let ib = crate::fmath::atan(1.5_f64);
         let d = (i - ib).abs();
         Some(format!("i={i:.2}  iB={ib:.2}  d={d:.2}  DRAG:ANG"))
     }
@@ -160,7 +160,7 @@ impl Room for Brewster {
             return self.status(t);
         }
         let i = angle(t, hands.last().copied(), self.seed);
-        let ib = 1.5_f64.atan();
+        let ib = crate::fmath::atan(1.5_f64);
         let d = (i - ib).abs();
         let pol = if d < 0.05 { "p-pol zero" } else { "Rp>0" };
         Some(format!("i={i:.2}  iB={ib:.2}  {pol}"))

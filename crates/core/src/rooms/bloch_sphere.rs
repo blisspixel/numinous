@@ -51,8 +51,8 @@ fn uv_to_state(u: f64, v: f64) -> (f64, f64, f64) {
     let mut z = (CY - v) / RAD;
     // Undo a mild tilt so vertical on plate is not pure Z.
     let yt = 0.0;
-    let zr = z * TILT.cos() + yt * TILT.sin();
-    let yr = -z * TILT.sin() + yt * TILT.cos();
+    let zr = z * crate::fmath::cos(TILT) + yt * crate::fmath::sin(TILT);
+    let yr = -z * crate::fmath::sin(TILT) + yt * crate::fmath::cos(TILT);
     let mut y = yr;
     z = zr;
     let m = (x * x + y * y + z * z).sqrt();
@@ -79,14 +79,14 @@ fn uv_to_state(u: f64, v: f64) -> (f64, f64, f64) {
 
 /// Spherical angles: theta from +Z (0 = |0>), phi around Z.
 fn cart_to_angles(x: f64, y: f64, z: f64) -> (f64, f64) {
-    let theta = z.clamp(-1.0, 1.0).acos();
-    let phi = y.atan2(x);
+    let theta = crate::fmath::acos(z.clamp(-1.0, 1.0));
+    let phi = crate::fmath::atan2(y, x);
     (theta, phi)
 }
 
 fn angles_to_cart(theta: f64, phi: f64) -> (f64, f64, f64) {
-    let st = theta.sin();
-    (st * phi.cos(), st * phi.sin(), theta.cos())
+    let st = crate::fmath::sin(theta);
+    (st * crate::fmath::cos(phi), st * crate::fmath::sin(phi), crate::fmath::cos(theta))
 }
 
 /// Working pure state after hand or ambient deal + phase precession about Z.
@@ -104,12 +104,12 @@ fn working_state(hand: Option<(f64, f64)>, t: f64, seed: u64) -> (f64, f64, f64,
 }
 
 fn p0(theta: f64) -> f64 {
-    let c = (theta * 0.5).cos();
+    let c = crate::fmath::cos(theta * 0.5);
     c * c
 }
 
 fn is_equator(theta: f64) -> bool {
-    theta.cos().abs() < EQUATOR_COS
+    crate::fmath::cos(theta).abs() < EQUATOR_COS
 }
 
 fn is_north(theta: f64) -> bool {
@@ -167,12 +167,12 @@ fn line_uv(canvas: &mut dyn Surface, u0: f64, v0: f64, u1: f64, v1: f64, ch: cha
 }
 
 fn sphere_to_uv(x: f64, y: f64, z: f64, az: f64) -> (f64, f64) {
-    let c = az.cos();
-    let s = az.sin();
+    let c = crate::fmath::cos(az);
+    let s = crate::fmath::sin(az);
     let xr = x * c - y * s;
     let yr = x * s + y * c;
-    let yt = yr * TILT.cos() - z * TILT.sin();
-    let zt = yr * TILT.sin() + z * TILT.cos();
+    let yt = yr * crate::fmath::cos(TILT) - z * crate::fmath::sin(TILT);
+    let zt = yr * crate::fmath::sin(TILT) + z * crate::fmath::cos(TILT);
     let _ = yt;
     (CX + xr * RAD, CY - zt * RAD)
 }
@@ -188,7 +188,7 @@ fn draw_wire(canvas: &mut dyn Surface, az: f64) {
         let mut prev: Option<(f64, f64)> = None;
         for s in 0..=48 {
             let a = std::f64::consts::TAU * s as f64 / 48.0;
-            let (u, v) = sphere_to_uv(r * a.cos(), r * a.sin(), lat_z, az);
+            let (u, v) = sphere_to_uv(r * crate::fmath::cos(a), r * crate::fmath::sin(a), lat_z, az);
             if let Some((pu, pv)) = prev {
                 line_uv(canvas, pu, pv, u, v, ch);
             }
@@ -201,10 +201,10 @@ fn draw_wire(canvas: &mut dyn Surface, az: f64) {
         let mut prev: Option<(f64, f64)> = None;
         for s in 0..=32 {
             let lat = -std::f64::consts::FRAC_PI_2 + std::f64::consts::PI * s as f64 / 32.0;
-            let cl = lat.cos();
-            let x = cl * long.cos();
-            let y = cl * long.sin();
-            let z = lat.sin();
+            let cl = crate::fmath::cos(lat);
+            let x = cl * crate::fmath::cos(long);
+            let y = cl * crate::fmath::sin(long);
+            let z = crate::fmath::sin(lat);
             let (u, v) = sphere_to_uv(x, y, z, az);
             if let Some((pu, pv)) = prev {
                 line_uv(canvas, pu, pv, u, v, ':');
@@ -248,7 +248,7 @@ fn draw(canvas: &mut dyn Surface, hand: Option<(f64, f64)>, t: f64, seed: u64) {
         let mut prev: Option<(f64, f64)> = None;
         for s in 0..=48 {
             let a = std::f64::consts::TAU * s as f64 / 48.0;
-            let (ue, ve) = sphere_to_uv(a.cos(), a.sin(), 0.0, az);
+            let (ue, ve) = sphere_to_uv(crate::fmath::cos(a), crate::fmath::sin(a), 0.0, az);
             if let Some((pu, pv)) = prev {
                 line_uv(canvas, pu, pv, ue, ve, '*');
             }

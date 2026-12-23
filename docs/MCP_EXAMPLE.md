@@ -76,6 +76,8 @@ Visual alternative: Chaos Game, curtain look at exact phase 0.000. Jump halfway 
 ************************************************************************
 
 Sound: The sound at the cue's still lasts 29.09 seconds and contains 8 mathematical notes. Up to 64 exact note facts follow whether or not audio was requested; returnedNoteCount and truncated state the boundary. Ambient motif: three corners at 132 BPM, E3 E4 G#3 E4 B3 E4 E3 E4. It encodes: always jumping halfway home: three notes and their echo.
+
+Next: watch_show {"audio":false,"height":32,"image":false,"motion":"reduced","position":1,"seed":0,"show":"overture","width":72}
 ```
 
 Selected `structuredContent` fields:
@@ -126,7 +128,10 @@ Request:
 Visible text reply:
 
 ```text
-365 rooms, three doors: Touch one astonishing thing (touch), Walk the Strange Loop (strange-loop), Wander by wing (wander). Follow each door's next field. Read structuredContent.chain for the Strange Loop walk, wings to wander, and rooms for the complete catalog. Look for frontHall to find curated starts and authoredMathematics for deeper reading.
+365 rooms, three doors: Touch one astonishing thing (touch), Walk the Strange Loop (strange-loop), Wander by wing (wander). Read structuredContent for chain, wings, and rooms (frontHall, authoredMathematics).
+
+Next: describe_room {"id":"times-tables"}
+Next: describe_room {"id":"cellular-automata"}
 ```
 
 Selected `structuredContent` fields:

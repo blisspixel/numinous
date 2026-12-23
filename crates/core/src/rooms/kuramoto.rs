@@ -45,8 +45,8 @@ fn order_param(phases: &[f64]) -> f64 {
     let mut sy = 0.0;
     let n = phases.len() as f64;
     for &th in phases {
-        sx += th.cos();
-        sy += th.sin();
+        sx += crate::fmath::cos(th);
+        sy += crate::fmath::sin(th);
     }
     (sx * sx + sy * sy).sqrt() / n
 }
@@ -75,7 +75,7 @@ fn draw(canvas: &mut dyn Surface, k: f64, seed: u64) -> f64 {
         for i in 0..N {
             let mut sum = 0.0;
             for j in 0..N {
-                sum += (phases[j] - phases[i]).sin();
+                sum += crate::fmath::sin(phases[j] - phases[i]);
             }
             next[i] = phases[i] + DT * (omegas[i] + (k / N as f64) * sum);
         }
@@ -89,16 +89,16 @@ fn draw(canvas: &mut dyn Surface, k: f64, seed: u64) -> f64 {
     let mut prev_c: Option<(i32, i32)> = None;
     for i in 0..=96 {
         let th = std::f64::consts::TAU * (i as f64 / 96.0);
-        let px = (cx + rad * th.cos()).round() as i32;
-        let py = (cy - rad * th.sin()).round() as i32;
+        let px = (cx + rad * crate::fmath::cos(th)).round() as i32;
+        let py = (cy - rad * crate::fmath::sin(th)).round() as i32;
         if let Some(o) = prev_c {
             canvas.line(o.0, o.1, px, py, '.');
         }
         prev_c = Some((px, py));
     }
     for &th in &phases {
-        let px = (cx + rad * th.cos()).round() as i32;
-        let py = (cy - rad * th.sin()).round() as i32;
+        let px = (cx + rad * crate::fmath::cos(th)).round() as i32;
+        let py = (cy - rad * crate::fmath::sin(th)).round() as i32;
         let ch = if r > 0.6 { '#' } else { '*' };
         for dy in -1..=1 {
             for dx in -1..=1 {
@@ -112,8 +112,8 @@ fn draw(canvas: &mut dyn Surface, k: f64, seed: u64) -> f64 {
     let mut sx = 0.0;
     let mut sy = 0.0;
     for &th in &phases {
-        sx += th.cos();
-        sy += th.sin();
+        sx += crate::fmath::cos(th);
+        sy += crate::fmath::sin(th);
     }
     sx /= N as f64;
     sy /= N as f64;
@@ -187,7 +187,7 @@ impl Room for Kuramoto {
         let k = coupling(t, hands.last().copied(), self.seed);
         // Recompute r for status by a cheap second run on tiny canvas path
         // Use analytic-ish proxy: stronger K raises expected order
-        let r_est = (1.0 - (-k * 0.4).exp()).clamp(0.0, 1.0);
+        let r_est = (1.0 - crate::fmath::exp(-k * 0.4)).clamp(0.0, 1.0);
         Some(format!("K={k:.3}  R~{r_est:.2}"))
     }
 

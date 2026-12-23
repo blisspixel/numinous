@@ -68,7 +68,7 @@ fn field(x: f64, y: f64, sources: &[(f64, f64)], age: f64) -> f64 {
         let r = (dx * dx + dy * dy).sqrt();
         // Soft 1/sqrt(r) falloff keeps far crests visible without blowing the center.
         let amp = 1.0 / (1.0 + 4.0 * r).sqrt();
-        sum += amp * (k * r - age * TAU).sin();
+        sum += amp * crate::fmath::sin(k * r - age * TAU);
     }
     sum
 }

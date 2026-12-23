@@ -83,10 +83,10 @@ fn eta_spiral(height: f64, terms: usize) -> Vec<(f64, f64)> {
     for n in 1..=terms {
         let nf = n as f64;
         let amp = nf.sqrt().recip();
-        let phase = -height * nf.ln();
+        let phase = -height * crate::fmath::ln(nf);
         let sign = if n % 2 == 1 { 1.0 } else { -1.0 };
-        re += sign * amp * phase.cos();
-        im += sign * amp * phase.sin();
+        re += sign * amp * crate::fmath::cos(phase);
+        im += sign * amp * crate::fmath::sin(phase);
         points.push((re, im));
     }
     points

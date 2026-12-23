@@ -47,7 +47,7 @@ fn erf(x: f64) -> f64 {
     let a4 = -1.453152027;
     let a5 = 1.061405429;
     let poly = ((((a5 * t + a4) * t + a3) * t + a2) * t + a1) * t;
-    sign * (1.0 - poly * (-x * x).exp())
+    sign * (1.0 - poly * crate::fmath::exp(-x * x))
 }
 
 fn draw(canvas: &mut dyn Surface, m: f64, seed: u64) {
@@ -70,7 +70,7 @@ fn draw(canvas: &mut dyn Surface, m: f64, seed: u64) {
     // Gaussian density under the curve as dots
     for col in (0..width).step_by(2) {
         let x = x0 + (x1 - x0) * (col as f64) / width.saturating_sub(1).max(1) as f64;
-        let g = (-x * x).exp() / std::f64::consts::PI.sqrt();
+        let g = crate::fmath::exp(-x * x) / std::f64::consts::PI.sqrt();
         let py = ((1.0 - g * 1.4) * height.saturating_sub(1) as f64).round() as i32;
         canvas.line(col as i32, py, col as i32, py, '.');
     }

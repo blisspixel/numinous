@@ -97,7 +97,7 @@ fn lyapunov(r: f64) -> f64 {
     for _ in 0..LYAPUNOV_STEPS {
         let slope = (r * (1.0 - 2.0 * x)).abs();
         if slope > 1e-12 {
-            sum += slope.ln();
+            sum += crate::fmath::ln(slope);
             counted += 1;
         }
         x = r * x * (1.0 - x);

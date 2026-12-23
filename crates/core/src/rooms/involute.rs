@@ -52,8 +52,8 @@ fn draw(canvas: &mut dyn Surface, n_turns: f64, seed: u64) {
     // base circle
     for i in 0..64 {
         let th = std::f64::consts::TAU * (i as f64 / 64.0);
-        let px = (cx + a * th.cos()).round() as i32;
-        let py = (cy - a * th.sin()).round() as i32;
+        let px = (cx + a * crate::fmath::cos(th)).round() as i32;
+        let py = (cy - a * crate::fmath::sin(th)).round() as i32;
         canvas.plot(px, py, '.');
     }
     // involute: x = a (cos t + t sin t), y = a (sin t - t cos t)
@@ -62,16 +62,16 @@ fn draw(canvas: &mut dyn Surface, n_turns: f64, seed: u64) {
     let mut max_r = a;
     for i in 0..=steps {
         let t = t_max * (i as f64 / steps as f64);
-        let x = a * (t.cos() + t * t.sin());
-        let y = a * (t.sin() - t * t.cos());
-        max_r = max_r.max(x.hypot(y));
+        let x = a * (crate::fmath::cos(t) + t * crate::fmath::sin(t));
+        let y = a * (crate::fmath::sin(t) - t * crate::fmath::cos(t));
+        max_r = max_r.max(crate::fmath::hypot(x, y));
     }
     let scale = (width.min(height) as f64) * 0.42 / max_r.max(1e-6);
     let mut prev: Option<(i32, i32)> = None;
     for i in 0..=steps {
         let t = t_max * (i as f64 / steps as f64) + rot;
-        let x = a * (t.cos() + t * t.sin());
-        let y = a * (t.sin() - t * t.cos());
+        let x = a * (crate::fmath::cos(t) + t * crate::fmath::sin(t));
+        let y = a * (crate::fmath::sin(t) - t * crate::fmath::cos(t));
         let px = (cx + scale * x).round() as i32;
         let py = (cy - scale * y).round() as i32;
         if let Some((ox, oy)) = prev {

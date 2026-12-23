@@ -15,6 +15,8 @@ mod post;
 pub use post::{
     PostCapabilities, PostFrame, SensoryPostRenderer, SensorySurfaceFrame, SensorySurfaceRenderer,
 };
+mod sdf;
+pub use sdf::{TorusSdfRenderer, TorusSdfUniforms, cpu_reference_frame, torus_sdf_uniforms};
 
 /// Largest frame dimension accepted by the renderer.
 pub const MAX_FRAME_DIMENSION: u32 = 4096;
@@ -280,6 +282,81 @@ fn capture_device_errors<T>(
         Some(error) => Err(RenderError::Device(error)),
         None => result,
     }
+}
+
+fn ensure_frame_buffers(
+    device: &wgpu::Device,
+    cache: &mut Option<(u32, u32, wgpu::Buffer, wgpu::Buffer)>,
+    width: u32,
+    height: u32,
+    layout: FrameLayout,
+    storage_label: &'static str,
+    readback_label: &'static str,
+) -> Result<(), RenderError> {
+    let recreate = !matches!(cache, Some((w, h, _, _)) if *w == width && *h == height);
+    if recreate {
+        let storage = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some(storage_label),
+            size: layout.byte_len,
+            usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC,
+            mapped_at_creation: false,
+        });
+        let read = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some(readback_label),
+            size: layout.byte_len,
+            usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        *cache = Some((width, height, storage, read));
+    }
+    Ok(())
+}
+
+#[allow(clippy::too_many_arguments)]
+fn submit_compute_readback(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    pipeline: &wgpu::ComputePipeline,
+    bind_group: &wgpu::BindGroup,
+    storage_buf: &wgpu::Buffer,
+    read_buf: &wgpu::Buffer,
+    layout: FrameLayout,
+    label: &'static str,
+) -> Result<Vec<u8>, RenderError> {
+    let mut encoder =
+        device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: None });
+    {
+        let mut pass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor {
+            label: Some(label),
+            timestamp_writes: None,
+        });
+        pass.set_pipeline(pipeline);
+        pass.set_bind_group(0, bind_group, &[]);
+        pass.dispatch_workgroups(layout.workgroups_x, layout.workgroups_y, 1);
+    }
+    encoder.copy_buffer_to_buffer(storage_buf, 0, read_buf, 0, layout.byte_len);
+    queue.submit(Some(encoder.finish()));
+
+    let slice = read_buf.slice(..);
+    let (tx, rx) = std::sync::mpsc::channel();
+    slice.map_async(wgpu::MapMode::Read, move |result| {
+        let _ = tx.send(result);
+    });
+    let map_result = match device.poll(wgpu::PollType::wait_indefinitely()) {
+        Ok(poll) => validate_map_completion(Ok(poll), rx.recv()),
+        Err(error) => Err(RenderError::Poll(error)),
+    };
+    if let Err(error) = map_result {
+        read_buf.unmap();
+        return Err(error);
+    }
+
+    let bytes = match slice.get_mapped_range() {
+        Ok(mapped) => copy_mapped_bytes(&mapped, layout.byte_len_usize),
+        Err(error) => Err(RenderError::MapRange(error)),
+    };
+    read_buf.unmap();
+    bytes
 }
 
 /// A ready-to-use GPU device and queue, chosen adaptively for this machine.
@@ -565,23 +642,15 @@ impl FractalRenderer {
         layout: FrameLayout,
         params: Params,
     ) -> Result<Vec<u8>, RenderError> {
-        // Reuse the output buffers unless the frame size changed.
-        let recreate = !matches!(&self.buffers, Some((w, h, _, _)) if *w == params.width && *h == params.height);
-        if recreate {
-            let storage = device.create_buffer(&wgpu::BufferDescriptor {
-                label: Some("fractal-output"),
-                size: layout.byte_len,
-                usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC,
-                mapped_at_creation: false,
-            });
-            let read = device.create_buffer(&wgpu::BufferDescriptor {
-                label: Some("fractal-readback"),
-                size: layout.byte_len,
-                usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
-                mapped_at_creation: false,
-            });
-            self.buffers = Some((params.width, params.height, storage, read));
-        }
+        ensure_frame_buffers(
+            device,
+            &mut self.buffers,
+            params.width,
+            params.height,
+            layout,
+            "fractal-output",
+            "fractal-readback",
+        )?;
         let Some((_, _, storage_buf, read_buf)) = &self.buffers else {
             return Err(RenderError::HostAllocation);
         };
@@ -609,41 +678,16 @@ impl FractalRenderer {
                 },
             ],
         });
-
-        let mut encoder =
-            device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: None });
-        {
-            let mut pass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor {
-                label: Some("fractal"),
-                timestamp_writes: None,
-            });
-            pass.set_pipeline(&self.pipeline);
-            pass.set_bind_group(0, &bind_group, &[]);
-            pass.dispatch_workgroups(layout.workgroups_x, layout.workgroups_y, 1);
-        }
-        encoder.copy_buffer_to_buffer(storage_buf, 0, read_buf, 0, layout.byte_len);
-        self.context.queue.submit(Some(encoder.finish()));
-
-        let slice = read_buf.slice(..);
-        let (tx, rx) = std::sync::mpsc::channel();
-        slice.map_async(wgpu::MapMode::Read, move |result| {
-            let _ = tx.send(result);
-        });
-        let map_result = match device.poll(wgpu::PollType::wait_indefinitely()) {
-            Ok(poll) => validate_map_completion(Ok(poll), rx.recv()),
-            Err(error) => Err(RenderError::Poll(error)),
-        };
-        if let Err(error) = map_result {
-            read_buf.unmap();
-            return Err(error);
-        }
-
-        let bytes = match slice.get_mapped_range() {
-            Ok(mapped) => copy_mapped_bytes(&mapped, layout.byte_len_usize),
-            Err(error) => Err(RenderError::MapRange(error)),
-        };
-        read_buf.unmap();
-        bytes
+        submit_compute_readback(
+            device,
+            &self.context.queue,
+            &self.pipeline,
+            &bind_group,
+            storage_buf,
+            read_buf,
+            layout,
+            "fractal",
+        )
     }
 }
 

@@ -194,7 +194,7 @@ pub(super) fn validate_schema_value(
             if !valid {
                 if path == "t" && keyword == "exclusiveMaximum" && bound == 1.0 {
                     return Err(
-                        "Argument 't' must be less than 1. Use a finite phase from 0.0 through 0.999; the loop endpoint is 0.0."
+                        "Argument 't' must be less than 1. Use a finite phase from 0.0 through 0.999."
                             .to_string(),
                     );
                 }
@@ -312,4 +312,125 @@ fn nearest_argument_hint(property: &str, properties: Option<&Map<String, Value>>
         return String::new();
     }
     format!(" Did you mean: {}?", suggestions.join(", "))
+}
+
+/// Build a deterministic `Retry: <tool> <json>` suggestion when a failing
+/// tool call has a safe, unambiguous repair that passes schema validation.
+pub(super) fn recoverable_retry_line(name: &str, args: &Value) -> Option<String> {
+    if name == "workspace" {
+        return Some("Retry: workspace {\"op\":\"inspect\"}".to_string());
+    }
+    let schema = tools_catalog()
+        .get("tools")
+        .and_then(Value::as_array)
+        .and_then(|tools| {
+            tools
+                .iter()
+                .find(|tool| tool.get("name").and_then(Value::as_str) == Some(name))
+        })
+        .and_then(|tool| tool.get("inputSchema"))?;
+    let obj = args.as_object()?;
+    let mut repaired = obj.clone();
+    let properties = schema.get("properties").and_then(Value::as_object);
+    let required: Vec<&str> = schema
+        .get("required")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .collect();
+
+    // 1. Clamp out-of-range finite phase fields in [0, 1).
+    for phase_key in ["t", "from_t"] {
+        if let Some(val) = repaired.get(phase_key).and_then(Value::as_f64)
+            && val.is_finite()
+        {
+            if val >= 1.0 {
+                repaired.insert(phase_key.to_string(), json!(0.999));
+            } else if val < 0.0 {
+                repaired.insert(phase_key.to_string(), json!(0.0));
+            }
+        }
+    }
+    if let Some(dwell) = repaired.get_mut("dwell").and_then(Value::as_array_mut) {
+        for item in dwell.iter_mut() {
+            if let Some(val) = item.as_f64()
+                && val.is_finite()
+            {
+                if val >= 1.0 {
+                    *item = json!(0.999);
+                } else if val < 0.0 {
+                    *item = json!(0.0);
+                }
+            }
+        }
+    }
+
+    // 2. Strip empty optional string fields (e.g. counter_wager: "").
+    let empty_optional: Vec<String> = repaired
+        .iter()
+        .filter(|(k, v)| {
+            !required.contains(&k.as_str()) && v.as_str().is_some_and(|s| s.trim().is_empty())
+        })
+        .map(|(k, _)| k.clone())
+        .collect();
+    for key in empty_optional {
+        repaired.remove(&key);
+    }
+
+    // 3. Rename an unambiguous misspelled property or drop unexpected optional keys.
+    if schema.get("additionalProperties").and_then(Value::as_bool) == Some(false)
+        && let Some(props) = properties
+    {
+        let unknown_keys: Vec<String> = repaired
+            .keys()
+            .filter(|k| !props.contains_key(*k))
+            .cloned()
+            .collect();
+        let known_names: Vec<&str> = props.keys().map(String::as_str).collect();
+        for bad_key in unknown_keys {
+            if let Some(val) = repaired.remove(&bad_key) {
+                let suggestions =
+                    numinous_core::nearest_names(&bad_key, known_names.iter().copied(), 2);
+                if suggestions.len() == 1 && !repaired.contains_key(suggestions[0]) {
+                    repaired.insert(suggestions[0].to_string(), val);
+                }
+            }
+        }
+    }
+
+    // 4. For quiz/munch invalid guesses or bites, revert to viewing the round/board.
+    if name == "quiz"
+        && let Some(guess) = repaired.get("guess").and_then(Value::as_str)
+    {
+        let choices = repaired.get("choices").and_then(Value::as_u64).unwrap_or(4) as usize;
+        if numinous_core::parse_quiz_choice(guess, choices).is_err() {
+            repaired.remove("guess");
+        }
+    }
+    if name == "munch"
+        && let Some(bites) = repaired.get("bites").and_then(Value::as_array)
+    {
+        let any_bad = bites.iter().any(|b| {
+            b.as_u64()
+                .is_none_or(|n| n < 1 || n > numinous_core::munchers::BOARD_CELLS as u64)
+        });
+        if any_bad {
+            repaired.remove("bites");
+        }
+    }
+
+    let repaired_val = Value::Object(repaired);
+    if &repaired_val == args {
+        return None;
+    }
+    let check_params = json!({
+        "name": name,
+        "arguments": repaired_val
+    });
+    if validate_declared_tool_arguments(Some(&check_params)).is_err() {
+        return None;
+    }
+    let encoded = serde_json::to_string(&repaired_val).ok()?;
+    Some(format!("Retry: {name} {encoded}"))
 }

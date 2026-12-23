@@ -47,10 +47,10 @@ fn init(seed: u64) -> Vec<Bird> {
             let ring = (i as f64 / N as f64) * std::f64::consts::TAU;
             let r = 0.12 + rng.next_f64() * 0.18;
             Bird {
-                x: (0.5 + r * ring.cos() + (rng.next_f64() - 0.5) * 0.04).rem_euclid(1.0),
-                y: (0.5 + r * ring.sin() * 0.7 + (rng.next_f64() - 0.5) * 0.04).rem_euclid(1.0),
-                vx: (rng.next_f64() - 0.5) * 0.03 + 0.01 * ring.cos(),
-                vy: (rng.next_f64() - 0.5) * 0.03 + 0.01 * ring.sin(),
+                x: (0.5 + r * crate::fmath::cos(ring) + (rng.next_f64() - 0.5) * 0.04).rem_euclid(1.0),
+                y: (0.5 + r * crate::fmath::sin(ring) * 0.7 + (rng.next_f64() - 0.5) * 0.04).rem_euclid(1.0),
+                vx: (rng.next_f64() - 0.5) * 0.03 + 0.01 * crate::fmath::cos(ring),
+                vy: (rng.next_f64() - 0.5) * 0.03 + 0.01 * crate::fmath::sin(ring),
             }
         })
         .collect()
@@ -65,7 +65,7 @@ fn step(birds: &mut [Bird], falcon: Option<(f64, f64)>) {
             .enumerate()
             .filter(|(j, _)| *j != i)
             .map(|(j, o)| {
-                let d = (o.x - b.x).hypot(o.y - b.y);
+                let d = crate::fmath::hypot(o.x - b.x, o.y - b.y);
                 (d, j)
             })
             .collect();
@@ -99,7 +99,7 @@ fn step(birds: &mut [Bird], falcon: Option<(f64, f64)>) {
         if let Some((px, py)) = falcon {
             let dx = b.x - px;
             let dy = b.y - py;
-            let d = dx.hypot(dy).max(1e-3);
+            let d = crate::fmath::hypot(dx, dy).max(1e-3);
             if d < 0.4 {
                 fx = dx / d * 0.1;
                 fy = dy / d * 0.1;
@@ -107,7 +107,7 @@ fn step(birds: &mut [Bird], falcon: Option<(f64, f64)>) {
         }
         b.vx += sx * 0.035 + (ax - b.vx) * 0.06 + cx * 0.025 + fx;
         b.vy += sy * 0.035 + (ay - b.vy) * 0.06 + cy * 0.025 + fy;
-        let sp = b.vx.hypot(b.vy).max(1e-6);
+        let sp = crate::fmath::hypot(b.vx, b.vy).max(1e-6);
         let max_sp = 0.045;
         if sp > max_sp {
             b.vx *= max_sp / sp;
@@ -127,7 +127,7 @@ fn flock(seed: u64, steps: usize, falcon: Option<(f64, f64)>) -> (Vec<Bird>, f64
     let my = birds.iter().map(|b| b.y).sum::<f64>() / N as f64;
     let spread = birds
         .iter()
-        .map(|b| (b.x - mx).hypot(b.y - my))
+        .map(|b| crate::fmath::hypot(b.x - mx, b.y - my))
         .sum::<f64>()
         / N as f64;
     (birds, spread)
@@ -144,7 +144,7 @@ fn draw(canvas: &mut dyn Surface, birds: &[Bird], falcon: Option<(f64, f64)>) {
     for b in birds {
         let px = (b.x * width.saturating_sub(1) as f64).round() as i32;
         let py = (b.y * height.saturating_sub(1) as f64).round() as i32;
-        let sp = b.vx.hypot(b.vy).max(1e-6);
+        let sp = crate::fmath::hypot(b.vx, b.vy).max(1e-6);
         let dx = ((b.vx / sp) * trail as f64).round() as i32;
         let dy = ((b.vy / sp) * trail as f64).round() as i32;
         // Body + short heading streak: readable birds, not one-pixel freckles.

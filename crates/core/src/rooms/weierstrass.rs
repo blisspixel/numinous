@@ -45,7 +45,7 @@ fn weier(x: f64, a: f64, b: f64) -> f64 {
     let mut an = 1.0;
     let mut bn = 1.0;
     for _ in 0..TERMS {
-        s += an * (bn * std::f64::consts::PI * x).cos();
+        s += an * crate::fmath::cos(bn * std::f64::consts::PI * x);
         an *= a;
         bn *= b;
         if !an.is_finite() || !bn.is_finite() {

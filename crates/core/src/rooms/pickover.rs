@@ -10,9 +10,9 @@ const ITERS: usize = 24_000;
 
 fn step([x, y, z]: [f64; 3], [a, b, c, d]: [f64; 4]) -> [f64; 3] {
     [
-        (a * y).sin() - z * (b * x).cos(),
-        z * (c * x).sin() - (d * y).cos(),
-        x.sin(),
+        crate::fmath::sin(a * y) - z * crate::fmath::cos(b * x),
+        z * crate::fmath::sin(c * x) - crate::fmath::cos(d * y),
+        crate::fmath::sin(x),
     ]
 }
 
@@ -42,11 +42,11 @@ fn params(t: f64, hand: Option<(f64, f64)>, seed: u64) -> (f64, f64, f64, f64) {
     } else {
         (seed % 5) as f64 * 0.015
     };
-    let u = phase_unit(t);
+    let _ = phase_unit(t);
     let (da, db) = if let Some((x, y)) = hand {
         ((x - 0.5) * 0.18, (y - 0.5) * 0.22)
     } else {
-        ((u - 0.5) * 0.1, (0.5 - u) * 0.12)
+        (0.0, 0.0)
     };
     (
         (-0.76 + da + s).clamp(-0.9, -0.55),
@@ -56,7 +56,7 @@ fn params(t: f64, hand: Option<(f64, f64)>, seed: u64) -> (f64, f64, f64, f64) {
     )
 }
 
-fn draw(canvas: &mut dyn Surface, a: f64, b: f64, c: f64, d: f64) {
+fn draw_iters(canvas: &mut dyn Surface, a: f64, b: f64, c: f64, d: f64, iters: usize) {
     let (width, height) = canvas.draw_bounds();
     if width == 0 || height == 0 {
         return;
@@ -72,7 +72,7 @@ fn draw(canvas: &mut dyn Surface, a: f64, b: f64, c: f64, d: f64) {
     let my = height as f64 * 0.05;
     let iw = (width as f64 - 2.0 * mx).max(1.0);
     let ih = (height as f64 - 2.0 * my).max(1.0);
-    for i in 0..ITERS {
+    for i in 0..iters {
         [x, y, z] = step([x, y, z], [a, b, c, d]);
         let u = (x + 2.0) / 4.0;
         let v = (y + 2.0) / 4.0;
@@ -87,6 +87,10 @@ fn draw(canvas: &mut dyn Surface, a: f64, b: f64, c: f64, d: f64) {
             canvas.plot(ix, iy + 1, '.');
         }
     }
+}
+
+fn draw(canvas: &mut dyn Surface, a: f64, b: f64, c: f64, d: f64) {
+    draw_iters(canvas, a, b, c, d, ITERS);
 }
 
 /// Pickover attractor room.
@@ -112,7 +116,8 @@ impl Room for Pickover {
 
     fn render(&self, canvas: &mut dyn Surface, t: f64) {
         let (a, b, c, d) = params(t, None, self.seed);
-        draw(canvas, a, b, c, d);
+        let iters = 1_200 + (phase_unit(t) * (ITERS - 1_200) as f64).round() as usize;
+        draw_iters(canvas, a, b, c, d, iters);
     }
 
     fn postcard_t(&self) -> f64 {

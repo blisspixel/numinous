@@ -57,7 +57,7 @@ fn circumcircle(a: (f64, f64), b: (f64, f64), c: (f64, f64)) -> Option<(f64, f64
     let c2 = cx * cx + cy * cy;
     let ux = (a2 * (by - cy) + b2 * (cy - ay) + c2 * (ay - by)) / d;
     let uy = (a2 * (cx - bx) + b2 * (ax - cx) + c2 * (bx - ax)) / d;
-    let r2 = (ux - ax).hypot(uy - ay).powi(2);
+    let r2 = crate::fmath::powi(crate::fmath::hypot(ux - ax, uy - ay), 2);
     Some((ux, uy, r2))
 }
 
@@ -81,7 +81,7 @@ fn draw(canvas: &mut dyn Surface, n: usize, seed: u64) {
                     if t == i || t == j || t == k {
                         continue;
                     }
-                    if (p.0 - ux).hypot(p.1 - uy).powi(2) < r2 - 1e-10 {
+                    if crate::fmath::powi(crate::fmath::hypot(p.0 - ux, p.1 - uy), 2) < r2 - 1e-10 {
                         empty = false;
                         break;
                     }

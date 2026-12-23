@@ -677,8 +677,8 @@ before JSON decoding.
 
 Done and verifiable now: 365 catalog rooms plus hidden content, 6 sims, 11+
 games, 24 core mathematical oracles (`numinous oracles`), the Journey and its
-trophies, Studio, Visual Eras, GPU real-time fractals, live sound, and 44 MCP tools:
-24 public play tools, 19 private tools for progression, creation, study, or local
+trophies, Studio, Visual Eras, GPU real-time fractals, live sound, and 47 MCP tools:
+24 public play tools, 22 private tools for progression, creation, study, or local
 state, and one local broadcast consent control. The 0.2 Flagship Proof and 0.3
 Proof and 0.3 Tactile Alpha exits are met on the agent-and-machine bar. What is
 next, and what is owner-blocked, is on the

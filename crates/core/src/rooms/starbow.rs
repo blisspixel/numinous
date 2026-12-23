@@ -93,10 +93,10 @@ fn draw_starbow(canvas: &mut dyn Surface, beta: f64, seed: u64) {
         let cos_p = aberrate(cos_theta, beta);
         // Project onto the sky disk: radial distance from center encodes polar angle.
         // theta' = 0 (ahead) at center; theta' = pi (behind) at the rim.
-        let theta_p = cos_p.clamp(-1.0, 1.0).acos();
+        let theta_p = crate::fmath::acos(cos_p.clamp(-1.0, 1.0));
         let r = (theta_p / PI) * radius;
-        let px = (cx + r * az.cos()).round() as i32;
-        let py = (cy + r * az.sin()).round() as i32;
+        let px = (cx + r * crate::fmath::cos(az)).round() as i32;
+        let py = (cy + r * crate::fmath::sin(az)).round() as i32;
         // Brighter (denser mark) when packed near the ring at high beta.
         let mark = if beta > 0.85 && (0.35..0.75).contains(&(r / radius)) {
             '#'

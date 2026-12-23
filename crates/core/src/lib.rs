@@ -61,15 +61,18 @@ pub mod citations;
 pub mod codebreaker;
 pub mod complex;
 pub mod concepts;
+pub mod conjecture;
 pub mod dichromacy;
 pub mod enclosure;
 pub mod encounter;
 pub mod era;
 pub mod field;
 pub mod fifteen;
+pub mod fmath;
 pub mod font;
 pub mod fractal;
 pub mod gauntlet;
+pub mod gesture_score;
 pub mod graph_slope;
 pub mod hackenbush;
 pub mod hackenbush_oracle;
@@ -79,12 +82,14 @@ pub use insights::{INSIGHTS, insight};
 pub mod interval;
 pub use interval::{Direction, Interval, WholeRatio};
 pub mod chrome;
+pub mod interval_math;
 pub mod journal;
 pub mod journal_okf;
 pub mod journey;
 pub mod life_sound;
 pub mod listen;
 pub mod logistic;
+pub mod matrix_lab;
 pub mod midi;
 pub mod motifs;
 pub mod motion;
@@ -133,8 +138,10 @@ pub mod slider;
 pub mod sound;
 pub mod spectrum;
 pub mod spring;
+pub mod structural_audio;
 pub mod studio;
 pub mod studio_gaps;
+pub mod studio_patch;
 pub mod studio_request;
 pub mod study;
 pub mod surface;
@@ -162,6 +169,11 @@ pub use codebreaker::{
     Feedback, MAX_CODE_DIGITS, MIN_CODE_DIGITS, grade, hint, secret_code, supports_code_length,
 };
 pub use concepts::{concept, explain_text};
+pub use conjecture::{
+    CONJECTURE_EPISTEMIC_SCOPE, CONJECTURE_SCHEMA, CONJECTURE_VERSION, LittlewoodEvaluation,
+    LonelyRunnerEvaluation, MAX_LITTLEWOOD_LEN, MAX_LONELY_RUNNERS, MAX_LONELY_SPEED,
+    MIN_LITTLEWOOD_LEN, MIN_LONELY_RUNNERS, evaluate_littlewood, evaluate_lonely_runner,
+};
 pub use encounter::{
     CanonicalGesture, ENCOUNTER_RECEIPT_SCHEMA, ENCOUNTER_RECEIPT_SCHEMA_VERSION,
     ENCOUNTER_TOOL_LISTEN_ROOM, ENCOUNTER_TOOL_PLAY_ROOM, ENCOUNTER_TOOL_SING_EXPRESSION,
@@ -184,8 +196,18 @@ pub use gauntlet::{
     GauntletStageGrade, GauntletWireGrade, gauntlet_choice_grade, gauntlet_next_combo,
     gauntlet_score_key, gauntlet_total, gauntlet_wire_grade,
 };
+pub use gesture_score::{
+    GESTURE_SCORE_SCHEMA, GESTURE_SCORE_VERSION, GestureScore, MAX_SCORE_EVENTS, MAX_SCORE_FRAMES,
+    MAX_SCORE_META_CHARS, SCORE_FPS, SalientChange, ScoreEvent, ScoreFrameRender, TimelineCursor,
+    TimelinePacing,
+};
 pub use graph_slope::{GraphDerivative, GraphSlope, central_slope};
 pub use humor::{Joke, explain_joke, jokes};
+pub use interval_math::{
+    INTERVAL_SCOPE_NOTE, INTERVAL_WITNESS_SCHEMA, INTERVAL_WITNESS_VERSION, Interval64,
+    IntervalWitness, default_interval_witnesses, henon_divergence_witness,
+    logistic_divergence_witness,
+};
 pub use journal::{
     JOURNAL_SCHEMA_VERSION, JOURNAL_SOURCE_LEGACY_IMPORT, JOURNAL_SOURCE_NUMINOUS_RESULT,
     JOURNAL_SOURCE_PLAYER_PROVIDED, JOURNAL_SOURCE_SELF_AUTHORED, JOURNAL_SUBJECT_RECEIPT_PREFIX,
@@ -208,6 +230,12 @@ pub use logistic::{
     classify_logistic_orbit, logistic_derivative, logistic_initial_x0, logistic_step,
     settled_orbit_steps,
 };
+pub use matrix_lab::{
+    Eigenvalue, MATRIX_LAB_SCHEMA, MATRIX_LAB_VERSION, MAX_MATRIX_ENTRY, MatrixAnalysis,
+    MatrixPredictionGrade, MatrixSpec, OrientationKind, StabilityKind, Svd2x2,
+    analyze as analyze_matrix, grade_prediction as grade_matrix_prediction, matrix_sound,
+    render_matrix_ascii,
+};
 pub use midi::{
     MIDI_PITCH_BEND_RANGE_SEMITONES, MIDI_TEMPO_MICROSECONDS, MIDI_TICKS_PER_QUARTER, midi_file,
 };
@@ -218,7 +246,8 @@ pub use motion::{
 };
 pub use munchers::{
     Board, FULL_DECK_ROUND, Munched, board_text, build_board, clean_win as munch_clean_win,
-    grade as grade_munch, score_key as munch_score_key,
+    grade as grade_munch, parse_one_based_bite_tokens as parse_munch_bite_tokens,
+    score_key as munch_score_key, validate_one_based_bites as validate_munch_bites,
 };
 pub use musicxml::{
     MUSICXML_BEATS_PER_MEASURE, MUSICXML_DIVISIONS, MUSICXML_TEMPO_BPM, musicxml_score,
@@ -276,7 +305,10 @@ pub use project::{
     ReceiptCheck, ResumePreview, RoomFact, RoomStatus,
 };
 pub use projection::PlanarProjection;
-pub use quiz::{ICONIC, QuizChoice, QuizRound, build_round, build_round_pool, build_round_sized};
+pub use quiz::{
+    ICONIC, QuizChoice, QuizRound, build_round, build_round_pool, build_round_sized,
+    parse_choice_letter as parse_quiz_choice, valid_choice_letters as quiz_choice_letters,
+};
 pub use radio::{STATIONS, Station, brief_for, length_for, station};
 pub use raster::{MarkRole, Raster};
 pub use readout::{DisplayNumber, NumericReadout, ReadoutId};
@@ -311,10 +343,12 @@ pub use secret::{akousma, behind_the_veil, deep_akousma};
 pub use session::{
     DeferredWorkspace, MAX_WORKSPACE_REASON_CHARS, MAX_WORKSPACE_RECENT, MAX_WORKSPACE_RETRIEVED,
     MAX_WORKSPACE_TEXT_CHARS, MAX_WORKSPACE_TITLE_CHARS, SESSION_WORKSPACE_SCHEMA,
-    SESSION_WORKSPACE_SCHEMA_VERSION, SessionWorkspace, WorkspaceClear, WorkspaceError,
-    WorkspaceField, WorkspaceObservation, WorkspaceObservationDraft, WorkspacePlace,
-    WorkspacePlaceDraft, WorkspaceRetrieval, WorkspaceRetrievalDraft, WorkspaceUnfinished,
-    WorkspaceUnfinishedDraft, WorkspaceUpdate,
+    SESSION_WORKSPACE_SCHEMA_VERSION, SESSION_WORKSPACE_SNAPSHOT_SCHEMA,
+    SESSION_WORKSPACE_SNAPSHOT_VERSION, SessionWorkspace, WorkspaceClear, WorkspaceDeferredDraft,
+    WorkspaceError, WorkspaceField, WorkspaceObservation, WorkspaceObservationDraft,
+    WorkspacePlace, WorkspacePlaceDraft, WorkspaceRetrieval, WorkspaceRetrievalDraft,
+    WorkspaceSnapshot, WorkspaceSnapshotDraft, WorkspaceUnfinished, WorkspaceUnfinishedDraft,
+    WorkspaceUpdate,
 };
 pub use seti::{SetiChannel, SetiScan, build_scan};
 pub use share::{
@@ -355,6 +389,10 @@ pub use spectrum::{
     spectrum_hand_point, spectrum_phase_nudge, spectrum_should_poke, spectrum_time_scale,
 };
 pub use spring::Spring;
+pub use structural_audio::{
+    AcousticFingerprint, J1_PRIME_ZEROS, hot_spots_eigenmode_sound, littlewood_ultraflat_sound,
+    spectral_metrics,
+};
 pub use studio::{
     Expr, MAX_CREDIT_CHARS, MAX_EUCLID_STEPS, MAX_MELODY_NOTES, MAX_META_TEXT_CHARS,
     MAX_PROGRAM_EXPRS, MAX_SHARE_INPUT_BYTES, MAX_STUDIO_EDITOR_CHARS, MAX_STUDIO_SOURCE_CHARS,
@@ -372,6 +410,10 @@ pub use studio::{
 pub use studio_gaps::{
     GapAnalysis, IntervalDiscontinuity, MAX_GAP_AFFINE_NODES, MAX_GAP_AST_NODES, MAX_GAP_QUOTIENTS,
     analyze_creation_gaps, analyze_graph_gaps, merge_overlay_gaps,
+};
+pub use studio_patch::{
+    MAX_PATCH_FRAMES, STUDIO_PATCH_SCHEMA, STUDIO_PATCH_VERSION, StudioPatch, StudioPatchResult,
+    evaluate_patch,
 };
 pub use studio_request::{
     DEFAULT_FIELD_MAX, DEFAULT_FIELD_MIN, DEFAULT_MELODY_NOTES, DEFAULT_PLOT_HEIGHT,

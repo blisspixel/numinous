@@ -177,9 +177,9 @@ impl Room for CantorSet {
         }
         let d = depth(t, hands.last().copied());
         let segs = cantor_intervals(d).len();
-        let measure = (2.0f64 / 3.0).powi(d as i32);
+        let measure = crate::fmath::powi(2.0f64 / 3.0, d as i32);
         // Hausdorff dim of middle-thirds Cantor is log2/log3.
-        let dim = 2.0_f64.ln() / 3.0_f64.ln();
+        let dim = crate::fmath::ln(2.0_f64) / crate::fmath::ln(3.0_f64);
         Some(format!("d={d}  segs={segs}  len={measure:.3}  H={dim:.2}"))
     }
 

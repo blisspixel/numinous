@@ -274,12 +274,6 @@ mod tests {
     use super::{build_catalog_scorecard, catalog_scorecard_json};
     use crate::raster::APPEARANCE_BLOCKS;
 
-    /// Maximum difference in mean frame luminance across the 40-block
-    /// signature tolerated across platform libm rounding (chaotic attractors
-    /// diverge exponentially from 1-ULP trig differences across ucrt, glibc,
-    /// and Apple libSystem while keeping the same invariant brightness).
-    const CROSS_OS_MEAN_LUMA_TOLERANCE: u8 = 24;
-
     fn parse_signature(hex: &str) -> Option<[u8; APPEARANCE_BLOCKS]> {
         if hex.len() != APPEARANCE_BLOCKS * 2 {
             return None;
@@ -290,45 +284,6 @@ mod tests {
             *slot = u8::from_str_radix(text, 16).ok()?;
         }
         Some(out)
-    }
-
-    fn mean_luma(blocks: &[u8; APPEARANCE_BLOCKS]) -> u8 {
-        let sum: u32 = blocks.iter().map(|&b| u32::from(b)).sum();
-        (sum / APPEARANCE_BLOCKS as u32) as u8
-    }
-
-    fn extract_field<'a>(line: &'a str, key: &str) -> Option<&'a str> {
-        let needle = format!("\"{key}\": ");
-        let start = line.find(&needle)? + needle.len();
-        let rest = &line[start..];
-        if let Some(quoted) = rest.strip_prefix('"') {
-            let end = quoted.find('"')?;
-            Some(&quoted[..end])
-        } else {
-            let end = rest.find([',', '}']).unwrap_or(rest.len());
-            Some(rest[..end].trim())
-        }
-    }
-
-    fn strip_float_sensitive_fields(line: &str) -> String {
-        // Keep every structural and boolean field exact while checking
-        // lit_pixels, poke_changed_pixels, and appearance_signature through
-        // bounded cross-OS tolerances below.
-        let mut out = line.trim().to_string();
-        for key in ["lit_pixels", "poke_changed_pixels", "appearance_signature"] {
-            let needle = format!(", \"{key}\": ");
-            if let Some(start) = out.find(&needle) {
-                let value_start = start + needle.len();
-                let rest = &out[value_start..];
-                let end_rel = if let Some(quoted) = rest.strip_prefix('"') {
-                    quoted.find('"').map_or(rest.len(), |idx| idx + 2)
-                } else {
-                    rest.find([',', '}']).unwrap_or(rest.len())
-                };
-                out.replace_range(start..value_start + end_rel, "");
-            }
-        }
-        out
     }
 
     #[test]
@@ -376,52 +331,12 @@ mod tests {
         for (number, (want, got)) in committed.lines().zip(generated.lines()).enumerate() {
             let want = want.trim_end();
             let got = got.trim_end();
-            if !want.trim_start().starts_with("{\"id\": ") {
-                assert_eq!(
-                    want,
-                    got,
-                    "committed catalog scorecard summary differs at line {}. \
-                     Regenerate with NUMINOUS_UPDATE_EVIDENCE=1 if intended",
-                    number + 1
-                );
-                continue;
-            }
             assert_eq!(
-                strip_float_sensitive_fields(want),
-                strip_float_sensitive_fields(got),
-                "committed catalog scorecard structural fields differ at line {}. \
+                want,
+                got,
+                "committed catalog scorecard differs at line {}. \
                  Regenerate with NUMINOUS_UPDATE_EVIDENCE=1 if intended",
                 number + 1
-            );
-            let room_id = extract_field(got, "id").unwrap_or("?");
-            let want_lit: usize = extract_field(want, "lit_pixels")
-                .and_then(|v| v.parse().ok())
-                .expect("committed lit_pixels");
-            let got_lit: usize = extract_field(got, "lit_pixels")
-                .and_then(|v| v.parse().ok())
-                .expect("live lit_pixels");
-            assert_eq!(want_lit > 0, got_lit > 0, "{room_id} blank state changed");
-            let want_poke: usize = extract_field(want, "poke_changed_pixels")
-                .and_then(|v| v.parse().ok())
-                .expect("committed poke_changed_pixels");
-            let got_poke: usize = extract_field(got, "poke_changed_pixels")
-                .and_then(|v| v.parse().ok())
-                .expect("live poke_changed_pixels");
-            assert_eq!(
-                want_poke > 0,
-                got_poke > 0,
-                "{room_id} poke responsiveness flipped: committed={want_poke}, live={got_poke}"
-            );
-            let want_sig = extract_field(want, "appearance_signature")
-                .and_then(parse_signature)
-                .expect("committed appearance_signature");
-            let got_sig = extract_field(got, "appearance_signature")
-                .and_then(parse_signature)
-                .expect("live appearance_signature");
-            let mean_diff = mean_luma(&want_sig).abs_diff(mean_luma(&got_sig));
-            assert!(
-                mean_diff <= CROSS_OS_MEAN_LUMA_TOLERANCE,
-                "{room_id} mean frame luminance drifted by {mean_diff} (max {CROSS_OS_MEAN_LUMA_TOLERANCE})"
             );
         }
     }

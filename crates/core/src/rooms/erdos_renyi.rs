@@ -64,8 +64,8 @@ fn draw(canvas: &mut dyn Surface, p: f64, seed: u64) {
     let mut pts = Vec::with_capacity(n);
     for i in 0..n {
         let th = 2.0 * std::f64::consts::PI * (i as f64) / n as f64 - std::f64::consts::FRAC_PI_2;
-        let x = (cx + r * th.cos()).round() as i32;
-        let y = (cy + r * th.sin() * 0.9).round() as i32;
+        let x = (cx + r * crate::fmath::cos(th)).round() as i32;
+        let y = (cy + r * crate::fmath::sin(th) * 0.9).round() as i32;
         pts.push((x, y));
         for dy in -1..=1 {
             for dx in -1..=1 {
@@ -93,7 +93,7 @@ fn draw(canvas: &mut dyn Surface, p: f64, seed: u64) {
     if filled > 0 {
         canvas.line(0, meter_y, filled, meter_y, '=');
     }
-    let crit = (n as f64).ln() / n as f64;
+    let crit = crate::fmath::ln(n as f64) / n as f64;
     let mx = (crit.clamp(0.0, 1.0) * width.saturating_sub(1) as f64).round() as i32;
     canvas.plot(mx, meter_y.saturating_sub(1), '|');
 }
@@ -162,7 +162,7 @@ impl Room for ErdosRenyi {
         let p = edge_p(t, None, self.seed);
         let n = node_count(self.seed);
         let e = edge_count(n, p, self.seed);
-        let crit = (n as f64).ln() / n as f64;
+        let crit = crate::fmath::ln(n as f64) / n as f64;
         Some(format!("n={n}  e={e}  p={p:.2}  crit={crit:.2}  DRAG:P"))
     }
 

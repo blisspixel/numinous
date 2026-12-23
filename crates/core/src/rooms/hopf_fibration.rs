@@ -55,9 +55,9 @@ fn draw(canvas: &mut dyn Surface, base: f64, seed: u64) {
             let th = 2.0 * std::f64::consts::PI * (i as f64 / 80.0);
             // Fiber circle radius depends on latitude.
             let rr = (1.0 - lat * lat).sqrt().max(0.15);
-            let x = rr * th.cos() * lon.cos() - lat * lon.sin() * 0.3;
-            let y = rr * th.sin();
-            let z = rr * th.cos() * lon.sin() + lat * lon.cos() * 0.3;
+            let x = rr * crate::fmath::cos(th) * crate::fmath::cos(lon) - lat * crate::fmath::sin(lon) * 0.3;
+            let y = rr * crate::fmath::sin(th);
+            let z = rr * crate::fmath::cos(th) * crate::fmath::sin(lon) + lat * crate::fmath::cos(lon) * 0.3;
             let d = 1.0 / (2.1 + z);
             let px = (cx + x * sc * d).round() as i32;
             let py = (cy - y * sc * d * 0.75).round() as i32;

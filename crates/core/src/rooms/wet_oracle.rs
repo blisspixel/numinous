@@ -84,8 +84,8 @@ fn simulate(seed: u64, steps: usize, foods: &[(f64, f64)]) -> (Vec<f64>, f64) {
         }
         for a in &mut agents {
             let sense = |ang: f64| {
-                let sx = (a.0 + ang.cos() * 3.0).clamp(0.0, (W - 1) as f64) as usize;
-                let sy = (a.1 + ang.sin() * 3.0).clamp(0.0, (H - 1) as f64) as usize;
+                let sx = (a.0 + crate::fmath::cos(ang) * 3.0).clamp(0.0, (W - 1) as f64) as usize;
+                let sy = (a.1 + crate::fmath::sin(ang) * 3.0).clamp(0.0, (H - 1) as f64) as usize;
                 field[idx(sx, sy)]
             };
             let left = sense(a.2 - 0.4);
@@ -98,8 +98,8 @@ fn simulate(seed: u64, steps: usize, foods: &[(f64, f64)]) -> (Vec<f64>, f64) {
             } else {
                 a.2 += 0.35;
             }
-            a.0 = (a.0 + a.2.cos() * 0.9).rem_euclid(W as f64);
-            a.1 = (a.1 + a.2.sin() * 0.9).rem_euclid(H as f64);
+            a.0 = (a.0 + crate::fmath::cos(a.2) * 0.9).rem_euclid(W as f64);
+            a.1 = (a.1 + crate::fmath::sin(a.2) * 0.9).rem_euclid(H as f64);
             let ix = a.0 as usize % W;
             let iy = a.1 as usize % H;
             field[idx(ix, iy)] += 0.6;

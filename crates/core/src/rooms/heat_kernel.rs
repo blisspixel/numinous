@@ -50,7 +50,7 @@ fn draw(canvas: &mut dyn Surface, tau: f64, seed: u64) {
     let mut prev: Option<(i32, i32)> = None;
     for col in 0..width {
         let x = -3.0 + 6.0 * (col as f64) / width.saturating_sub(1).max(1) as f64;
-        let k = amp * (-x * x / (4.0 * tau)).exp();
+        let k = amp * crate::fmath::exp(-x * x / (4.0 * tau));
         let py = (y0 - k * y_scale)
             .clamp(1.0, height.saturating_sub(2) as f64)
             .round() as i32;

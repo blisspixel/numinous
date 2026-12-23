@@ -46,7 +46,7 @@ impl Carburetor {
 /// Power output (0 to 100) as a function of mixture and throttle.
 fn power(afr: f64, throttle: f64) -> f64 {
     let spread = 3.5;
-    let efficiency = (-((afr - BEST_POWER_AFR) / spread).powi(2)).exp();
+    let efficiency = crate::fmath::exp(-crate::fmath::powi((afr - BEST_POWER_AFR) / spread, 2));
     efficiency * (throttle / 100.0) * 100.0
 }
 

@@ -11,6 +11,9 @@
 //! and [`capture`] can open a loopback-like input when the OS exposes one. See
 //! `docs/SOUND.md` and `docs/ARCHITECTURE.md`.
 
+// Real-time `cpal` device output stays decoupled from `numinous-core` (`#559`).
+#![allow(clippy::disallowed_methods)]
+
 use std::f32::consts::TAU;
 use std::sync::{Arc, Mutex};
 

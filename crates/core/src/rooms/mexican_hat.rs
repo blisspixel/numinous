@@ -39,7 +39,7 @@ fn scale_p(t: f64, hand: Option<(f64, f64)>, seed: u64) -> f64 {
 fn ricker(x: f64, sigma: f64) -> f64 {
     let u = x / sigma;
     let u2 = u * u;
-    (1.0 - u2) * (-0.5 * u2).exp()
+    (1.0 - u2) * crate::fmath::exp(-0.5 * u2)
 }
 
 fn draw(canvas: &mut dyn Surface, sig: f64, seed: u64) {

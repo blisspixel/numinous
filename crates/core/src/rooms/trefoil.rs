@@ -57,11 +57,11 @@ fn draw(canvas: &mut dyn Surface, ph: f64, seed: u64) {
     let mut bead = (0_i32, 0_i32);
     for i in 0..=steps {
         let t = 2.0 * std::f64::consts::PI * (i as f64 / steps as f64);
-        let x = t.sin() + 2.0 * (2.0 * t).sin();
-        let y = t.cos() - 2.0 * (2.0 * t).cos();
-        let z = -(3.0 * t).sin();
-        let xr = x * rot.cos() - y * rot.sin();
-        let yr = x * rot.sin() + y * rot.cos();
+        let x = crate::fmath::sin(t) + 2.0 * crate::fmath::sin(2.0 * t);
+        let y = crate::fmath::cos(t) - 2.0 * crate::fmath::cos(2.0 * t);
+        let z = -crate::fmath::sin(3.0 * t);
+        let xr = x * crate::fmath::cos(rot) - y * crate::fmath::sin(rot);
+        let yr = x * crate::fmath::sin(rot) + y * crate::fmath::cos(rot);
         let d = 1.0 / (3.0 + z * 0.35);
         let px = (cx + xr * sc * d * 1.2).round() as i32;
         let py = (cy - yr * sc * d * 0.9).round() as i32;

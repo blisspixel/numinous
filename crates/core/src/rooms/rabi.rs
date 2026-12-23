@@ -50,12 +50,12 @@ fn draw(canvas: &mut dyn Surface, delta: f64, seed: u64) {
         };
     let omega_r = (omega0 * omega0 + delta * delta).sqrt();
     // Excited-state probability P_e(t) = (Omega0/Omega_r)^2 sin^2(Omega_r t / 2)
-    let amp = (omega0 / omega_r.max(1e-6)).powi(2);
+    let amp = crate::fmath::powi(omega0 / omega_r.max(1e-6), 2);
     let mut prev: Option<(i32, i32)> = None;
     for col in 0..width {
         let u = col as f64 / width.saturating_sub(1).max(1) as f64;
         let tt = u * 4.0 * std::f64::consts::PI;
-        let pe = amp * (0.5 * omega_r * tt).sin().powi(2);
+        let pe = amp * crate::fmath::powi(crate::fmath::sin(0.5 * omega_r * tt), 2);
         let py = ((1.0 - pe) * height.saturating_sub(1) as f64 * 0.85 + height as f64 * 0.08)
             .round() as i32;
         if let Some((ox, oy)) = prev {
@@ -142,7 +142,7 @@ impl Room for Rabi {
         let om0 = 2.5_f64;
         let om = (om0 * om0 + d * d).sqrt();
         // Max excited population (Om0/Om)^2; Rabi period 2 pi / Om.
-        let pop = (om0 / om).powi(2);
+        let pop = crate::fmath::powi(om0 / om, 2);
         Some(format!("D={d:.2}  Om={om:.2}  Pmax={pop:.2}"))
     }
 

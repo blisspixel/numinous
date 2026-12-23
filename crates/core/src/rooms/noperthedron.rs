@@ -57,7 +57,7 @@ pub fn noperthedron_vertices() -> Vec<[f64; 3]> {
     for seed in seeds {
         for k in 0..15 {
             let theta = TAU * (k as f64) / 15.0;
-            let (s, c) = theta.sin_cos();
+            let (s, c) = crate::fmath::sin_cos(theta);
             let rx = c * seed[0] - s * seed[1];
             let ry = s * seed[0] + c * seed[1];
             let rz = seed[2];
@@ -84,10 +84,10 @@ pub fn cube_vertices() -> Vec<[f64; 3]> {
 }
 
 fn rotate_euler(v: [f64; 3], yaw: f64, pitch: f64) -> [f64; 3] {
-    let (sy, cy) = yaw.sin_cos();
+    let (sy, cy) = crate::fmath::sin_cos(yaw);
     let x1 = v[0] * cy + v[2] * sy;
     let z1 = -v[0] * sy + v[2] * cy;
-    let (sp, cp) = pitch.sin_cos();
+    let (sp, cp) = crate::fmath::sin_cos(pitch);
     let y2 = v[1] * cp - z1 * sp;
     let z2 = v[1] * sp + z1 * cp;
     [x1, y2, z2]
@@ -152,7 +152,7 @@ pub fn rupert_clearance(host_hull: &[[f64; 2]], inner: &[[f64; 2]]) -> f64 {
             let b = host_hull[(i + 1) % host_hull.len()];
             let ex = b[0] - a[0];
             let ey = b[1] - a[1];
-            let len = ex.hypot(ey);
+            let len = crate::fmath::hypot(ex, ey);
             if len > 1e-12 {
                 // Inward perpendicular distance for CCW polygon.
                 let signed = (ex * (p[1] - a[1]) - ey * (p[0] - a[0])) / len;
@@ -207,7 +207,7 @@ fn view_state(t: f64, hand: Option<(f64, f64)>, seed: u64) -> (bool, f64, f64, f
             (
                 true,
                 -std::f64::consts::FRAC_PI_4,
-                (0.5_f64.sqrt()).atan(),
+                crate::fmath::atan(0.5_f64.sqrt()),
                 (x - 0.2) * 0.45,
                 (y - 0.5) * 0.45,
             )
@@ -224,7 +224,7 @@ fn view_state(t: f64, hand: Option<(f64, f64)>, seed: u64) -> (bool, f64, f64, f
         // Rotate across one exact C_15 sector (2*pi/15) so t=0 -> t=1 matches seamlessly.
         let u = phase_unit(t);
         let sector = (TAU / 15.0) * u;
-        let tilt = 0.20 + 0.06 * (1.0 - (TAU * u).cos());
+        let tilt = 0.20 + 0.06 * (1.0 - crate::fmath::cos(TAU * u));
         (false, sector + s, tilt, sector + s + 0.32, 0.52)
     }
 }
@@ -415,7 +415,7 @@ mod tests {
         // (host along (1,1,1), passing cube face-on): exact positive clearance ~ +0.0278.
         let cube = cube_vertices();
         let diag_yaw = -std::f64::consts::FRAC_PI_4;
-        let diag_tilt = (0.5_f64.sqrt()).atan();
+        let diag_tilt = crate::fmath::atan(0.5_f64.sqrt());
         assert!(sample_rupert_pair(&cube, diag_yaw, diag_tilt, 0.0, 0.0) > 0.02);
         assert!((nieuwland_cube_factor() - 1.060_660_17).abs() < 1e-6);
 

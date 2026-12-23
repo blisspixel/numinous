@@ -58,7 +58,7 @@ fn draw(canvas: &mut dyn Surface, a: f64, seed: u64) {
     for i in 0..=steps {
         let u = i as f64 / steps as f64;
         let z = (u - 0.5) * 2.0 * z_max;
-        let r = a * (z / a).cosh();
+        let r = a * crate::fmath::cosh(z / a);
         let py = (cy - z * scale).round() as i32;
         let pl = (cx - r * scale).round() as i32;
         let pr = (cx + r * scale).round() as i32;
@@ -75,15 +75,15 @@ fn draw(canvas: &mut dyn Surface, a: f64, seed: u64) {
     for k in 0..5 {
         let u = (k as f64 + 0.5) / 5.0;
         let z = (u - 0.5) * 2.0 * z_max;
-        let r = a * (z / a).cosh();
+        let r = a * crate::fmath::cosh(z / a);
         let py = (cy - z * scale).round() as i32;
         let rx = r * scale;
         let ry = rx * 0.28;
         let mut prev: Option<(i32, i32)> = None;
         for j in 0..=36 {
             let th = 2.0 * std::f64::consts::PI * (j as f64 / 36.0);
-            let px = (cx + rx * th.cos()).round() as i32;
-            let qy = (py as f64 + ry * th.sin()).round() as i32;
+            let px = (cx + rx * crate::fmath::cos(th)).round() as i32;
+            let qy = (py as f64 + ry * crate::fmath::sin(th)).round() as i32;
             if let Some((ox, oy)) = prev {
                 canvas.line(ox, oy, px, qy, '.');
             }
@@ -154,7 +154,7 @@ impl Room for Catenoid {
         }
         let a = neck(t, hands.last().copied(), self.seed).clamp(0.12, 0.8);
         // Minimal surface of revolution: r(z) = a cosh(z/a); neck radius is a.
-        let r_at_1 = a * (1.0 / a).cosh();
+        let r_at_1 = a * crate::fmath::cosh(1.0 / a);
         Some(format!("a={a:.2}  neck  r(1)={r_at_1:.2}"))
     }
 

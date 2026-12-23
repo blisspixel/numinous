@@ -40,11 +40,11 @@ fn morph(t: f64, hand: Option<(f64, f64)>) -> f64 {
 fn curve_point(theta: f64, stage: f64) -> (f64, f64) {
     // Outside: circle. Halfway: pinched equator (Morin-inspired silhouette).
     // Everted: circle again with flipped normal (drawn as opposite winding ink).
-    let pinch = (stage * TAU).sin().abs();
-    let r = 0.32 * (1.0 - 0.45 * pinch * (2.0 * theta).cos().abs());
-    let twist = stage * 0.8 * (theta * 2.0).sin();
-    let x = 0.5 + r * (theta + twist).cos();
-    let y = 0.5 + r * (theta + twist).sin() * (1.0 - 0.25 * pinch);
+    let pinch = crate::fmath::sin(stage * TAU).abs();
+    let r = 0.32 * (1.0 - 0.45 * pinch * crate::fmath::cos(2.0 * theta).abs());
+    let twist = stage * 0.8 * crate::fmath::sin(theta * 2.0);
+    let x = 0.5 + r * crate::fmath::cos(theta + twist);
+    let y = 0.5 + r * crate::fmath::sin(theta + twist) * (1.0 - 0.25 * pinch);
     (x, y)
 }
 

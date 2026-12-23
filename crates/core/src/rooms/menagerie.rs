@@ -45,8 +45,8 @@ fn params(t: f64, hand: Option<(f64, f64)>, seed: u64) -> (f64, f64, f64, f64) {
         )
     } else {
         (
-            (-1.55 + u * 0.25 + s).clamp(-1.6, -1.2),
-            (1.7 - u * 0.2).clamp(1.35, 1.8),
+            (-1.46 + u * 0.06 + s).clamp(-1.6, -1.2),
+            (1.64 - u * 0.05).clamp(1.35, 1.8),
             1.0,
             (0.65 + s).clamp(0.55, 0.9),
         )
@@ -54,8 +54,8 @@ fn params(t: f64, hand: Option<(f64, f64)>, seed: u64) -> (f64, f64, f64, f64) {
 }
 
 fn clifford_step(x: f64, y: f64, a: f64, b: f64, c: f64, d: f64) -> (f64, f64) {
-    let nx = (a * y).sin() + c * (a * x).cos();
-    let ny = (b * x).sin() + d * (b * y).cos();
+    let nx = crate::fmath::sin(a * y) + c * crate::fmath::cos(a * x);
+    let ny = crate::fmath::sin(b * x) + d * crate::fmath::cos(b * y);
     (nx, ny)
 }
 
@@ -72,10 +72,12 @@ fn draw(canvas: &mut dyn Surface, a: f64, b: f64, c: f64, d: f64) {
         x = n.0;
         y = n.1;
     }
-    let mut min_x = f64::MAX;
-    let mut max_x = f64::MIN;
-    let mut min_y = f64::MAX;
-    let mut max_y = f64::MIN;
+    let rx = 1.0 + c.abs();
+    let ry = 1.0 + d.abs();
+    let min_x = -rx;
+    let max_x = rx;
+    let min_y = -ry;
+    let max_y = ry;
     let mut pts = Vec::with_capacity(ITERS);
     for _ in 0..ITERS {
         let n = clifford_step(x, y, a, b, c, d);
@@ -84,10 +86,6 @@ fn draw(canvas: &mut dyn Surface, a: f64, b: f64, c: f64, d: f64) {
         if !x.is_finite() || !y.is_finite() {
             break;
         }
-        min_x = min_x.min(x);
-        max_x = max_x.max(x);
-        min_y = min_y.min(y);
-        max_y = max_y.max(y);
         pts.push((x, y));
     }
     let dx = (max_x - min_x).max(1e-6);

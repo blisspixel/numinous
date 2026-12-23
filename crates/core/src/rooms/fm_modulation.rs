@@ -53,8 +53,8 @@ fn draw(canvas: &mut dyn Surface, b: f64, seed: u64) {
     let mut prev: Option<(i32, i32)> = None;
     for col in 0..width {
         let x = col as f64 / width.saturating_sub(1).max(1) as f64;
-        let phase = std::f64::consts::TAU * fc * x + b * (std::f64::consts::TAU * fm * x).sin();
-        let y = amp * phase.cos();
+        let phase = std::f64::consts::TAU * fc * x + b * crate::fmath::sin(std::f64::consts::TAU * fm * x);
+        let y = amp * crate::fmath::cos(phase);
         let py = (cy - y).round() as i32;
         if let Some((ox, oy)) = prev {
             canvas.line(ox, oy, col as i32, py, '#');

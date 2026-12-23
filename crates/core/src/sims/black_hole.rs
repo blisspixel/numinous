@@ -94,12 +94,12 @@ impl Sim for BlackHole {
         for i in 0..steps {
             let theta = TAU * i as f64 / steps as f64;
             // Photon ring.
-            let rx = cx + ring * theta.cos();
-            let ry = cy + ring * theta.sin() * aspect;
+            let rx = cx + ring * crate::fmath::cos(theta);
+            let ry = cy + ring * crate::fmath::sin(theta) * aspect;
             surface.plot(rx as i32, ry as i32, '#');
             // Horizon edge.
-            let hx = cx + horizon * theta.cos();
-            let hy = cy + horizon * theta.sin() * aspect;
+            let hx = cx + horizon * crate::fmath::cos(theta);
+            let hy = cy + horizon * crate::fmath::sin(theta) * aspect;
             surface.plot(hx as i32, hy as i32, '-');
         }
         // Your position along the x-axis at the chosen distance.

@@ -112,16 +112,16 @@ fn draw(canvas: &mut dyn Surface, theta0: f64, n: usize, seed: u64) {
     for i in 0..48 {
         let a = std::f64::consts::TAU * i as f64 / 48.0;
         canvas.plot(
-            (cx + r * a.cos()).round() as i32,
-            (cy + r * a.sin()).round() as i32,
+            (cx + r * crate::fmath::cos(a)).round() as i32,
+            (cy + r * crate::fmath::sin(a)).round() as i32,
             ':',
         );
     }
     let path = itinerary(start_angle(theta0, seed), n);
     for (i, &theta) in path.angles.iter().enumerate() {
         let a = theta * std::f64::consts::TAU;
-        let px = (cx + r * a.cos()).round() as i32;
-        let py = (cy + r * a.sin()).round() as i32;
+        let px = (cx + r * crate::fmath::cos(a)).round() as i32;
+        let py = (cy + r * crate::fmath::sin(a)).round() as i32;
         canvas.plot(px, py, if i + 8 > n { '@' } else { '*' });
         // The same step on the graph: the point (theta, 2 theta mod 1).
         let gx = (theta * right as f64).round() as i32;
@@ -148,8 +148,8 @@ fn draw(canvas: &mut dyn Surface, theta0: f64, n: usize, seed: u64) {
         for i in 0..12 {
             let a = std::f64::consts::TAU * i as f64 / 12.0;
             canvas.plot(
-                (zx + 2.0 * a.cos()).round() as i32,
-                (zy + 2.0 * a.sin()).round() as i32,
+                (zx + 2.0 * crate::fmath::cos(a)).round() as i32,
+                (zy + 2.0 * crate::fmath::sin(a)).round() as i32,
                 '#',
             );
         }

@@ -30,7 +30,7 @@ const LANCZOS_P: [f64; 9] = [
 
 fn gamma_positive(z: f64) -> f64 {
     if z < 0.5 {
-        return PI / ((PI * z).sin() * gamma_positive(1.0 - z));
+        return PI / (crate::fmath::sin(PI * z) * gamma_positive(1.0 - z));
     }
     let z = z - 1.0;
     let mut x = LANCZOS_P[0];
@@ -38,7 +38,7 @@ fn gamma_positive(z: f64) -> f64 {
         x += coeff / (z + idx as f64);
     }
     let t = z + LANCZOS_G + 0.5;
-    (TAU).sqrt() * t.powf(z + 0.5) * (-t).exp() * x
+    (TAU).sqrt() * crate::fmath::powf(t, z + 0.5) * crate::fmath::exp(-t) * x
 }
 
 /// Exact Holder conjugate exponent `q = p / (p - 1)` for `p in [1, inf]`.
@@ -79,11 +79,11 @@ pub fn mahler_product_lp(p: f64) -> f64 {
 }
 
 fn sample_lp_unit(p: f64, angle: f64) -> (f64, f64) {
-    let (s, c) = angle.sin_cos();
+    let (s, c) = crate::fmath::sin_cos(angle);
     let norm = if !p.is_finite() || p >= 1e7 {
         c.abs().max(s.abs())
     } else {
-        (c.abs().powf(p) + s.abs().powf(p)).powf(1.0 / p)
+        crate::fmath::powf(crate::fmath::powf(c.abs(), p) + crate::fmath::powf(s.abs(), p), 1.0 / p)
     };
     if norm <= 1e-15 {
         (0.0, 0.0)
@@ -160,7 +160,7 @@ fn dual_params(t: f64, hand: Option<(f64, f64)>, seed: u64) -> (f64, f64, bool) 
     };
     if let Some((x, y)) = hand {
         let s = (x - 0.5) * 2.0;
-        let p = 1.0 + 3.0_f64.powf(1.8 * s);
+        let p = 1.0 + crate::fmath::powf(3.0_f64, 1.8 * s);
         let raw_shear = (y - 0.5) * 1.15;
         let shear = if raw_shear.abs() < 0.05 && (x - 0.5).abs() < 0.05 {
             0.48
@@ -169,10 +169,10 @@ fn dual_params(t: f64, hand: Option<(f64, f64)>, seed: u64) -> (f64, f64, bool) 
         };
         (p, shear, true)
     } else {
-        let u = 0.5 - 0.5 * (TAU * phase_unit(t)).cos();
+        let u = 0.5 - 0.5 * crate::fmath::cos(TAU * phase_unit(t));
         let s = (u - 0.5) * 1.85;
-        let p = 1.0 + 3.0_f64.powf(1.8 * s);
-        let shear = 0.25 * (TAU * phase_unit(t)).sin() + seed_shear;
+        let p = 1.0 + crate::fmath::powf(3.0_f64, 1.8 * s);
+        let shear = 0.25 * crate::fmath::sin(TAU * phase_unit(t)) + seed_shear;
         (p, shear, false)
     }
 }

@@ -203,7 +203,7 @@ impl SoundSpec {
                 }
                 let seconds = i as f32 / rate;
                 let env = envelope.next_level();
-                buffer[idx] += (TAU * note.freq * seconds).sin() * note.amp * env;
+                buffer[idx] += crate::fmath::sin_f32(TAU * note.freq * seconds) * note.amp * env;
             }
         }
         for sample in &mut buffer {

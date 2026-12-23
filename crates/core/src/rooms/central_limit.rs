@@ -79,7 +79,7 @@ fn draw(canvas: &mut dyn Surface, n_f: f64, seed: u64) {
     for col in 0..width {
         let u = col as f64 / width.saturating_sub(1).max(1) as f64;
         let z = -3.0 + 6.0 * u;
-        let g = (-0.5 * z * z).exp();
+        let g = crate::fmath::exp(-0.5 * z * z);
         let y = base - (g * height.saturating_sub(2) as f64 * 0.9).round() as i32;
         if let Some((ox, oy)) = prev {
             canvas.line(ox, oy, col as i32, y, '.');

@@ -414,16 +414,16 @@ fn worked_numerical_examples_match_the_declared_ideal_model() {
     // from its two coordinates rather than the displayed recurrence bound.
     for cycles in [12.0, 29.0, 70.0] {
         let phase = std::f64::consts::TAU * 2.0_f64.sqrt() * cycles;
-        let position = phase.sin();
-        let velocity_difference = phase.cos() - 1.0;
-        let distance = position.hypot(velocity_difference);
+        let position = crate::fmath::sin(phase);
+        let velocity_difference = crate::fmath::cos(phase) - 1.0;
+        let distance = crate::fmath::hypot(position, velocity_difference);
         assert!(recurrence.contains(&format!("{distance:.6}").as_str()));
     }
     let sound = inline_math(&document, "lissajous.sound");
-    let cents = 1200.0 * 1.5_f64.log2() - 700.0;
+    let cents = 1200.0 * crate::fmath::log2(1.5_f64) - 700.0;
     assert!(sound.contains(&format!("{cents:.3}").as_str()));
     let step = std::f64::consts::TAU / 1500.0;
-    let interpolation_bound = 8.0_f64.powi(2) * step.powi(2) / 8.0;
+    let interpolation_bound = crate::fmath::powi(8.0_f64, 2) * crate::fmath::powi(step, 2) / 8.0;
     assert!(interpolation_bound > 0.000140);
     assert!(interpolation_bound < 0.000141);
     assert!(inline_math(&document, "lissajous.limits").contains(&"0.000141"));

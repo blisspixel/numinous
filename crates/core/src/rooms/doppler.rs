@@ -71,13 +71,13 @@ fn draw(canvas: &mut dyn Surface, beta: f64, seed: u64) {
         for i in 0..steps {
             let th = std::f64::consts::TAU * (i as f64 / steps as f64);
             // compress ahead (direction of motion +x)
-            let compress = if th.cos() > 0.0 {
+            let compress = if crate::fmath::cos(th) > 0.0 {
                 1.0 - beta * 0.7
             } else {
                 1.0 + beta * 0.5
             };
-            let px = (sx + r * compress * th.cos()).round() as i32;
-            let py = (cy + r * 0.55 * th.sin()).round() as i32;
+            let px = (sx + r * compress * crate::fmath::cos(th)).round() as i32;
+            let py = (cy + r * 0.55 * crate::fmath::sin(th)).round() as i32;
             canvas.plot(px, py, if p % 2 == 0 { '#' } else { '*' });
         }
         canvas.plot(sx.round() as i32, cy.round() as i32, 'o');

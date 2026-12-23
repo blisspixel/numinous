@@ -37,7 +37,7 @@ fn tri_partial(x: f64, n: usize) -> f64 {
     for m in 0..n {
         let k = 2 * m + 1;
         let sign = if m % 2 == 0 { 1.0 } else { -1.0 };
-        s += sign * (k as f64 * std::f64::consts::PI * x).sin() / (k * k) as f64;
+        s += sign * crate::fmath::sin(k as f64 * std::f64::consts::PI * x) / (k * k) as f64;
     }
     8.0 * s / (std::f64::consts::PI * std::f64::consts::PI)
 }

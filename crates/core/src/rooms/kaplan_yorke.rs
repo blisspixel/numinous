@@ -50,7 +50,7 @@ fn draw(canvas: &mut dyn Surface, lam: f64) {
         let mut x: f64 = std::f64::consts::FRAC_1_PI + orbit as f64 * 0.07;
         let mut y: f64 = orbit as f64 * 0.05;
         for i in 0..ITERS {
-            y = lam * y + (4.0 * std::f64::consts::PI * x).cos();
+            y = lam * y + crate::fmath::cos(4.0 * std::f64::consts::PI * x);
             x = (2.0 * x).rem_euclid(1.0);
             if !x.is_finite() || !y.is_finite() {
                 break;
@@ -133,7 +133,7 @@ impl Room for KaplanYorke {
         // Kaplan-Yorke map: x' = 2x mod 1, y' = lambda y + cos(4 pi x).
         // Lyapunovs: ln2 and ln|lambda|; dim = 1 + ln2/|ln lambda| for |l|<1.
         let dim = if l.abs() > 1e-9 && l.abs() < 1.0 {
-            1.0 + std::f64::consts::LN_2 / (-l.abs().ln())
+            1.0 + std::f64::consts::LN_2 / (-crate::fmath::ln(l.abs()))
         } else {
             1.0
         };

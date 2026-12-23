@@ -53,8 +53,8 @@ fn draw(canvas: &mut dyn Surface, d: f64, seed: u64) {
     // base circle
     for i in 0..80 {
         let th = std::f64::consts::TAU * (i as f64 / 80.0);
-        let px = (cx + r * th.cos()).round() as i32;
-        let py = (cy - r * th.sin()).round() as i32;
+        let px = (cx + r * crate::fmath::cos(th)).round() as i32;
+        let py = (cy - r * crate::fmath::sin(th)).round() as i32;
         canvas.plot(px, py, '.');
     }
     // focus point on x-axis of circle
@@ -70,9 +70,9 @@ fn draw(canvas: &mut dyn Surface, d: f64, seed: u64) {
     for i in 0..=steps {
         let th = std::f64::consts::TAU * (i as f64 / steps as f64) + j;
         // polar about focus: rho = a + b cos th  (relative to line to center)
-        let rho = a + b * th.cos();
-        let px = (fx + rho * th.cos()).round() as i32;
-        let py = (fy - rho * th.sin()).round() as i32;
+        let rho = a + b * crate::fmath::cos(th);
+        let px = (fx + rho * crate::fmath::cos(th)).round() as i32;
+        let py = (fy - rho * crate::fmath::sin(th)).round() as i32;
         if let Some((ox, oy)) = prev {
             canvas.line(ox, oy, px, py, '#');
         }

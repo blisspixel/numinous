@@ -72,8 +72,8 @@ fn draw(canvas: &mut dyn Surface, n_cups: f64, show: f64, seed: u64) {
     let mut prev: Option<(i32, i32)> = None;
     for i in 0..=steps {
         let th = total_theta * (i as f64 / steps as f64) + jitter;
-        let x = r * (th - th.sin());
-        let y = r * (1.0 - th.cos());
+        let x = r * (th - crate::fmath::sin(th));
+        let y = r * (1.0 - crate::fmath::cos(th));
         let px = (ox + x * scale).round() as i32;
         let py = (oy + y * scale).round() as i32;
         if let Some((ax, ay)) = prev {
@@ -85,8 +85,8 @@ fn draw(canvas: &mut dyn Surface, n_cups: f64, show: f64, seed: u64) {
     prev = None;
     for i in 0..=drawn {
         let th = total_theta * (i as f64 / steps as f64) + jitter;
-        let x = r * (th - th.sin());
-        let y = r * (1.0 - th.cos());
+        let x = r * (th - crate::fmath::sin(th));
+        let y = r * (1.0 - crate::fmath::cos(th));
         let px = (ox + x * scale).round() as i32;
         let py = (oy + y * scale).round() as i32;
         if let Some((ax, ay)) = prev {
@@ -103,8 +103,8 @@ fn draw(canvas: &mut dyn Surface, n_cups: f64, show: f64, seed: u64) {
     let mut prev_c: Option<(i32, i32)> = None;
     for i in 0..=64 {
         let a = std::f64::consts::TAU * (i as f64 / 64.0);
-        let px = (cx + cr * a.cos()).round() as i32;
-        let py = (cy - cr * a.sin()).round() as i32;
+        let px = (cx + cr * crate::fmath::cos(a)).round() as i32;
+        let py = (cy - cr * crate::fmath::sin(a)).round() as i32;
         if let Some(o) = prev_c {
             canvas.line(o.0, o.1, px, py, '+');
         }
@@ -113,8 +113,8 @@ fn draw(canvas: &mut dyn Surface, n_cups: f64, show: f64, seed: u64) {
     // Ground line and spoke to the pen.
     let ground_y = (oy + 2.0 * r * scale).round() as i32;
     canvas.line(0, ground_y, width.saturating_sub(1) as i32, ground_y, '=');
-    let px = (ox + r * (th - th.sin()) * scale).round() as i32;
-    let py = (oy + r * (1.0 - th.cos()) * scale).round() as i32;
+    let px = (ox + r * (th - crate::fmath::sin(th)) * scale).round() as i32;
+    let py = (oy + r * (1.0 - crate::fmath::cos(th)) * scale).round() as i32;
     canvas.line(cx.round() as i32, cy.round() as i32, px, py, '-');
     // Hub.
     plot_bead(canvas, cx.round() as i32, cy.round() as i32, '+');

@@ -102,7 +102,7 @@ fn softmax(scores: &[f64], temperature: f64) -> [f64; 5] {
     }
     let mut sum = 0.0;
     for (index, shift) in shifted.iter().enumerate().take(scores.len()) {
-        weights[index] = (shift - max).exp();
+        weights[index] = crate::fmath::exp(shift - max);
         sum += weights[index];
     }
     let sum = sum.max(1e-12);
@@ -123,7 +123,7 @@ fn argmax(weights: &[f64]) -> usize {
 }
 
 fn distance(key: (f64, f64)) -> f64 {
-    (QUERY.0 - key.0).hypot(QUERY.1 - key.1)
+    crate::fmath::hypot(QUERY.0 - key.0, QUERY.1 - key.1)
 }
 
 fn nearest_index(keys: &[(f64, f64)], count: usize) -> usize {
@@ -150,7 +150,7 @@ fn entropy(weights: &[f64]) -> f64 {
     let mut total = 0.0;
     for weight in weights {
         if *weight > 1e-12 {
-            total -= weight * weight.ln();
+            total -= weight * crate::fmath::ln(*weight);
         }
     }
     total

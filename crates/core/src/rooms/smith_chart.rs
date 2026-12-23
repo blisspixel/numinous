@@ -82,8 +82,8 @@ fn gamma_to_z(gr: f64, gi: f64) -> (f64, f64) {
 /// One full phase lap is half a wavelength on the line.
 fn rotate_gamma(gr: f64, gi: f64, t: f64) -> (f64, f64) {
     let angle = -std::f64::consts::TAU * phase_unit(t);
-    let c = angle.cos();
-    let s = angle.sin();
+    let c = crate::fmath::cos(angle);
+    let s = crate::fmath::sin(angle);
     (gr * c - gi * s, gr * s + gi * c)
 }
 
@@ -186,8 +186,8 @@ fn draw_gamma_circle(
     let mut prev: Option<(f64, f64)> = None;
     for s in 0..=steps {
         let a = std::f64::consts::TAU * s as f64 / steps as f64;
-        let gr = c_re + rad_g * a.cos();
-        let gi = c_im + rad_g * a.sin();
+        let gr = c_re + rad_g * crate::fmath::cos(a);
+        let gi = c_im + rad_g * crate::fmath::sin(a);
         if clip_unit && gamma_mag(gr, gi) > 1.002 {
             prev = None;
             continue;

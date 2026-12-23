@@ -1436,3 +1436,10 @@ structured CLI output via `numinous oracles [--json]`:
 | `littlewood-parseval-barker` | `rooms/littlewood_ultraflat` | Rudin-Shapiro Parseval mean-square energy equals `N` and Barker-13 sidelobes stay `<= 1` |
 | `hot-spots-neumann-eigenmode` | `rooms/hot_spots_eigenmode` | `J_1'(j'_{1,1}) = 0` (`< 1e-12`), interior gradient > 0, rim maximal, and discrete Neumann residual `< 1e-12` |
 
+### Interval enclosures, Linear Operators, Conjectures, and Deterministic Transcendentals
+
+- **Pure-Rust `libm` core (`crates/core/src/fmath.rs`):** routes transcendental operations (`sin`, `cos`, `sin_cos`, `tan`, `atan2`, `sinh`, `cosh`, `tanh`, `powf`, `powi`, `exp`, `ln`, `cbrt`, plus `f32` helpers) through pure-Rust IEEE-754 `libm`, enforced by `clippy.toml` `disallowed-methods` so orbits, attractors, and spectral checks replay identically across OS targets.
+- **Verified interval arithmetic (`crates/core/src/interval_math.rs`):** closed outward-rounded `Interval64` endpoints (`next_down` / `next_up`) compute exact quadratic range images for the logistic map and Henon ensemble-divergence witnesses exported by `numinous oracles --json` (`intervalWitnesses`), separating declared box enclosures from universal proofs.
+- **Matrix & Eigen-Operator lab (`crates/core/src/matrix_lab.rs`):** exact 2x2/3x3 trace, determinant, discriminant-classified eigenvalues, real eigenvectors, closed-form 2x2 SVD (`sigma1`, `sigma2`, right angle, principal axes), stability/orientation taxonomy, prediction grading, and structural interval sound (`numinous matrix`, MCP `matrix_lab`).
+- **Conjecture & Counterexample bench (`crates/core/src/conjecture.rs`):** fail-closed evaluation of bounded Lonely Runner speeds (`2..=12`, threshold `1 / n`) and Littlewood `{-1, +1}` polynomials (`2..=64`, crest factor, Rudin-Shapiro ratio, Golay merit factor, max sidelobe), tagged `bounded-empirical-check-not-universal-proof` (`numinous conjecture`, MCP `conjecture`).
+

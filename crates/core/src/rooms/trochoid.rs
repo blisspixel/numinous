@@ -66,8 +66,8 @@ fn draw(canvas: &mut dyn Surface, hr: f64, show: f64, seed: u64) {
     for i in 0..=steps {
         let th = total * (i as f64 / steps as f64) + j;
         // x = r th - h sin th, y = r - h cos th
-        let x = r * th - h * th.sin();
-        let y = r - h * th.cos();
+        let x = r * th - h * crate::fmath::sin(th);
+        let y = r - h * crate::fmath::cos(th);
         let px = (ox + x * scale_x).round() as i32;
         let py = (oy + y * scale_x).round() as i32;
         if let Some((ax, ay)) = prev {
@@ -79,8 +79,8 @@ fn draw(canvas: &mut dyn Surface, hr: f64, show: f64, seed: u64) {
     prev = None;
     for i in 0..=drawn {
         let th = total * (i as f64 / steps as f64) + j;
-        let x = r * th - h * th.sin();
-        let y = r - h * th.cos();
+        let x = r * th - h * crate::fmath::sin(th);
+        let y = r - h * crate::fmath::cos(th);
         let px = (ox + x * scale_x).round() as i32;
         let py = (oy + y * scale_x).round() as i32;
         if let Some((ax, ay)) = prev {
@@ -93,8 +93,8 @@ fn draw(canvas: &mut dyn Surface, hr: f64, show: f64, seed: u64) {
     let ly = (oy + 2.0 * r * scale_x).round() as i32;
     canvas.line(0, ly, width.saturating_sub(1) as i32, ly, '.');
     let pen_th = total * show + j;
-    let pen_x = (ox + (r * pen_th - h * pen_th.sin()) * scale_x).round() as i32;
-    let pen_y = (oy + (r - h * pen_th.cos()) * scale_x).round() as i32;
+    let pen_x = (ox + (r * pen_th - h * crate::fmath::sin(pen_th)) * scale_x).round() as i32;
+    let pen_y = (oy + (r - h * crate::fmath::cos(pen_th)) * scale_x).round() as i32;
     for dy in -2..=2 {
         for dx in -2..=2 {
             if dx * dx + dy * dy <= 5 {

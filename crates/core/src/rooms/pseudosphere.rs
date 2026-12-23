@@ -59,9 +59,9 @@ fn draw(canvas: &mut dyn Surface, a: f64, seed: u64) {
     let u1 = std::f64::consts::PI - u0;
     for i in 0..=steps {
         let u = u0 + (u1 - u0) * (i as f64 / steps as f64);
-        let r = a * u.sin();
-        let tan_half = (u * 0.5).tan().abs().max(1e-6);
-        let z = a * (u.cos() + tan_half.ln());
+        let r = a * crate::fmath::sin(u);
+        let tan_half = crate::fmath::tan(u * 0.5).abs().max(1e-6);
+        let z = a * (crate::fmath::cos(u) + crate::fmath::ln(tan_half));
         let py = (cy - z * scale * 0.42).round() as i32;
         let pl = (cx - r * scale).round() as i32;
         let pr = (cx + r * scale).round() as i32;
@@ -79,17 +79,17 @@ fn draw(canvas: &mut dyn Surface, a: f64, seed: u64) {
     // Latitude rings: denser near the rim so the flare reads as a solid of revolution.
     for k in 0..6 {
         let u = u0 + (u1 - u0) * ((k as f64 + 0.5) / 6.0);
-        let r = a * u.sin();
-        let tan_half = (u * 0.5).tan().abs().max(1e-6);
-        let z = a * (u.cos() + tan_half.ln());
+        let r = a * crate::fmath::sin(u);
+        let tan_half = crate::fmath::tan(u * 0.5).abs().max(1e-6);
+        let z = a * (crate::fmath::cos(u) + crate::fmath::ln(tan_half));
         let py = (cy - z * scale * 0.42).round() as i32;
         let rx = r * scale;
         let ry = rx * 0.28;
         let mut prev: Option<(i32, i32)> = None;
         for j in 0..=48 {
             let th = 2.0 * std::f64::consts::PI * (j as f64 / 48.0);
-            let px = (cx + rx * th.cos()).round() as i32;
-            let qy = (py as f64 + ry * th.sin()).round() as i32;
+            let px = (cx + rx * crate::fmath::cos(th)).round() as i32;
+            let qy = (py as f64 + ry * crate::fmath::sin(th)).round() as i32;
             if let Some((ox, oy)) = prev {
                 canvas.line(ox, oy, px, qy, '.');
             }

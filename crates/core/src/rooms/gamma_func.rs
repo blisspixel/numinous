@@ -50,12 +50,12 @@ fn log_abs_gamma(x: f64) -> f64 {
         }
         // reflection: Gamma(z)Gamma(1-z)=pi/sin(pi z)
         let g1 = log_abs_gamma(1.0 - x);
-        let s = (std::f64::consts::PI * x).sin().abs().max(1e-12);
-        return std::f64::consts::PI.ln() - s.ln() - g1;
+        let s = crate::fmath::sin(std::f64::consts::PI * x).abs().max(1e-12);
+        return crate::fmath::ln(std::f64::consts::PI) - crate::fmath::ln(s) - g1;
     }
     // Stirling: ln Gamma ~ (x-0.5)ln x - x + 0.5 ln(2pi)
     let x = x.max(0.05);
-    (x - 0.5) * x.ln() - x + 0.5 * (2.0 * std::f64::consts::PI).ln()
+    (x - 0.5) * crate::fmath::ln(x) - x + 0.5 * crate::fmath::ln(2.0 * std::f64::consts::PI)
 }
 
 fn draw(canvas: &mut dyn Surface, c: f64, seed: u64) {
@@ -158,7 +158,7 @@ impl Room for GammaFunc {
         let g = log_abs_gamma(x);
         if x > 0.5 && x < 12.0 {
             // Stirling compares log Gamma to (x-0.5)ln x - x
-            let stir = (x - 0.5) * x.ln() - x + 0.5 * (2.0 * std::f64::consts::PI).ln();
+            let stir = (x - 0.5) * crate::fmath::ln(x) - x + 0.5 * crate::fmath::ln(2.0 * std::f64::consts::PI);
             let err = (g - stir).abs();
             Some(format!("x={x:.2}  lng={g:.2}  stir err={err:.1e}"))
         } else {

@@ -449,8 +449,8 @@ mod tests {
 
     /// The envelope this treatment derives, as complex components.
     fn envelope(m: f64, u: f64) -> (f64, f64) {
-        let (s1, c1) = u.sin_cos();
-        let (sm, cm) = (m * u).sin_cos();
+        let (s1, c1) = crate::fmath::sin_cos(u);
+        let (sm, cm) = crate::fmath::sin_cos(m * u);
         ((m * c1 + cm) / (m + 1.0), (m * s1 + sm) / (m + 1.0))
     }
 
@@ -463,18 +463,18 @@ mod tests {
             for step in 0..360 {
                 let u = f64::from(step) * PI / 180.0;
                 let (zx, zy) = envelope(m, u);
-                let (sp, cp) = ((m + 1.0) * u).sin_cos();
+                let (sp, cp) = crate::fmath::sin_cos((m + 1.0) * u);
                 // exp(i(m+1)u) * conj(z), as (real, imaginary).
                 let rx = cp * zx + sp * zy;
                 let ry = sp * zx - cp * zy;
-                let (s1, c1) = u.sin_cos();
-                let (sm, cm) = (m * u).sin_cos();
+                let (s1, c1) = crate::fmath::sin_cos(u);
+                let (sm, cm) = crate::fmath::sin_cos(m * u);
                 let fx = zx + rx - c1 - cm;
                 let fy = zy + ry - s1 - sm;
                 assert!(
-                    fx.hypot(fy) < 1e-12,
+                    crate::fmath::hypot(fx, fy) < 1e-12,
                     "m={m} u={u}: the envelope point left its chord by {}",
-                    fx.hypot(fy)
+                    crate::fmath::hypot(fx, fy)
                 );
             }
         }
@@ -490,10 +490,10 @@ mod tests {
             let cusps = (m as usize) - 1;
             for j in 0..cusps {
                 let u = (2.0 * j as f64 + 1.0) * PI / (m - 1.0);
-                let (s1, c1) = u.sin_cos();
-                let (sm, cm) = (m * u).sin_cos();
+                let (s1, c1) = crate::fmath::sin_cos(u);
+                let (sm, cm) = crate::fmath::sin_cos(m * u);
                 assert!(
-                    (c1 + cm).hypot(s1 + sm) < 1e-12,
+                    crate::fmath::hypot(c1 + cm, s1 + sm) < 1e-12,
                     "m={m} j={j}: the derived cusp angle is not a cusp"
                 );
             }
@@ -507,9 +507,9 @@ mod tests {
                     (u - cusp).abs() < 1e-3 || (u - cusp - 2.0 * PI).abs() < 1e-3
                 });
                 if !near {
-                    let (s1, c1) = u.sin_cos();
-                    let (sm, cm) = (m * u).sin_cos();
-                    lowest = lowest.min((c1 + cm).hypot(s1 + sm));
+                    let (s1, c1) = crate::fmath::sin_cos(u);
+                    let (sm, cm) = crate::fmath::sin_cos(m * u);
+                    lowest = lowest.min(crate::fmath::hypot(c1 + cm, s1 + sm));
                 }
             }
             assert!(

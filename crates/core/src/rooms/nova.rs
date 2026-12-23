@@ -44,16 +44,16 @@ fn escape(cx: f64, cy: f64, p: f64) -> u32 {
         }
         // z^p via polar
         let rad = r2.sqrt();
-        let th = zy.atan2(zx);
-        let zp_r = rad.powf(p);
+        let th = crate::fmath::atan2(zy, zx);
+        let zp_r = crate::fmath::powf(rad, p);
         let zp_t = th * p;
-        let zpr = zp_r * zp_t.cos();
-        let zpi = zp_r * zp_t.sin();
+        let zpr = zp_r * crate::fmath::cos(zp_t);
+        let zpi = zp_r * crate::fmath::sin(zp_t);
         // z^{p-1}
-        let zm1_r = rad.powf(p - 1.0);
+        let zm1_r = crate::fmath::powf(rad, p - 1.0);
         let zm1_t = th * (p - 1.0);
-        let zm1r = zm1_r * zm1_t.cos();
-        let zm1i = zm1_r * zm1_t.sin();
+        let zm1r = zm1_r * crate::fmath::cos(zm1_t);
+        let zm1i = zm1_r * crate::fmath::sin(zm1_t);
         // (z^p - 1) / (p z^{p-1})
         let num_r = zpr - 1.0;
         let num_i = zpi;
@@ -175,7 +175,7 @@ impl Room for Nova {
         let p = power(t, hands.last().copied());
         // Newton-style nova for z^p - 1; sample escape near a p-th root of unity.
         let th = std::f64::consts::TAU / p.max(1.0);
-        let iter = escape(0.7 * th.cos(), 0.7 * th.sin(), p);
+        let iter = escape(0.7 * crate::fmath::cos(th), 0.7 * crate::fmath::sin(th), p);
         Some(format!("p={p:.1}  esc={iter}  Newton"))
     }
 

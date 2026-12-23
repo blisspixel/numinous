@@ -174,7 +174,7 @@ impl BuffonNeedle {
             let cx = rng.next_f64() * fw;
             let cy = rng.next_f64() * fh;
             let angle = rng.next_f64() * PI;
-            let (hx, hy) = (half_len * angle.cos(), half_len * angle.sin());
+            let (hx, hy) = (half_len * crate::fmath::cos(angle), half_len * crate::fmath::sin(angle));
             let mark = if dim_ambient {
                 '-'
             } else if crosses(cy, angle, half_len, spacing) {
@@ -286,7 +286,7 @@ impl Room for BuffonNeedle {
         for ((cx, cy, sx, sy), (angle, crossed)) in Self::dropped_needles(pokes, width, height)
             .zip(Self::player_results(pokes, t, self.seed))
         {
-            let (hx, hy) = (half_len * angle.cos(), half_len * angle.sin());
+            let (hx, hy) = (half_len * crate::fmath::cos(angle), half_len * crate::fmath::sin(angle));
             let mark = if crossed { '#' } else { '*' };
             let x0 = (cx - hx).round() as i32;
             let y0 = (cy - hy).round() as i32;
@@ -304,7 +304,7 @@ impl Room for BuffonNeedle {
 /// Whether a needle whose center sits at `center` (in strips of width `spacing`)
 /// and makes angle `angle` with the lines crosses a line, given half its length.
 fn crosses(center: f64, angle: f64, half_len: f64, spacing: f64) -> bool {
-    let reach = half_len * angle.sin().abs();
+    let reach = half_len * crate::fmath::sin(angle).abs();
     let within_strip = center.rem_euclid(spacing);
     let distance_to_nearest_line = within_strip.min(spacing - within_strip);
     distance_to_nearest_line <= reach

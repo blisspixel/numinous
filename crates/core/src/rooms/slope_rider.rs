@@ -18,12 +18,12 @@ const STEPS: usize = 600;
 
 /// The hill being ridden.
 fn f(x: f64) -> f64 {
-    x.sin() + x / 3.0
+    crate::fmath::sin(x) + x / 3.0
 }
 
 /// Its exact slope, the thing the ride teaches.
 fn slope(x: f64) -> f64 {
-    x.cos() + 1.0 / 3.0
+    crate::fmath::cos(x) + 1.0 / 3.0
 }
 
 /// The left edge of the domain.

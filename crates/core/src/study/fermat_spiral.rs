@@ -286,14 +286,14 @@ mod tests {
     fn the_negative_radius_is_the_arm_rotated_by_pi() {
         let theta = 0.7_f64;
         let radius = polar_r(1.0, theta);
-        let x = radius * theta.cos();
-        let y = radius * theta.sin();
-        let x_arm = radius * (theta + PI).cos();
-        let y_arm = radius * (theta + PI).sin();
+        let x = radius * crate::fmath::cos(theta);
+        let y = radius * crate::fmath::sin(theta);
+        let x_arm = radius * crate::fmath::cos(theta + PI);
+        let y_arm = radius * crate::fmath::sin(theta + PI);
         assert!((x + x_arm).abs() < 1e-12);
         assert!((y + y_arm).abs() < 1e-12);
-        let x_neg = (-radius) * theta.cos();
-        let y_neg = (-radius) * theta.sin();
+        let x_neg = (-radius) * crate::fmath::cos(theta);
+        let y_neg = (-radius) * crate::fmath::sin(theta);
         assert!((x_neg - x_arm).abs() < 1e-12);
         assert!((y_neg - y_arm).abs() < 1e-12);
     }

@@ -1327,7 +1327,7 @@ fn eval_exact_at(
                             sliders,
                         );
                         ExactVal {
-                            value: left.value.powf(right.value),
+                            value: crate::fmath::powf(left.value, right.value),
                             exact: false,
                             enc,
                         }

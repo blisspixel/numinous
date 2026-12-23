@@ -52,8 +52,8 @@ fn draw(canvas: &mut dyn Surface, alpha: f64, seed: u64) {
     let mut prev: Option<(i32, i32)> = None;
     for col in 0..width {
         let x = col as f64 / width.saturating_sub(1).max(1) as f64;
-        let env = (-alpha * x).exp();
-        let y = amp * env * (omega * std::f64::consts::TAU * x).sin();
+        let env = crate::fmath::exp(-alpha * x);
+        let y = amp * env * crate::fmath::sin(omega * std::f64::consts::TAU * x);
         let px = col as i32;
         let py = (cy - y).round() as i32;
         if let Some((ox, oy)) = prev {
@@ -65,7 +65,7 @@ fn draw(canvas: &mut dyn Surface, alpha: f64, seed: u64) {
     prev = None;
     for col in 0..width {
         let x = col as f64 / width.saturating_sub(1).max(1) as f64;
-        let env = (-alpha * x).exp();
+        let env = crate::fmath::exp(-alpha * x);
         let py = (cy - amp * env).round() as i32;
         if let Some((ox, oy)) = prev {
             canvas.line(ox, oy, col as i32, py, '.');
@@ -75,7 +75,7 @@ fn draw(canvas: &mut dyn Surface, alpha: f64, seed: u64) {
     prev = None;
     for col in 0..width {
         let x = col as f64 / width.saturating_sub(1).max(1) as f64;
-        let env = (-alpha * x).exp();
+        let env = crate::fmath::exp(-alpha * x);
         let py = (cy + amp * env).round() as i32;
         if let Some((ox, oy)) = prev {
             canvas.line(ox, oy, col as i32, py, '.');
@@ -146,7 +146,7 @@ impl Room for DampedSine {
         }
         let a = decay(t, hands.last().copied(), self.seed).max(1e-6);
         let half = std::f64::consts::LN_2 / a;
-        let end = (-a).exp();
+        let end = crate::fmath::exp(-a);
         Some(format!("a={a:.2}  half={half:.2}  end={end:.2}"))
     }
 

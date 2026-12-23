@@ -207,7 +207,7 @@ pub(super) fn compact_summary(structured: &Value) -> Option<String> {
         })
         .collect::<Option<Vec<String>>>()?;
     Some(format!(
-        "{} rooms, three doors: {}. Follow each door's next field. Read structuredContent.chain for the Strange Loop walk, wings to wander, and rooms for the complete catalog. Look for frontHall to find curated starts and authoredMathematics for deeper reading.",
+        "{} rooms, three doors: {}. Read structuredContent for chain, wings, and rooms (frontHall, authoredMathematics).",
         structured.get("count")?.as_u64()?,
         choices.join(", "),
     ))

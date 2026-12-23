@@ -777,7 +777,7 @@ mod tests {
         };
         let mut writer = hound::WavWriter::create(path, spec).expect("write wav");
         for i in 0..44_100 * seconds {
-            let sample = ((i as f32 * 0.05).sin() * 12_000.0) as i16;
+            let sample = (numinous_core::fmath::sin_f32(i as f32 * 0.05) * 12_000.0) as i16;
             for channel in 0..channels {
                 let signed = if channel % 2 == 0 { sample } else { -sample };
                 writer.write_sample(signed).expect("sample");

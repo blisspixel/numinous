@@ -985,8 +985,14 @@ fn sample(osc: &Oscillator, t: f64) -> (f64, f64) {
     let phase = osc.phase.to_f64() + omega * t;
     let amp = osc.amp.to_f64();
     match osc.kind {
-        Func::Cos => (amp * phase.cos(), -amp * omega * phase.sin()),
-        Func::Sin => (amp * phase.sin(), amp * omega * phase.cos()),
+        Func::Cos => (
+            amp * crate::fmath::cos(phase),
+            -amp * omega * crate::fmath::sin(phase),
+        ),
+        Func::Sin => (
+            amp * crate::fmath::sin(phase),
+            amp * omega * crate::fmath::cos(phase),
+        ),
         _ => (f64::NAN, f64::NAN),
     }
 }
@@ -1270,7 +1276,7 @@ impl Exact {
             0 => {}
             1 => value *= std::f64::consts::PI,
             -1 => value /= std::f64::consts::PI,
-            _ => value *= std::f64::consts::PI.powi(i32::from(self.pi)),
+            _ => value *= crate::fmath::powi(std::f64::consts::PI, i32::from(self.pi)),
         }
         if self.rad != 1 {
             value *= (self.rad as f64).sqrt();
@@ -1741,20 +1747,20 @@ mod tests {
             };
             let drawn = eval(&x_expression, 0.25, 1.0);
             assert!(drawn.is_finite(), "{x} still draws, got {drawn}");
-            let collapsed = (2.0 * std::f64::consts::PI * 2f64.sqrt() * 0.25).cos();
+            let collapsed = crate::fmath::cos(2.0 * std::f64::consts::PI * 2f64.sqrt() * 0.25);
             assert!(
                 (drawn - collapsed).abs() > 1e-3,
                 "{x} must not draw the collapsed sqrt(2) curve"
             );
         }
-        let fourth = 2f64.powf(0.25);
+        let fourth = crate::fmath::powf(2f64, 0.25);
         let creation = parametric("cos(2*pi*sqrt(sqrt(2))*t)", "sin(2*pi*2*sqrt(sqrt(2))*t)");
         let StudioProgram::Parametric { x_expression, .. } = creation.program().expect("play")
         else {
             panic!("nested radical still parses");
         };
         let drawn = eval(&x_expression, 0.25, 1.0);
-        let expected = (2.0 * std::f64::consts::PI * fourth * 0.25).cos();
+        let expected = crate::fmath::cos(2.0 * std::f64::consts::PI * fourth * 0.25);
         assert!(
             (drawn - expected).abs() < 1e-9,
             "numeric play keeps 2^(1/4), drawn {drawn} expected {expected}"
@@ -1857,8 +1863,8 @@ mod tests {
         let t = 0.2;
         let x_drawn = eval(&x_expression, t, 1.0);
         let y_drawn = eval(&y_expression, t, 1.0);
-        let x_expected = (2.0 * std::f64::consts::PI * (root / 2.0) * t).cos();
-        let y_expected = (2.0 * std::f64::consts::PI * root * t).sin();
+        let x_expected = crate::fmath::cos(2.0 * std::f64::consts::PI * (root / 2.0) * t);
+        let y_expected = crate::fmath::sin(2.0 * std::f64::consts::PI * root * t);
         assert!((x_drawn - x_expected).abs() < 1e-9);
         assert!((y_drawn - y_expected).abs() < 1e-9);
     }
@@ -2198,8 +2204,12 @@ mod tests {
             assert!((point.0 - x_sum).abs() < 1e-9, "t={t}");
             assert!((point.1 - y_sum).abs() < 1e-9, "t={t}");
             let first = partial.first_point(t, 1.0, &[]).expect("first term");
-            assert!((first.0 - t.mul_add(std::f64::consts::TAU, 0.0).cos()).abs() < 1e-9);
-            assert!((first.1 - t.mul_add(std::f64::consts::TAU, 0.0).sin()).abs() < 1e-9);
+            assert!(
+                (first.0 - crate::fmath::cos(t.mul_add(std::f64::consts::TAU, 0.0))).abs() < 1e-9
+            );
+            assert!(
+                (first.1 - crate::fmath::sin(t.mul_add(std::f64::consts::TAU, 0.0))).abs() < 1e-9
+            );
         }
 
         let subtracted = StudioCreation::new_parametric(
@@ -2309,8 +2319,12 @@ mod tests {
                 "t={t}"
             );
             let first = partial.first_point(t, 1.0, &[]).expect("first term");
-            assert!((first.0 - t.mul_add(std::f64::consts::TAU, 0.0).cos()).abs() < 1e-9);
-            assert!((first.1 - t.mul_add(std::f64::consts::TAU, 0.0).sin()).abs() < 1e-9);
+            assert!(
+                (first.0 - crate::fmath::cos(t.mul_add(std::f64::consts::TAU, 0.0))).abs() < 1e-9
+            );
+            assert!(
+                (first.1 - crate::fmath::sin(t.mul_add(std::f64::consts::TAU, 0.0))).abs() < 1e-9
+            );
         }
 
         let subtracted =
@@ -2347,7 +2361,7 @@ mod tests {
         let first = leading.first_point(0.1, 1.0, &[]).expect("first written");
         let written = crate::studio::eval(&leading.x_terms[0], 0.1, 1.0);
         assert!((first.0 - written).abs() < 1e-9);
-        assert!((written - (6.0 * std::f64::consts::PI * 0.1).cos()).abs() < 1e-9);
+        assert!((written - crate::fmath::cos(6.0 * std::f64::consts::PI * 0.1)).abs() < 1e-9);
 
         let repeated = StudioCreation::new_parametric(
             "cos(2*pi*t)+0.5*cos(2*pi*t)",
@@ -2420,8 +2434,12 @@ mod tests {
                 "t={t}"
             );
             let first = partial.first_point(t, 1.0, &[]).expect("first term");
-            assert!((first.0 - t.mul_add(std::f64::consts::TAU, 0.0).cos()).abs() < 1e-9);
-            assert!((first.1 - t.mul_add(std::f64::consts::TAU, 0.0).sin()).abs() < 1e-9);
+            assert!(
+                (first.0 - crate::fmath::cos(t.mul_add(std::f64::consts::TAU, 0.0))).abs() < 1e-9
+            );
+            assert!(
+                (first.1 - crate::fmath::sin(t.mul_add(std::f64::consts::TAU, 0.0))).abs() < 1e-9
+            );
         }
 
         let grouped = StudioCreation::new_parametric(
@@ -2464,7 +2482,7 @@ mod tests {
         let ordered = HarmonicPartial::of(&ordered).expect("ordered partial");
         assert_eq!(ordered.status_caption(), "PARTIAL  5  1  3");
         let first = ordered.first_point(0.1, 1.0, &[]).expect("first written");
-        assert!((first.0 - (10.0 * std::f64::consts::PI * 0.1).cos()).abs() < 1e-9);
+        assert!((first.0 - crate::fmath::cos(10.0 * std::f64::consts::PI * 0.1)).abs() < 1e-9);
 
         let both_creation = StudioCreation::new_parametric(
             x,
@@ -2537,8 +2555,12 @@ mod tests {
                 "t={t}"
             );
             let first = partial.first_point(t, 1.0, &[]).expect("first term");
-            assert!((first.0 - t.mul_add(std::f64::consts::TAU, 0.0).cos()).abs() < 1e-9);
-            assert!((first.1 - t.mul_add(std::f64::consts::TAU, 0.0).sin()).abs() < 1e-9);
+            assert!(
+                (first.0 - crate::fmath::cos(t.mul_add(std::f64::consts::TAU, 0.0))).abs() < 1e-9
+            );
+            assert!(
+                (first.1 - crate::fmath::sin(t.mul_add(std::f64::consts::TAU, 0.0))).abs() < 1e-9
+            );
         }
         let at_zero = program.point(0.0, 1.0).expect("origin");
         assert!((at_zero.0 - 2.0).abs() < 1e-9);
@@ -2585,7 +2607,7 @@ mod tests {
         let ordered = HarmonicPartial::of(&ordered).expect("ordered partial");
         assert_eq!(ordered.status_caption(), "PARTIAL  7  1  3  5");
         let first = ordered.first_point(0.1, 1.0, &[]).expect("first written");
-        assert!((first.0 - (14.0 * std::f64::consts::PI * 0.1).cos()).abs() < 1e-9);
+        assert!((first.0 - crate::fmath::cos(14.0 * std::f64::consts::PI * 0.1)).abs() < 1e-9);
 
         let both_creation = StudioCreation::new_parametric(
             x,
@@ -2690,8 +2712,12 @@ mod tests {
                 "t={t}"
             );
             let first = partial.first_point(t, 1.0, &[]).expect("first term");
-            assert!((first.0 - t.mul_add(std::f64::consts::TAU, 0.0).cos()).abs() < 1e-9);
-            assert!((first.1 - t.mul_add(std::f64::consts::TAU, 0.0).sin()).abs() < 1e-9);
+            assert!(
+                (first.0 - crate::fmath::cos(t.mul_add(std::f64::consts::TAU, 0.0))).abs() < 1e-9
+            );
+            assert!(
+                (first.1 - crate::fmath::sin(t.mul_add(std::f64::consts::TAU, 0.0))).abs() < 1e-9
+            );
         }
         let at_zero = program.point(0.0, 1.0).expect("origin");
         assert!((at_zero.0 - 2.25).abs() < 1e-9);
@@ -2738,7 +2764,7 @@ mod tests {
         let ordered = HarmonicPartial::of(&ordered).expect("ordered partial");
         assert_eq!(ordered.status_caption(), "PARTIAL  9  1  3  5  7");
         let first = ordered.first_point(0.1, 1.0, &[]).expect("first written");
-        assert!((first.0 - (18.0 * std::f64::consts::PI * 0.1).cos()).abs() < 1e-9);
+        assert!((first.0 - crate::fmath::cos(18.0 * std::f64::consts::PI * 0.1)).abs() < 1e-9);
 
         let both_creation = StudioCreation::new_parametric(
             x,
@@ -2845,8 +2871,12 @@ mod tests {
                 "t={t}"
             );
             let first = partial.first_point(t, 1.0, &[]).expect("first term");
-            assert!((first.0 - t.mul_add(std::f64::consts::TAU, 0.0).cos()).abs() < 1e-9);
-            assert!((first.1 - t.mul_add(std::f64::consts::TAU, 0.0).sin()).abs() < 1e-9);
+            assert!(
+                (first.0 - crate::fmath::cos(t.mul_add(std::f64::consts::TAU, 0.0))).abs() < 1e-9
+            );
+            assert!(
+                (first.1 - crate::fmath::sin(t.mul_add(std::f64::consts::TAU, 0.0))).abs() < 1e-9
+            );
         }
         let at_zero = program.point(0.0, 1.0).expect("origin");
         assert!((at_zero.0 - 2.5).abs() < 1e-9);
@@ -2893,7 +2923,7 @@ mod tests {
         let ordered = HarmonicPartial::of(&ordered).expect("ordered partial");
         assert_eq!(ordered.status_caption(), "PARTIAL  11  1  3  5  7  9");
         let first = ordered.first_point(0.1, 1.0, &[]).expect("first written");
-        assert!((first.0 - (22.0 * std::f64::consts::PI * 0.1).cos()).abs() < 1e-9);
+        assert!((first.0 - crate::fmath::cos(22.0 * std::f64::consts::PI * 0.1)).abs() < 1e-9);
 
         let both_creation = StudioCreation::new_parametric(
             x,
@@ -3035,8 +3065,12 @@ mod tests {
                 "t={t}"
             );
             let first = partial.first_point(t, 1.0, &[]).expect("first term");
-            assert!((first.0 - t.mul_add(std::f64::consts::TAU, 0.0).cos()).abs() < 1e-9);
-            assert!((first.1 - t.mul_add(std::f64::consts::TAU, 0.0).sin()).abs() < 1e-9);
+            assert!(
+                (first.0 - crate::fmath::cos(t.mul_add(std::f64::consts::TAU, 0.0))).abs() < 1e-9
+            );
+            assert!(
+                (first.1 - crate::fmath::sin(t.mul_add(std::f64::consts::TAU, 0.0))).abs() < 1e-9
+            );
         }
         let at_zero = program.point(0.0, 1.0).expect("origin");
         assert!((at_zero.0 - 2.75).abs() < 1e-9);
@@ -3083,7 +3117,7 @@ mod tests {
         let ordered = HarmonicPartial::of(&ordered).expect("ordered partial");
         assert_eq!(ordered.status_caption(), "PARTIAL  13  1  3  5  7  9  11");
         let first = ordered.first_point(0.1, 1.0, &[]).expect("first written");
-        assert!((first.0 - (26.0 * std::f64::consts::PI * 0.1).cos()).abs() < 1e-9);
+        assert!((first.0 - crate::fmath::cos(26.0 * std::f64::consts::PI * 0.1)).abs() < 1e-9);
 
         let both_creation = StudioCreation::new_parametric(
             x,
@@ -3230,8 +3264,12 @@ mod tests {
                 "t={t}"
             );
             let first = partial.first_point(t, 1.0, &[]).expect("first term");
-            assert!((first.0 - t.mul_add(std::f64::consts::TAU, 0.0).cos()).abs() < 1e-9);
-            assert!((first.1 - t.mul_add(std::f64::consts::TAU, 0.0).sin()).abs() < 1e-9);
+            assert!(
+                (first.0 - crate::fmath::cos(t.mul_add(std::f64::consts::TAU, 0.0))).abs() < 1e-9
+            );
+            assert!(
+                (first.1 - crate::fmath::sin(t.mul_add(std::f64::consts::TAU, 0.0))).abs() < 1e-9
+            );
         }
         let at_zero = program.point(0.0, 1.0).expect("origin");
         assert!((at_zero.0 - 3.0).abs() < 1e-9);
@@ -3281,7 +3319,7 @@ mod tests {
             "PARTIAL  15  1  3  5  7  9  11  13"
         );
         let first = ordered.first_point(0.1, 1.0, &[]).expect("first written");
-        assert!((first.0 - (30.0 * std::f64::consts::PI * 0.1).cos()).abs() < 1e-9);
+        assert!((first.0 - crate::fmath::cos(30.0 * std::f64::consts::PI * 0.1)).abs() < 1e-9);
 
         let both_creation = StudioCreation::new_parametric(
             x,
@@ -3430,8 +3468,12 @@ mod tests {
                 "t={t}"
             );
             let first = partial.first_point(t, 1.0, &[]).expect("first term");
-            assert!((first.0 - t.mul_add(std::f64::consts::TAU, 0.0).cos()).abs() < 1e-9);
-            assert!((first.1 - t.mul_add(std::f64::consts::TAU, 0.0).sin()).abs() < 1e-9);
+            assert!(
+                (first.0 - crate::fmath::cos(t.mul_add(std::f64::consts::TAU, 0.0))).abs() < 1e-9
+            );
+            assert!(
+                (first.1 - crate::fmath::sin(t.mul_add(std::f64::consts::TAU, 0.0))).abs() < 1e-9
+            );
         }
         let at_zero = program.point(0.0, 1.0).expect("origin");
         assert!((at_zero.0 - 3.25).abs() < 1e-9);
@@ -3481,7 +3523,7 @@ mod tests {
             "PARTIAL  17  1  3  5  7  9  11  13  15"
         );
         let first = ordered.first_point(0.1, 1.0, &[]).expect("first written");
-        assert!((first.0 - (34.0 * std::f64::consts::PI * 0.1).cos()).abs() < 1e-9);
+        assert!((first.0 - crate::fmath::cos(34.0 * std::f64::consts::PI * 0.1)).abs() < 1e-9);
 
         let both_creation = StudioCreation::new_parametric(
             x,
@@ -3632,8 +3674,12 @@ mod tests {
                 "t={t}"
             );
             let first = partial.first_point(t, 1.0, &[]).expect("first term");
-            assert!((first.0 - t.mul_add(std::f64::consts::TAU, 0.0).cos()).abs() < 1e-9);
-            assert!((first.1 - t.mul_add(std::f64::consts::TAU, 0.0).sin()).abs() < 1e-9);
+            assert!(
+                (first.0 - crate::fmath::cos(t.mul_add(std::f64::consts::TAU, 0.0))).abs() < 1e-9
+            );
+            assert!(
+                (first.1 - crate::fmath::sin(t.mul_add(std::f64::consts::TAU, 0.0))).abs() < 1e-9
+            );
         }
         let at_zero = program.point(0.0, 1.0).expect("origin");
         assert!((at_zero.0 - 3.5).abs() < 1e-9);
@@ -3683,7 +3729,7 @@ mod tests {
             "PARTIAL  19  1  3  5  7  9  11  13  15  17"
         );
         let first = ordered.first_point(0.1, 1.0, &[]).expect("first written");
-        assert!((first.0 - (38.0 * std::f64::consts::PI * 0.1).cos()).abs() < 1e-9);
+        assert!((first.0 - crate::fmath::cos(38.0 * std::f64::consts::PI * 0.1)).abs() < 1e-9);
 
         let both_creation = StudioCreation::new_parametric(
             x,
@@ -3836,8 +3882,12 @@ mod tests {
                 "t={t}"
             );
             let first = partial.first_point(t, 1.0, &[]).expect("first term");
-            assert!((first.0 - t.mul_add(std::f64::consts::TAU, 0.0).cos()).abs() < 1e-9);
-            assert!((first.1 - t.mul_add(std::f64::consts::TAU, 0.0).sin()).abs() < 1e-9);
+            assert!(
+                (first.0 - crate::fmath::cos(t.mul_add(std::f64::consts::TAU, 0.0))).abs() < 1e-9
+            );
+            assert!(
+                (first.1 - crate::fmath::sin(t.mul_add(std::f64::consts::TAU, 0.0))).abs() < 1e-9
+            );
         }
         let at_zero = program.point(0.0, 1.0).expect("origin");
         assert!((at_zero.0 - 3.75).abs() < 1e-9);
@@ -3887,7 +3937,7 @@ mod tests {
             "PARTIAL  21  1  3  5  7  9  11  13  15  17  19"
         );
         let first = ordered.first_point(0.1, 1.0, &[]).expect("first written");
-        assert!((first.0 - (42.0 * std::f64::consts::PI * 0.1).cos()).abs() < 1e-9);
+        assert!((first.0 - crate::fmath::cos(42.0 * std::f64::consts::PI * 0.1)).abs() < 1e-9);
 
         let both_creation = StudioCreation::new_parametric(
             x,
@@ -4042,8 +4092,12 @@ mod tests {
                 "t={t}"
             );
             let first = partial.first_point(t, 1.0, &[]).expect("first term");
-            assert!((first.0 - t.mul_add(std::f64::consts::TAU, 0.0).cos()).abs() < 1e-9);
-            assert!((first.1 - t.mul_add(std::f64::consts::TAU, 0.0).sin()).abs() < 1e-9);
+            assert!(
+                (first.0 - crate::fmath::cos(t.mul_add(std::f64::consts::TAU, 0.0))).abs() < 1e-9
+            );
+            assert!(
+                (first.1 - crate::fmath::sin(t.mul_add(std::f64::consts::TAU, 0.0))).abs() < 1e-9
+            );
         }
         let at_zero = program.point(0.0, 1.0).expect("origin");
         assert!((at_zero.0 - 4.0).abs() < 1e-9);
@@ -4093,7 +4147,7 @@ mod tests {
             "PARTIAL  23  1  3  5  7  9  11  13  15  17  19  21"
         );
         let first = ordered.first_point(0.1, 1.0, &[]).expect("first written");
-        assert!((first.0 - (46.0 * std::f64::consts::PI * 0.1).cos()).abs() < 1e-9);
+        assert!((first.0 - crate::fmath::cos(46.0 * std::f64::consts::PI * 0.1)).abs() < 1e-9);
 
         let both_creation = StudioCreation::new_parametric(
             x,
@@ -4216,7 +4270,7 @@ mod tests {
             let height = crate::studio::eval(&expr, x, 1.0);
             assert!((height - term_sum(&partial.terms, x)).abs() < 1e-9, "x={x}");
             let first = partial.first_value(x, 1.0, &[]).expect("first term");
-            assert!((first - (x * std::f64::consts::TAU).sin()).abs() < 1e-9);
+            assert!((first - crate::fmath::sin(x * std::f64::consts::TAU)).abs() < 1e-9);
         }
 
         let subtracted =
@@ -4233,7 +4287,7 @@ mod tests {
         let ordered = GraphPartial::of(&ordered).expect("ordered partial");
         assert_eq!(ordered.status_caption(), "PARTIAL  3  1");
         let first = ordered.first_value(0.1, 1.0, &[]).expect("first written");
-        assert!((first - (6.0 * std::f64::consts::PI * 0.1).sin()).abs() < 1e-9);
+        assert!((first - crate::fmath::sin(6.0 * std::f64::consts::PI * 0.1)).abs() < 1e-9);
 
         let slope = StudioCreation::new("sin(a*x)+x/3", -2.0, 2.0, 1.0).expect("slope");
         assert!(GraphPartial::of(&slope).is_none());
@@ -4300,7 +4354,7 @@ mod tests {
             let height = crate::studio::eval(&expr, x, 1.0);
             assert!((height - term_sum(&partial.terms, x)).abs() < 1e-9, "x={x}");
             let first = partial.first_value(x, 1.0, &[]).expect("first term");
-            assert!((first - (x * std::f64::consts::TAU).sin()).abs() < 1e-9);
+            assert!((first - crate::fmath::sin(x * std::f64::consts::TAU)).abs() < 1e-9);
         }
 
         let grouped = StudioCreation::new(
@@ -4378,7 +4432,7 @@ mod tests {
             let height = crate::studio::eval(&expr, x, 1.0);
             assert!((height - term_sum(&partial.terms, x)).abs() < 1e-9, "x={x}");
             let first = partial.first_value(x, 1.0, &[]).expect("first term");
-            assert!((first - (x * std::f64::consts::TAU).sin()).abs() < 1e-9);
+            assert!((first - crate::fmath::sin(x * std::f64::consts::TAU)).abs() < 1e-9);
         }
 
         let grouped = StudioCreation::new(
@@ -4419,7 +4473,7 @@ mod tests {
         let ordered = GraphPartial::of(&ordered).expect("ordered partial");
         assert_eq!(ordered.status_caption(), "PARTIAL  7  1  3  5");
         let first = ordered.first_value(0.1, 1.0, &[]).expect("first written");
-        assert!((first - (14.0 * std::f64::consts::PI * 0.1).sin()).abs() < 1e-9);
+        assert!((first - crate::fmath::sin(14.0 * std::f64::consts::PI * 0.1)).abs() < 1e-9);
 
         for absent in [
             "-(sin(2*pi*x)+sin(6*pi*x)+sin(10*pi*x)+sin(14*pi*x))",
@@ -4476,7 +4530,7 @@ mod tests {
             let height = crate::studio::eval(&expr, x, 1.0);
             assert!((height - term_sum(&partial.terms, x)).abs() < 1e-9, "x={x}");
             let first = partial.first_value(x, 1.0, &[]).expect("first term");
-            assert!((first - (x * std::f64::consts::TAU).sin()).abs() < 1e-9);
+            assert!((first - crate::fmath::sin(x * std::f64::consts::TAU)).abs() < 1e-9);
         }
 
         let grouped = StudioCreation::new(
@@ -4517,7 +4571,7 @@ mod tests {
         let ordered = GraphPartial::of(&ordered).expect("ordered partial");
         assert_eq!(ordered.status_caption(), "PARTIAL  9  1  3  5  7");
         let first = ordered.first_value(0.1, 1.0, &[]).expect("first written");
-        assert!((first - (18.0 * std::f64::consts::PI * 0.1).sin()).abs() < 1e-9);
+        assert!((first - crate::fmath::sin(18.0 * std::f64::consts::PI * 0.1)).abs() < 1e-9);
 
         let path = StudioCreation::new_parametric(
             "cos(2*pi*t)+0.5*cos(6*pi*t)+0.25*cos(10*pi*t)+0.25*cos(14*pi*t)+0.25*cos(18*pi*t)",
@@ -4589,7 +4643,7 @@ mod tests {
             let height = crate::studio::eval(&expr, x, 1.0);
             assert!((height - term_sum(&partial.terms, x)).abs() < 1e-9, "x={x}");
             let first = partial.first_value(x, 1.0, &[]).expect("first term");
-            assert!((first - (x * std::f64::consts::TAU).sin()).abs() < 1e-9);
+            assert!((first - crate::fmath::sin(x * std::f64::consts::TAU)).abs() < 1e-9);
         }
 
         let grouped = StudioCreation::new(
@@ -4630,7 +4684,7 @@ mod tests {
         let ordered = GraphPartial::of(&ordered).expect("ordered partial");
         assert_eq!(ordered.status_caption(), "PARTIAL  11  1  3  5  7  9");
         let first = ordered.first_value(0.1, 1.0, &[]).expect("first written");
-        assert!((first - (22.0 * std::f64::consts::PI * 0.1).sin()).abs() < 1e-9);
+        assert!((first - crate::fmath::sin(22.0 * std::f64::consts::PI * 0.1)).abs() < 1e-9);
 
         let path = StudioCreation::new_parametric(
             "cos(2*pi*t)+0.5*cos(6*pi*t)+0.25*cos(10*pi*t)+0.25*cos(14*pi*t)+0.25*cos(18*pi*t)+0.25*cos(22*pi*t)",
@@ -4724,7 +4778,7 @@ mod tests {
             let height = crate::studio::eval(&expr, x, 1.0);
             assert!((height - term_sum(&partial.terms, x)).abs() < 1e-9, "x={x}");
             let first = partial.first_value(x, 1.0, &[]).expect("first term");
-            assert!((first - (x * std::f64::consts::TAU).sin()).abs() < 1e-9);
+            assert!((first - crate::fmath::sin(x * std::f64::consts::TAU)).abs() < 1e-9);
         }
 
         let grouped = StudioCreation::new(
@@ -4765,7 +4819,7 @@ mod tests {
         let ordered = GraphPartial::of(&ordered).expect("ordered partial");
         assert_eq!(ordered.status_caption(), "PARTIAL  13  1  3  5  7  9  11");
         let first = ordered.first_value(0.1, 1.0, &[]).expect("first written");
-        assert!((first - (26.0 * std::f64::consts::PI * 0.1).sin()).abs() < 1e-9);
+        assert!((first - crate::fmath::sin(26.0 * std::f64::consts::PI * 0.1)).abs() < 1e-9);
 
         let path = StudioCreation::new_parametric(
             "cos(2*pi*t)+0.5*cos(6*pi*t)+0.25*cos(10*pi*t)+0.25*cos(14*pi*t)+0.25*cos(18*pi*t)+0.25*cos(22*pi*t)+0.25*cos(26*pi*t)",
@@ -4864,7 +4918,7 @@ mod tests {
             let height = crate::studio::eval(&expr, x, 1.0);
             assert!((height - term_sum(&partial.terms, x)).abs() < 1e-9, "x={x}");
             let first = partial.first_value(x, 1.0, &[]).expect("first term");
-            assert!((first - (x * std::f64::consts::TAU).sin()).abs() < 1e-9);
+            assert!((first - crate::fmath::sin(x * std::f64::consts::TAU)).abs() < 1e-9);
         }
         assert!(term_sum(&partial.terms, 0.0).abs() < 1e-9);
 
@@ -4909,7 +4963,7 @@ mod tests {
             "PARTIAL  15  1  3  5  7  9  11  13"
         );
         let first = ordered.first_value(0.1, 1.0, &[]).expect("first written");
-        assert!((first - (30.0 * std::f64::consts::PI * 0.1).sin()).abs() < 1e-9);
+        assert!((first - crate::fmath::sin(30.0 * std::f64::consts::PI * 0.1)).abs() < 1e-9);
 
         let path = StudioCreation::new_parametric(
             "cos(2*pi*t)+0.5*cos(6*pi*t)+0.25*cos(10*pi*t)+0.25*cos(14*pi*t)+0.25*cos(18*pi*t)+0.25*cos(22*pi*t)+0.25*cos(26*pi*t)+0.25*cos(30*pi*t)",
@@ -5010,7 +5064,7 @@ mod tests {
             let height = crate::studio::eval(&expr, x, 1.0);
             assert!((height - term_sum(&partial.terms, x)).abs() < 1e-9, "x={x}");
             let first = partial.first_value(x, 1.0, &[]).expect("first term");
-            assert!((first - (x * std::f64::consts::TAU).sin()).abs() < 1e-9);
+            assert!((first - crate::fmath::sin(x * std::f64::consts::TAU)).abs() < 1e-9);
         }
         assert!(term_sum(&partial.terms, 0.0).abs() < 1e-9);
 
@@ -5055,7 +5109,7 @@ mod tests {
             "PARTIAL  17  1  3  5  7  9  11  13  15"
         );
         let first = ordered.first_value(0.1, 1.0, &[]).expect("first written");
-        assert!((first - (34.0 * std::f64::consts::PI * 0.1).sin()).abs() < 1e-9);
+        assert!((first - crate::fmath::sin(34.0 * std::f64::consts::PI * 0.1)).abs() < 1e-9);
 
         let path = StudioCreation::new_parametric(
             "cos(2*pi*t)+0.5*cos(6*pi*t)+0.25*cos(10*pi*t)+0.25*cos(14*pi*t)+0.25*cos(18*pi*t)+0.25*cos(22*pi*t)+0.25*cos(26*pi*t)+0.25*cos(30*pi*t)+0.25*cos(34*pi*t)",
@@ -5158,7 +5212,7 @@ mod tests {
             let height = crate::studio::eval(&expr, x, 1.0);
             assert!((height - term_sum(&partial.terms, x)).abs() < 1e-9, "x={x}");
             let first = partial.first_value(x, 1.0, &[]).expect("first term");
-            assert!((first - (x * std::f64::consts::TAU).sin()).abs() < 1e-9);
+            assert!((first - crate::fmath::sin(x * std::f64::consts::TAU)).abs() < 1e-9);
         }
         assert!(term_sum(&partial.terms, 0.0).abs() < 1e-9);
 
@@ -5203,7 +5257,7 @@ mod tests {
             "PARTIAL  19  1  3  5  7  9  11  13  15  17"
         );
         let first = ordered.first_value(0.1, 1.0, &[]).expect("first written");
-        assert!((first - (38.0 * std::f64::consts::PI * 0.1).sin()).abs() < 1e-9);
+        assert!((first - crate::fmath::sin(38.0 * std::f64::consts::PI * 0.1)).abs() < 1e-9);
 
         let path = StudioCreation::new_parametric(
             "cos(2*pi*t)+0.5*cos(6*pi*t)+0.25*cos(10*pi*t)+0.25*cos(14*pi*t)+0.25*cos(18*pi*t)+0.25*cos(22*pi*t)+0.25*cos(26*pi*t)+0.25*cos(30*pi*t)+0.25*cos(34*pi*t)+0.25*cos(38*pi*t)",
@@ -5308,7 +5362,7 @@ mod tests {
             let height = crate::studio::eval(&expr, x, 1.0);
             assert!((height - term_sum(&partial.terms, x)).abs() < 1e-9, "x={x}");
             let first = partial.first_value(x, 1.0, &[]).expect("first term");
-            assert!((first - (x * std::f64::consts::TAU).sin()).abs() < 1e-9);
+            assert!((first - crate::fmath::sin(x * std::f64::consts::TAU)).abs() < 1e-9);
         }
         assert!(term_sum(&partial.terms, 0.0).abs() < 1e-9);
 
@@ -5353,7 +5407,7 @@ mod tests {
             "PARTIAL  21  1  3  5  7  9  11  13  15  17  19"
         );
         let first = ordered.first_value(0.1, 1.0, &[]).expect("first written");
-        assert!((first - (42.0 * std::f64::consts::PI * 0.1).sin()).abs() < 1e-9);
+        assert!((first - crate::fmath::sin(42.0 * std::f64::consts::PI * 0.1)).abs() < 1e-9);
 
         let path = StudioCreation::new_parametric(
             "cos(2*pi*t)+0.5*cos(6*pi*t)+0.25*cos(10*pi*t)+0.25*cos(14*pi*t)+0.25*cos(18*pi*t)+0.25*cos(22*pi*t)+0.25*cos(26*pi*t)+0.25*cos(30*pi*t)+0.25*cos(34*pi*t)+0.25*cos(38*pi*t)+0.25*cos(42*pi*t)",
@@ -5460,7 +5514,7 @@ mod tests {
             let height = crate::studio::eval(&expr, x, 1.0);
             assert!((height - term_sum(&partial.terms, x)).abs() < 1e-9, "x={x}");
             let first = partial.first_value(x, 1.0, &[]).expect("first term");
-            assert!((first - (x * std::f64::consts::TAU).sin()).abs() < 1e-9);
+            assert!((first - crate::fmath::sin(x * std::f64::consts::TAU)).abs() < 1e-9);
         }
         assert!(term_sum(&partial.terms, 0.0).abs() < 1e-9);
 
@@ -5505,7 +5559,7 @@ mod tests {
             "PARTIAL  23  1  3  5  7  9  11  13  15  17  19  21"
         );
         let first = ordered.first_value(0.1, 1.0, &[]).expect("first written");
-        assert!((first - (46.0 * std::f64::consts::PI * 0.1).sin()).abs() < 1e-9);
+        assert!((first - crate::fmath::sin(46.0 * std::f64::consts::PI * 0.1)).abs() < 1e-9);
 
         let path = StudioCreation::new_parametric(
             "cos(2*pi*t)+0.5*cos(6*pi*t)+0.25*cos(10*pi*t)+0.25*cos(14*pi*t)+0.25*cos(18*pi*t)+0.25*cos(22*pi*t)+0.25*cos(26*pi*t)+0.25*cos(30*pi*t)+0.25*cos(34*pi*t)+0.25*cos(38*pi*t)+0.25*cos(42*pi*t)+0.25*cos(46*pi*t)",

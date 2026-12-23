@@ -33,7 +33,7 @@ fn params(t: f64, hand: Option<(f64, f64)>, seed: u64) -> (f64, f64) {
         (1.0 + x * 0.6, 0.1 + y * 0.35)
     } else {
         // Smooth reversible sweep across a settled chaotic band around classic (1.4, 0.3).
-        let u = 0.5 * (1.0 - (TAU * phase_unit(t)).cos());
+        let u = 0.5 * (1.0 - crate::fmath::cos(TAU * phase_unit(t)));
         let s = if seed == 0 {
             0.0
         } else {

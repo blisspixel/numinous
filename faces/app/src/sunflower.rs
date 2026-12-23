@@ -179,7 +179,7 @@ impl Play {
             let radius = f64::from(layout.node_radius() + 4);
             for v in 1..=6 {
                 let (vx, vy) = layout.point(v);
-                if (x - f64::from(vx)).hypot(y - f64::from(vy)) <= radius {
+                if numinous_core::fmath::hypot(x - f64::from(vx), y - f64::from(vy)) <= radius {
                     self.choose(v);
                     break;
                 }
@@ -330,7 +330,7 @@ impl Layout {
 
     fn point(&self, v: u8) -> (i32, i32) {
         let angle = f64::from(v - 1) * std::f64::consts::TAU / 6.0 - std::f64::consts::FRAC_PI_2;
-        let (sin, cos) = angle.sin_cos();
+        let (sin, cos) = numinous_core::fmath::sin_cos(angle);
         (
             self.width / 2 + (cos * self.radius).round() as i32,
             self.center_y + (sin * self.radius).round() as i32,
@@ -345,7 +345,7 @@ impl Layout {
         let samples = (self.radius * 0.9).round().max(12.0) as usize;
         for step in 0..samples {
             let angle = step as f64 * std::f64::consts::TAU / samples as f64;
-            let (sin, cos) = angle.sin_cos();
+            let (sin, cos) = numinous_core::fmath::sin_cos(angle);
             r.plot(
                 self.width / 2 + (cos * self.radius).round() as i32,
                 self.center_y + (sin * self.radius).round() as i32,
@@ -365,8 +365,8 @@ impl Layout {
             let (u, v) = self.point(b);
             let accent = marked.iter().position(|edge| edge == &[a, b]);
             let mark = if accent.is_some() { '#' } else { '*' };
-            let angle = f64::from(v - y).atan2(f64::from(u - x));
-            let (sin, cos) = angle.sin_cos();
+            let angle = numinous_core::fmath::atan2(f64::from(v - y), f64::from(u - x));
+            let (sin, cos) = numinous_core::fmath::sin_cos(angle);
             let trim = f64::from(self.node_radius());
             let (dx, dy) = ((trim * cos).round() as i32, (trim * sin).round() as i32);
             r.line(x + dx, y + dy, u - dx, v - dy, mark);

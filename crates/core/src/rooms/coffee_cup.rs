@@ -58,13 +58,13 @@ fn sun_from_hand(x: f64, y: f64) -> f64 {
     if dx.abs() < 1e-12 && dy.abs() < 1e-12 {
         0.0
     } else {
-        dy.atan2(dx).rem_euclid(TAU)
+        crate::fmath::atan2(dy, dx).rem_euclid(TAU)
     }
 }
 
 /// Point on the unit circle at angle `theta` (center origin).
 fn on_circle(theta: f64) -> (f64, f64) {
-    (theta.cos(), theta.sin())
+    (crate::fmath::cos(theta), crate::fmath::sin(theta))
 }
 
 /// Reflect incident direction `inc` off the unit-circle normal at bounce point.
@@ -125,7 +125,7 @@ fn draw_cup(canvas: &mut dyn Surface, sun: f64) {
     let mut prev = geom.to_px(1.0, 0.0);
     for i in 1..=rim_steps {
         let th = (i as f64 / rim_steps as f64) * TAU;
-        let p = geom.to_px(th.cos(), th.sin());
+        let p = geom.to_px(crate::fmath::cos(th), crate::fmath::sin(th));
         canvas.line(prev.0, prev.1, p.0, p.1, '.');
         prev = p;
     }

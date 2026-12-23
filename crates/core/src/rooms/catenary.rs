@@ -53,14 +53,14 @@ fn draw(canvas: &mut dyn Surface, a: f64, seed: u64) {
     // Map this chain's own [bottom, posts] into the plate. Small a hangs deep;
     // large a hangs shallow, so left and right dials are never self-similar.
     let y_bottom = a;
-    let y_posts = a * (x_span / a).cosh();
+    let y_posts = a * crate::fmath::cosh(x_span / a);
     let rel_sag = ((y_posts - y_bottom) / a).clamp(0.2, 12.0);
     let fill = (0.22 + 0.55 * (rel_sag / 8.0).clamp(0.0, 1.0)).clamp(0.22, 0.78);
     let plate_posts = height as f64 * 0.1;
     let plate_bottom = plate_posts + fill * (height as f64 * 0.8);
     for col in 0..width {
         let x = -x_span + 2.0 * x_span * (col as f64 / width.saturating_sub(1).max(1) as f64) + j;
-        let y = a * (x / a).cosh();
+        let y = a * crate::fmath::cosh(x / a);
         let u = col as f64 / width.saturating_sub(1).max(1) as f64;
         // 0 at the low point of the chain, 1 at the posts.
         let rel = ((y - y_bottom) / (y_posts - y_bottom).max(1e-6)).clamp(0.0, 1.0);
@@ -148,7 +148,7 @@ impl Room for Catenary {
         let a = a_param(t, hands.last().copied(), self.seed).clamp(0.2, 2.5);
         // Hang span x in [-2.5a, 2.5a]; sag = y(edge) - a.
         let x_edge = 2.5 * a;
-        let y_edge = a * (x_edge / a).cosh();
+        let y_edge = a * crate::fmath::cosh(x_edge / a);
         let sag = y_edge - a;
         Some(format!("a={a:.2}  sag={sag:.2}  span={:.1}", 2.0 * x_edge))
     }

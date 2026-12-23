@@ -99,9 +99,9 @@ fn working_z(hand: Option<(f64, f64)>, t: f64, seed: u64) -> (f64, f64) {
     let m0 = mag(re0, im0).max(1e-9);
     // Phase multiplies radius so the ambient bead climbs toward infinity.
     let grow = 1.0 + phase_unit(t) * (INF_R * 1.35 / m0);
-    let arg = im0.atan2(re0) + phase_unit(t) * std::f64::consts::TAU * 0.35;
+    let arg = crate::fmath::atan2(im0, re0) + phase_unit(t) * std::f64::consts::TAU * 0.35;
     let m = m0 * grow;
-    (m * arg.cos(), m * arg.sin())
+    (m * crate::fmath::cos(arg), m * crate::fmath::sin(arg))
 }
 
 fn is_inf(re: f64, im: f64) -> bool {
@@ -166,13 +166,13 @@ fn line_uv(canvas: &mut dyn Surface, u0: f64, v0: f64, u1: f64, v1: f64, ch: cha
 
 /// Project sphere coordinates (unit ball) to plate UV with azimuth and tilt.
 fn sphere_to_uv(x: f64, y: f64, z: f64, az: f64) -> (f64, f64) {
-    let c = az.cos();
-    let s = az.sin();
+    let c = crate::fmath::cos(az);
+    let s = crate::fmath::sin(az);
     let xr = x * c - y * s;
     let yr = x * s + y * c;
     // Tilt so the north pole reads above the equator.
-    let yt = yr * TILT.cos() - z * TILT.sin();
-    let zt = yr * TILT.sin() + z * TILT.cos();
+    let yt = yr * crate::fmath::cos(TILT) - z * crate::fmath::sin(TILT);
+    let zt = yr * crate::fmath::sin(TILT) + z * crate::fmath::cos(TILT);
     // Orthographic-ish: ignore depth for outline clarity; scale by sphere radius.
     let u = SCX + xr * SPHERE_RAD;
     let v = SCY - zt * SPHERE_RAD;
@@ -193,7 +193,7 @@ fn draw_sphere_wire(canvas: &mut dyn Surface, az: f64) {
         let mut prev: Option<(f64, f64)> = None;
         for s in 0..=48 {
             let a = std::f64::consts::TAU * s as f64 / 48.0;
-            let (u, v) = sphere_to_uv(r * a.cos(), r * a.sin(), z, az);
+            let (u, v) = sphere_to_uv(r * crate::fmath::cos(a), r * crate::fmath::sin(a), z, az);
             if let Some((pu, pv)) = prev {
                 line_uv(canvas, pu, pv, u, v, ch);
             }
@@ -206,10 +206,10 @@ fn draw_sphere_wire(canvas: &mut dyn Surface, az: f64) {
         let mut prev: Option<(f64, f64)> = None;
         for s in 0..=32 {
             let lat = -std::f64::consts::FRAC_PI_2 + std::f64::consts::PI * s as f64 / 32.0;
-            let cl = lat.cos();
-            let x = cl * long.cos();
-            let y = cl * long.sin();
-            let z = lat.sin();
+            let cl = crate::fmath::cos(lat);
+            let x = cl * crate::fmath::cos(long);
+            let y = cl * crate::fmath::sin(long);
+            let z = crate::fmath::sin(lat);
             let (u, v) = sphere_to_uv(x, y, z, az);
             if let Some((pu, pv)) = prev {
                 line_uv(canvas, pu, pv, u, v, ':');
@@ -236,7 +236,7 @@ fn draw_complex_plane(canvas: &mut dyn Surface) {
     let mut prev: Option<(f64, f64)> = None;
     for s in 0..=48 {
         let a = std::f64::consts::TAU * s as f64 / 48.0;
-        let (u, v) = z_to_plane_uv(a.cos(), a.sin());
+        let (u, v) = z_to_plane_uv(crate::fmath::cos(a), crate::fmath::sin(a));
         if let Some((pu, pv)) = prev {
             line_uv(canvas, pu, pv, u, v, '*');
         }

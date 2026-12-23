@@ -50,7 +50,7 @@ fn j0(x: f64) -> f64 {
         s
     } else {
         let amp = (2.0 / (std::f64::consts::PI * ax)).sqrt();
-        amp * (ax - std::f64::consts::FRAC_PI_4).cos()
+        amp * crate::fmath::cos(ax - std::f64::consts::FRAC_PI_4)
     }
 }
 
@@ -88,8 +88,8 @@ fn draw(canvas: &mut dyn Surface, sc: f64, seed: u64) {
         let mut prev: Option<(i32, i32)> = None;
         for i in 0..=steps {
             let th = 2.0 * std::f64::consts::PI * (i as f64 / steps as f64) + rot;
-            let px = (cx + rr * th.cos()).round() as i32;
-            let py = (cy - rr * th.sin() * 0.55).round() as i32;
+            let px = (cx + rr * crate::fmath::cos(th)).round() as i32;
+            let py = (cy - rr * crate::fmath::sin(th) * 0.55).round() as i32;
             if let Some((ox, oy)) = prev {
                 canvas.line(ox, oy, px, py, ch);
             }

@@ -76,7 +76,7 @@ fn draw(canvas: &mut dyn Surface, seq: &[i64], seed: u64) {
             let sign = if above { -1.0 } else { 1.0 };
             let t = s as f64 / steps as f64;
             let x = x0 + (x1 - x0) * t;
-            let y = mid_y + sign * rad * (std::f64::consts::PI * t).sin() * 0.55;
+            let y = mid_y + sign * rad * crate::fmath::sin(std::f64::consts::PI * t) * 0.55;
             let px = x.round() as i32;
             let py = y.round() as i32;
             if let Some((ox, oy)) = prev {

@@ -46,7 +46,7 @@ fn polygon(n: usize, r: f64, rot: f64) -> Vec<(f64, f64)> {
     (0..n)
         .map(|i| {
             let a = rot + TAU * i as f64 / n as f64;
-            (0.5 + r * a.cos(), 0.5 + r * a.sin())
+            (0.5 + r * crate::fmath::cos(a), 0.5 + r * crate::fmath::sin(a))
         })
         .collect()
 }

@@ -291,7 +291,7 @@ impl GaltonBoard {
         let p = COIN_PROBABILITIES[coin.min(COIN_PROBABILITIES.len() - 1)];
         let q = 1.0 - p;
         let mut weights = [0.0; BOARD_ROWS + 1];
-        weights[0] = q.powi(BOARD_ROWS as i32);
+        weights[0] = crate::fmath::powi(q, BOARD_ROWS as i32);
         for k in 0..BOARD_ROWS {
             weights[k + 1] = weights[k] * (BOARD_ROWS - k) as f64 / (k + 1) as f64 * p / q;
         }

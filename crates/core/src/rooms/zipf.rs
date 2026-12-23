@@ -46,13 +46,13 @@ fn draw(canvas: &mut dyn Surface, s: f64, seed: u64) {
     // Normalize Zipf over 1..n
     let mut z = 0.0;
     for k in 1..=n {
-        z += (k as f64).powf(-s);
+        z += crate::fmath::powf(k as f64, -s);
     }
     let mut prev: Option<(i32, i32)> = None;
     for k in 1..=n {
-        let p = (k as f64).powf(-s) / z;
+        let p = crate::fmath::powf(k as f64, -s) / z;
         let x = ((k as f64 / n as f64) * width.saturating_sub(1) as f64).round() as i32;
-        let y = ((1.0 - p / ((1.0_f64).powf(-s) / z)) * height.saturating_sub(1) as f64 * 0.9
+        let y = ((1.0 - p / (crate::fmath::powf(1.0_f64, -s) / z)) * height.saturating_sub(1) as f64 * 0.9
             + height as f64 * 0.05)
             .round() as i32;
         // bar
@@ -135,7 +135,7 @@ impl Room for Zipf {
         // Zipf over 1..n: rank-1 mass is 1 / Z because 1^{-s} = 1.
         let mut z = 0.0_f64;
         for k in 1..=n {
-            z += (k as f64).powf(-s);
+            z += crate::fmath::powf(k as f64, -s);
         }
         let p1_pct = ((1.0 / z.max(1e-12)) * 100.0).round() as i32;
         Some(format!("s={s:.2}  P1={p1_pct}%  n={n}"))

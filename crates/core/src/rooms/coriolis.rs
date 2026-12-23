@@ -61,8 +61,8 @@ fn draw(canvas: &mut dyn Surface, omega: f64, seed: u64) {
                 ((seed % 5) as f64 - 2.0) * 0.02
             };
         let ang = -omega * tt;
-        let xr = xi * ang.cos() - yi * ang.sin();
-        let yr = xi * ang.sin() + yi * ang.cos();
+        let xr = xi * crate::fmath::cos(ang) - yi * crate::fmath::sin(ang);
+        let yr = xi * crate::fmath::sin(ang) + yi * crate::fmath::cos(ang);
         let px = (cx + xr * scale).round() as i32;
         let py = (cy - yr * scale).round() as i32;
         if let Some((ox, oy)) = prev {
@@ -77,8 +77,8 @@ fn draw(canvas: &mut dyn Surface, omega: f64, seed: u64) {
     canvas.line(rx0, cy.round() as i32, rx1, cy.round() as i32, '.');
     // Frame spin indicator (filled hub, not a lone reticle).
     let tip_ang = omega * 0.45;
-    let tx = (cx + 0.18 * scale * tip_ang.cos()).round() as i32;
-    let ty = (cy - 0.18 * scale * tip_ang.sin()).round() as i32;
+    let tx = (cx + 0.18 * scale * crate::fmath::cos(tip_ang)).round() as i32;
+    let ty = (cy - 0.18 * scale * crate::fmath::sin(tip_ang)).round() as i32;
     canvas.line(cx.round() as i32, cy.round() as i32, tx, ty, '+');
     for dy in -1..=1 {
         for dx in -1..=1 {

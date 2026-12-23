@@ -442,8 +442,8 @@ pub fn render_circle_overlay(canvas: &mut dyn Surface, progress: f64) {
     let mut prev: Option<(i32, i32)> = None;
     for i in 0..=CIRCLE_STEPS {
         let th = std::f64::consts::TAU * (i as f64 / CIRCLE_STEPS as f64);
-        let x = (cx + radius * th.cos()).round() as i32;
-        let y = (cy + radius * th.sin() * aspect).round() as i32;
+        let x = (cx + radius * crate::fmath::cos(th)).round() as i32;
+        let y = (cy + radius * crate::fmath::sin(th) * aspect).round() as i32;
         if let Some((px, py)) = prev {
             canvas.line(px, py, x, y, mark);
         }

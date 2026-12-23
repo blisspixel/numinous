@@ -59,24 +59,24 @@ impl C {
         }
     }
     fn exp(self) -> C {
-        let e = self.re.exp();
+        let e = crate::fmath::exp(self.re);
         C {
-            re: e * self.im.cos(),
-            im: e * self.im.sin(),
+            re: e * crate::fmath::cos(self.im),
+            im: e * crate::fmath::sin(self.im),
         }
     }
     fn sin(self) -> C {
         // sin(x+iy) = sin x cosh y + i cos x sinh y
         C {
-            re: self.re.sin() * self.im.cosh(),
-            im: self.re.cos() * self.im.sinh(),
+            re: crate::fmath::sin(self.re) * crate::fmath::cosh(self.im),
+            im: crate::fmath::cos(self.re) * crate::fmath::sinh(self.im),
         }
     }
     fn arg(self) -> f64 {
-        self.im.atan2(self.re)
+        crate::fmath::atan2(self.im, self.re)
     }
     fn abs(self) -> f64 {
-        self.re.hypot(self.im)
+        crate::fmath::hypot(self.re, self.im)
     }
 }
 

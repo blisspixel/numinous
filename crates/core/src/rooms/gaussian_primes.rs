@@ -91,8 +91,8 @@ fn draw(canvas: &mut dyn Surface, r: i32, seed: u64) {
             if !is_gaussian_prime(a, b) {
                 continue;
             }
-            let x = a as f64 * scale * twist.cos() - b as f64 * scale * twist.sin();
-            let y = a as f64 * scale * twist.sin() + b as f64 * scale * twist.cos();
+            let x = a as f64 * scale * crate::fmath::cos(twist) - b as f64 * scale * crate::fmath::sin(twist);
+            let y = a as f64 * scale * crate::fmath::sin(twist) + b as f64 * scale * crate::fmath::cos(twist);
             let px = cx + x.round() as i32;
             let py = cy - y.round() as i32;
             if px >= 0 && py >= 0 && (px as usize) < width && (py as usize) < height {

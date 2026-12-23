@@ -227,7 +227,7 @@ impl Room for Julia {
             return self.status(t);
         }
         let (cx, cy) = selected_c(t, self.seed, &pokes);
-        let mag = cx.hypot(cy);
+        let mag = crate::fmath::hypot(cx, cy);
         // |c| grades how far the morph sits from the main cardioid's center
         // region: small |c| stays connected and fat, larger |c| dusts away.
         let body = if mag < 0.25 {

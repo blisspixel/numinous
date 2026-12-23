@@ -38,7 +38,7 @@ fn start_corners(scale: f64, seed: u64) -> [(f64, f64); BUGS] {
     let mut out = [(0.5, 0.5); BUGS];
     for (i, slot) in out.iter_mut().enumerate() {
         let a = rot + std::f64::consts::TAU * i as f64 / BUGS as f64 + std::f64::consts::FRAC_PI_4;
-        *slot = (0.5 + s * a.cos(), 0.5 + s * a.sin());
+        *slot = (0.5 + s * crate::fmath::cos(a), 0.5 + s * crate::fmath::sin(a));
     }
     out
 }
@@ -52,7 +52,7 @@ fn simulate(mut pos: [(f64, f64); BUGS], speed: f64) -> Vec<[(f64, f64); BUGS]> 
             let target = pos[(i + 1) % BUGS];
             let dx = target.0 - pos[i].0;
             let dy = target.1 - pos[i].1;
-            let len = dx.hypot(dy).max(1e-9);
+            let len = crate::fmath::hypot(dx, dy).max(1e-9);
             next[i].0 = pos[i].0 + speed * dx / len;
             next[i].1 = pos[i].1 + speed * dy / len;
         }
@@ -61,7 +61,7 @@ fn simulate(mut pos: [(f64, f64); BUGS], speed: f64) -> Vec<[(f64, f64); BUGS]> 
         // Stop early if collapsed.
         if (0..BUGS).all(|i| {
             let j = (i + 1) % BUGS;
-            (pos[i].0 - pos[j].0).hypot(pos[i].1 - pos[j].1) < 0.01
+            crate::fmath::hypot(pos[i].0 - pos[j].0, pos[i].1 - pos[j].1) < 0.01
         }) {
             break;
         }
@@ -74,7 +74,7 @@ fn path_length(path: &[[(f64, f64); BUGS]], bug: usize) -> f64 {
     for w in path.windows(2) {
         let a = w[0][bug];
         let b = w[1][bug];
-        len += (a.0 - b.0).hypot(a.1 - b.1);
+        len += crate::fmath::hypot(a.0 - b.0, a.1 - b.1);
     }
     len
 }
@@ -169,7 +169,7 @@ impl Room for Pursuit {
             let mut best = 0usize;
             let mut best_d = f64::MAX;
             for (i, c) in corners.iter().enumerate() {
-                let d = (c.0 - x).hypot(c.1 - y);
+                let d = crate::fmath::hypot(c.0 - x, c.1 - y);
                 if d < best_d {
                     best_d = d;
                     best = i;
@@ -193,7 +193,7 @@ impl Room for Pursuit {
             let mut best = 0usize;
             let mut best_d = f64::MAX;
             for (i, c) in corners.iter().enumerate() {
-                let d = (c.0 - x).hypot(c.1 - y);
+                let d = crate::fmath::hypot(c.0 - x, c.1 - y);
                 if d < best_d {
                     best_d = d;
                     best = i;

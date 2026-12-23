@@ -70,8 +70,8 @@ fn draw(canvas: &mut dyn Surface, n: usize, k: usize, seed: u64) {
     let mut pos = Vec::with_capacity(n);
     for i in 0..n {
         let a = rot - std::f64::consts::FRAC_PI_2 + std::f64::consts::TAU * i as f64 / n as f64;
-        let x = cx + r * a.cos();
-        let y = cy + r * a.sin();
+        let x = cx + r * crate::fmath::cos(a);
+        let y = cy + r * crate::fmath::sin(a);
         pos.push((x, y));
     }
     // Draw elimination chords in order, fading.
@@ -98,8 +98,8 @@ fn draw(canvas: &mut dyn Surface, n: usize, k: usize, seed: u64) {
     // Circle outline sample.
     for i in 0..64 {
         let a = std::f64::consts::TAU * i as f64 / 64.0;
-        let px = (cx + r * a.cos()).round() as i32;
-        let py = (cy + r * a.sin()).round() as i32;
+        let px = (cx + r * crate::fmath::cos(a)).round() as i32;
+        let py = (cy + r * crate::fmath::sin(a)).round() as i32;
         canvas.plot(px, py, ':');
     }
 }

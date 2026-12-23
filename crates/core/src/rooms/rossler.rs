@@ -37,16 +37,16 @@ fn params(t: f64, hand: Option<(f64, f64)>, seed: u64) -> (f64, f64, f64) {
     if let Some((x, y)) = hand {
         (0.15 + x * 0.2 + s, 0.2, 4.0 + y * 6.0)
     } else {
-        let u = phase_unit(t);
-        (0.2 + s, 0.2, 5.0 + u * 2.0 + s * 10.0)
+        let _ = phase_unit(t);
+        (0.2 + s, 0.2, 5.7 + s * 10.0)
     }
 }
 
-fn integrate(a: f64, b: f64, c: f64) -> Vec<(f64, f64, f64)> {
+fn integrate_steps(a: f64, b: f64, c: f64, steps: usize) -> Vec<(f64, f64, f64)> {
     let mut x = 0.1;
     let mut y = 0.0;
     let mut z = 0.0;
-    let mut out = Vec::with_capacity(STEPS);
+    let mut out = Vec::with_capacity(steps);
     for _ in 0..80 {
         let dx = -y - z;
         let dy = x + a * y;
@@ -55,7 +55,7 @@ fn integrate(a: f64, b: f64, c: f64) -> Vec<(f64, f64, f64)> {
         y += DT * dy;
         z += DT * dz;
     }
-    for _ in 0..STEPS {
+    for _ in 0..steps {
         let dx = -y - z;
         let dy = x + a * y;
         let dz = b + z * (x - c);
@@ -70,15 +70,19 @@ fn integrate(a: f64, b: f64, c: f64) -> Vec<(f64, f64, f64)> {
     out
 }
 
+fn integrate(a: f64, b: f64, c: f64) -> Vec<(f64, f64, f64)> {
+    integrate_steps(a, b, c, STEPS)
+}
+
 fn draw(canvas: &mut dyn Surface, pts: &[(f64, f64, f64)]) {
     let (width, height) = canvas.draw_bounds();
     if width == 0 || height == 0 || pts.len() < 2 {
         return;
     }
-    let mut min_x = f64::MAX;
-    let mut max_x = f64::MIN;
-    let mut min_y = f64::MAX;
-    let mut max_y = f64::MIN;
+    let mut min_x = -12.5_f64;
+    let mut max_x = 13.5_f64;
+    let mut min_y = -12.5_f64;
+    let mut max_y = 11.5_f64;
     for &(x, y, _) in pts {
         min_x = min_x.min(x);
         max_x = max_x.max(x);
@@ -130,7 +134,8 @@ impl Room for Rossler {
 
     fn render(&self, canvas: &mut dyn Surface, t: f64) {
         let (a, b, c) = params(t, None, self.seed);
-        draw(canvas, &integrate(a, b, c));
+        let steps = 1_500 + (phase_unit(t) * (STEPS - 1_500) as f64).round() as usize;
+        draw(canvas, &integrate_steps(a, b, c, steps));
     }
 
     fn postcard_t(&self) -> f64 {

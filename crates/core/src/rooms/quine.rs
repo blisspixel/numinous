@@ -232,8 +232,8 @@ impl Quine {
         let mut previous: Option<(i32, i32)> = None;
         for i in 0..n {
             let a = (i as f64 / n as f64) * std::f64::consts::TAU + rot;
-            let x = cx + r * a.cos();
-            let y = cy + r * a.sin() * aspect;
+            let x = cx + r * crate::fmath::cos(a);
+            let y = cy + r * crate::fmath::sin(a) * aspect;
             let point = (x as i32, y as i32);
             if let Some(from) = previous {
                 canvas.line(from.0, from.1, point.0, point.1, '*');
@@ -247,8 +247,8 @@ impl Quine {
         }
         // recurse smaller copy inside
         let sub_r = r * 0.45;
-        let sub_cx = cx + r * 0.1 * (rot.cos());
-        let sub_cy = cy + r * 0.1 * (rot.sin()) * aspect;
+        let sub_cx = cx + r * 0.1 * (crate::fmath::cos(rot));
+        let sub_cy = cy + r * 0.1 * (crate::fmath::sin(rot)) * aspect;
         let sub_rot = rot + 0.7 + self.seed_rotation();
         self.draw_copy(canvas, sub_cx, sub_cy, sub_r, sub_rot, n, depth - 1, aspect);
     }

@@ -12,7 +12,7 @@ const PULSE_SECONDS: f32 = 0.08;
 
 fn stereo_gains(pan: f32) -> (f32, f32) {
     let angle = (pan.clamp(-1.0, 1.0) + 1.0) * FRAC_PI_4;
-    (angle.cos(), angle.sin())
+    (crate::fmath::cos_f32(angle), crate::fmath::sin_f32(angle))
 }
 
 struct Tone {
@@ -36,9 +36,9 @@ fn add_tone(samples: &mut [f32], sample_rate: u32, tone: Tone) {
         let seconds = frame as f32 / rate;
         let progress = seconds / PULSE_SECONDS;
         let attack = (seconds / 0.004).clamp(0.0, 1.0);
-        let envelope = attack * (1.0 - progress).max(0.0).powi(3);
+        let envelope = attack * crate::fmath::powi_f32((1.0 - progress).max(0.0), 3);
         let phase = TAU * tone.frequency * seconds;
-        let timbre = phase.sin().mul_add(0.82, (phase * 2.0).sin() * 0.18);
+        let timbre = crate::fmath::sin_f32(phase).mul_add(0.82, crate::fmath::sin_f32(phase * 2.0) * 0.18);
         let sample = timbre * tone.amplitude * envelope;
         stereo[0] += sample * left_gain;
         stereo[1] += sample * right_gain;
@@ -46,12 +46,11 @@ fn add_tone(samples: &mut [f32], sample_rate: u32, tone: Tone) {
 }
 
 fn divergence_mapping(gap: f64) -> (f32, f32) {
-    let orders = (gap / super::SHADOW_OFFSET)
-        .max(1.0)
-        .log10()
+    let orders = crate::fmath::log10((gap / super::SHADOW_OFFSET)
+        .max(1.0))
         .clamp(0.0, 4.0) as f32;
     let amount = orders / 4.0;
-    let interval_ratio = 2.0_f32.powf(amount);
+    let interval_ratio = crate::fmath::powf_f32(2.0_f32, amount);
     (interval_ratio, amount * 0.85)
 }
 

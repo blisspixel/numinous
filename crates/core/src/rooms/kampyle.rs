@@ -58,7 +58,7 @@ fn draw(canvas: &mut dyn Surface, a: f64, seed: u64) {
         for i in 0..=steps {
             let u = i as f64 / steps as f64;
             let th = (-0.88 + 1.76 * u) * std::f64::consts::FRAC_PI_2;
-            let c = th.cos();
+            let c = crate::fmath::cos(th);
             if c.abs() < 0.12 {
                 prev = None;
                 continue;
@@ -69,8 +69,8 @@ fn draw(canvas: &mut dyn Surface, a: f64, seed: u64) {
                 continue;
             }
             let ang = th + rot;
-            let x = sign * r * ang.cos();
-            let y = r * ang.sin();
+            let x = sign * r * crate::fmath::cos(ang);
+            let y = r * crate::fmath::sin(ang);
             let px = (cx + x * scale).round() as i32;
             let py = (cy - y * scale * 0.85).round() as i32;
             if let Some((ox, oy)) = prev {

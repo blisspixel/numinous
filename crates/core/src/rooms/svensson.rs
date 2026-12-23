@@ -53,8 +53,8 @@ fn draw(canvas: &mut dyn Surface, a: f64, b: f64, c: f64, d: f64) {
     let mut max_y = f64::MIN;
     let mut pts = Vec::with_capacity(ITERS);
     for _ in 0..ITERS {
-        let nx = d * (a * x).sin() - (b * y).sin();
-        let ny = c * (a * x).cos() + (b * y).cos();
+        let nx = d * crate::fmath::sin(a * x) - crate::fmath::sin(b * y);
+        let ny = c * crate::fmath::cos(a * x) + crate::fmath::cos(b * y);
         x = nx;
         y = ny;
         if !x.is_finite() || !y.is_finite() {
@@ -143,8 +143,8 @@ impl Room for Svensson {
         let mut x = 0.1_f64;
         let mut y = 0.1_f64;
         for _ in 0..40 {
-            let nx = d * (a * x).sin() - (b * y).sin();
-            let ny = c * (a * x).cos() + (b * y).cos();
+            let nx = d * crate::fmath::sin(a * x) - crate::fmath::sin(b * y);
+            let ny = c * crate::fmath::cos(a * x) + crate::fmath::cos(b * y);
             x = nx;
             y = ny;
             if !x.is_finite() || !y.is_finite() || x.abs() > 50.0 || y.abs() > 50.0 {
@@ -156,8 +156,8 @@ impl Room for Svensson {
         let mut min_y = y;
         let mut max_y = y;
         for _ in 0..500 {
-            let nx = d * (a * x).sin() - (b * y).sin();
-            let ny = c * (a * x).cos() + (b * y).cos();
+            let nx = d * crate::fmath::sin(a * x) - crate::fmath::sin(b * y);
+            let ny = c * crate::fmath::cos(a * x) + crate::fmath::cos(b * y);
             if !nx.is_finite() || !ny.is_finite() || nx.abs() > 50.0 || ny.abs() > 50.0 {
                 break;
             }

@@ -36,7 +36,7 @@ fn sigma_t(t: f64, hand: Option<(f64, f64)>) -> f64 {
 
 fn gaussian(x: f64, sigma: f64) -> f64 {
     let s = sigma.max(1e-6);
-    (-0.5 * (x / s).powi(2)).exp()
+    crate::fmath::exp(-0.5 * crate::fmath::powi(x / s, 2))
 }
 
 fn draw(canvas: &mut dyn Surface, sigma: f64) {

@@ -54,7 +54,7 @@ fn mul(a: (f64, f64), s: f64) -> (f64, f64) {
 }
 
 fn len(a: (f64, f64)) -> f64 {
-    a.0.hypot(a.1)
+    crate::fmath::hypot(a.0, a.1)
 }
 
 fn angle_at(vertex: (f64, f64), p: (f64, f64), q: (f64, f64)) -> f64 {
@@ -63,15 +63,15 @@ fn angle_at(vertex: (f64, f64), p: (f64, f64), q: (f64, f64)) -> f64 {
     let du = len(u).max(1e-12);
     let dv = len(v).max(1e-12);
     let c = ((u.0 * v.0 + u.1 * v.1) / (du * dv)).clamp(-1.0, 1.0);
-    c.acos()
+    crate::fmath::acos(c)
 }
 
 /// Unit direction of ray from vertex that makes angle `alpha` from edge vertex->p toward vertex->q.
 fn trisector_dir(vertex: (f64, f64), p: (f64, f64), q: (f64, f64), alpha: f64) -> (f64, f64) {
     let u = sub(p, vertex);
     let v = sub(q, vertex);
-    let ang_u = u.1.atan2(u.0);
-    let ang_v = v.1.atan2(v.0);
+    let ang_u = crate::fmath::atan2(u.1, u.0);
+    let ang_v = crate::fmath::atan2(v.1, v.0);
     // Shortest signed turn from u to v.
     let mut delta = ang_v - ang_u;
     while delta > PI {
@@ -82,7 +82,7 @@ fn trisector_dir(vertex: (f64, f64), p: (f64, f64), q: (f64, f64), alpha: f64) -
     }
     // Absolute angle from edge u along the interior by alpha.
     let a = ang_u + delta.signum() * alpha.abs();
-    (a.cos(), a.sin())
+    (crate::fmath::cos(a), crate::fmath::sin(a))
 }
 
 fn ray_intersect(
@@ -241,7 +241,7 @@ impl Room for Morley {
             let mut best = 0usize;
             let mut best_d = f64::MAX;
             for (i, v) in tri.iter().enumerate() {
-                let d = (v.0 - x).hypot(v.1 - y);
+                let d = crate::fmath::hypot(v.0 - x, v.1 - y);
                 if d < best_d {
                     best_d = d;
                     best = i;
@@ -264,7 +264,7 @@ impl Room for Morley {
             let mut best = 0usize;
             let mut best_d = f64::MAX;
             for (i, v) in tri.iter().enumerate() {
-                let d = (v.0 - x).hypot(v.1 - y);
+                let d = crate::fmath::hypot(v.0 - x, v.1 - y);
                 if d < best_d {
                     best_d = d;
                     best = i;

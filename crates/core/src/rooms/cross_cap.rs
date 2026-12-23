@@ -56,11 +56,11 @@ fn draw(canvas: &mut dyn Surface, a: f64, seed: u64) {
         let mut prev: Option<(i32, i32)> = None;
         for u_i in 0..=80 {
             let u = std::f64::consts::TAU * (u_i as f64) / 80.0;
-            let x = (u.sin() * v.sin()).powi(2);
-            let y = (u.sin() * 2.0 * v).sin() * 0.5;
-            let z = (u.cos() * 2.0 * v).sin() * 0.5;
-            let xr = x * rot.cos() - z * rot.sin();
-            let zr = x * rot.sin() + z * rot.cos();
+            let x = crate::fmath::powi(crate::fmath::sin(u) * crate::fmath::sin(v), 2);
+            let y = crate::fmath::sin(crate::fmath::sin(u) * 2.0 * v) * 0.5;
+            let z = crate::fmath::sin(crate::fmath::cos(u) * 2.0 * v) * 0.5;
+            let xr = x * crate::fmath::cos(rot) - z * crate::fmath::sin(rot);
+            let zr = x * crate::fmath::sin(rot) + z * crate::fmath::cos(rot);
             let px = (cx + (xr * 1.2 + y * 0.3) * sc).round() as i32;
             let py = (cy - (y * 1.1 + zr * 0.4) * sc).round() as i32;
             if let Some((ox, oy)) = prev {

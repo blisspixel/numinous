@@ -123,7 +123,8 @@ impl LockStep {
             return 0.0;
         }
         let ratio = self.voice_ratio();
-        1200.0 * (f64::from(ratio.numerator) / (2.0 * f64::from(ratio.denominator))).log2()
+        1200.0
+            * crate::fmath::log2(f64::from(ratio.numerator) / (2.0 * f64::from(ratio.denominator)))
     }
 
     /// The canonical Times Tables phase at which the untouched dial reads `K`.

@@ -129,11 +129,11 @@ impl MandelbrotCamera {
         if !elapsed_seconds.is_finite() || elapsed_seconds <= 0.0 {
             return;
         }
-        let center_blend = 1.0 - (-LIVE_CENTER_RATE * elapsed_seconds).exp();
+        let center_blend = 1.0 - crate::fmath::exp(-LIVE_CENTER_RATE * elapsed_seconds);
         self.center_x += (self.target_x - self.center_x) * center_blend;
         self.center_y += (self.target_y - self.center_y) * center_blend;
         self.horizontal_half_span = (self.horizontal_half_span
-            * (-LIVE_ZOOM_RATE * elapsed_seconds).exp())
+            * crate::fmath::exp(-LIVE_ZOOM_RATE * elapsed_seconds))
         .max(MIN_LIVE_HALF_SPAN);
     }
 
@@ -205,7 +205,7 @@ fn escape_sample(cx: f64, cy: f64, max: u32) -> (u32, [u8; 3]) {
     let y2 = cy * cy;
     let x = cx - 0.25;
     let q = x * x + y2;
-    if q * (q + x) <= 0.25 * y2 || (cx + 1.0).powi(2) + y2 <= 0.0625 {
+    if q * (q + x) <= 0.25 * y2 || crate::fmath::powi(cx + 1.0, 2) + y2 <= 0.0625 {
         return (max, MANDELBROT_STAGE);
     }
     let (mut zx, mut zy) = (0.0, 0.0);
@@ -226,7 +226,7 @@ fn escape_sample(cx: f64, cy: f64, max: u32) -> (u32, [u8; 3]) {
         zy = 2.0 * zx * zy + cy;
         zx = next_x;
     }
-    let smooth = f64::from(i) + 3.0 - (0.5 * (zx * zx + zy * zy).ln()).log2();
+    let smooth = f64::from(i) + 3.0 - crate::fmath::log2(0.5 * crate::fmath::ln(zx * zx + zy * zy));
     (i, mandelbrot_color(smooth as f32))
 }
 
@@ -277,7 +277,7 @@ pub fn automatic_view(t: f64, seed: u64) -> (f64, f64, f64) {
     (
         lerp(-0.5, -0.745, t) + seed_offset,
         lerp(0.0, 0.113, t) + seed_offset,
-        1.5 * 0.15_f64.powf(t),
+        1.5 * crate::fmath::powf(0.15_f64, t),
     )
 }
 
@@ -570,7 +570,7 @@ mod tests {
         camera.advance(12.0);
         let later = camera.view();
 
-        let distance = |view: (f64, f64, f64)| (view.0 - target.0).hypot(view.1 - target.1);
+        let distance = |view: (f64, f64, f64)| crate::fmath::hypot(view.0 - target.0, view.1 - target.1);
         assert!(distance(after_boundary) < distance(before));
         assert!(distance(later) < distance(after_boundary));
         assert!(after_boundary.2 < before.2);

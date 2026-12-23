@@ -1013,7 +1013,7 @@ mod tests {
             },
             0.0,
             std::f64::consts::TAU,
-            |t| Some((t.cos(), t.sin())),
+            |t| Some((numinous_core::fmath::cos(t), numinous_core::fmath::sin(t))),
         )
         .expect("circle");
         assert!((bounds.0 + 1.0).abs() < 0.01);
@@ -1106,7 +1106,10 @@ mod tests {
                     let mut raster = Raster::new(width, height);
                     let bounds =
                         draw_parametric_rect(&mut raster, rect, 0.0, std::f64::consts::TAU, |t| {
-                            Some((offset_x + ratio * t.cos(), offset_y + t.sin()))
+                            Some((
+                                offset_x + ratio * numinous_core::fmath::cos(t),
+                                offset_y + numinous_core::fmath::sin(t),
+                            ))
                         })
                         .expect("finite ellipse");
                     assert!((bounds.0 - (offset_x - ratio)).abs() < 0.01);
@@ -1134,7 +1137,10 @@ mod tests {
                         assert!((rect.top..=bottom).contains(&y));
                         // Undo only the requested ellipse ratio. The observed
                         // path must lie within rasterization error of a circle.
-                        let distance = ((x as f64 - center.0) / ratio).hypot(y as f64 - center.1);
+                        let distance = numinous_core::fmath::hypot(
+                            (x as f64 - center.0) / ratio,
+                            y as f64 - center.1,
+                        );
                         assert!((distance - radius).abs() <= 1.5);
                     }
                 }

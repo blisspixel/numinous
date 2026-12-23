@@ -106,7 +106,7 @@ pub(crate) fn fmt_sig(x: f64) -> String {
 /// text can never call an attempt inside when the grade says otherwise.
 fn fmt_tolerance(x: f64) -> String {
     let decimals = sig_decimals(x);
-    let scale = 10f64.powi(decimals as i32);
+    let scale = crate::fmath::powi(10f64, decimals as i32);
     let floored = (x * scale).floor() / scale;
     format!("{floored:.decimals$}")
 }
@@ -116,7 +116,7 @@ fn sig_decimals(x: f64) -> usize {
     if x == 0.0 || !x.is_finite() {
         return 3;
     }
-    let magnitude = x.abs().log10().floor() as i32;
+    let magnitude = crate::fmath::log10(x.abs()).floor() as i32;
     (2 - magnitude).max(0) as usize
 }
 
@@ -357,7 +357,7 @@ pub fn grade_challenge(
         let cy = sum_y / cells_changed as f64;
         let tx = (x0 + x1) as f64 / 2.0;
         let ty = (y0 + y1) as f64 / 2.0;
-        ((cx - tx).powi(2) + (cy - ty).powi(2)).sqrt()
+        (crate::fmath::powi(cx - tx, 2) + crate::fmath::powi(cy - ty, 2)).sqrt()
     };
     let threshold_fraction = (cells_in_target as f64 / challenge.min_cells as f64).min(1.0);
     let proximity = (1.0 - center_distance / diagonal).max(0.0);

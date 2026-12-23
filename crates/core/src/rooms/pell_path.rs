@@ -137,8 +137,8 @@ fn draw(canvas: &mut dyn Surface, d: u64, seed: u64) {
             continue;
         }
         let x = inside.sqrt();
-        let px = (cx + (x * scale * rot.cos() - y * scale * 3.0 * rot.sin())).round() as i32;
-        let py = (cy - (x * scale * rot.sin() + y * scale * 3.0 * rot.cos())).round() as i32;
+        let px = (cx + (x * scale * crate::fmath::cos(rot) - y * scale * 3.0 * crate::fmath::sin(rot))).round() as i32;
+        let py = (cy - (x * scale * crate::fmath::sin(rot) + y * scale * 3.0 * crate::fmath::cos(rot))).round() as i32;
         if let Some((ox, oy)) = prev {
             canvas.line(ox, oy, px, py, '.');
         }

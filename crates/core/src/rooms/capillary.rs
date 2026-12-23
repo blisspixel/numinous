@@ -77,7 +77,7 @@ fn draw(canvas: &mut dyn Surface, c: f64, seed: u64) {
     let mut prev: Option<(i32, i32)> = None;
     for i in 0..=steps {
         let u = i as f64 / steps.max(1) as f64;
-        let edge = (2.0 * u - 1.0).powi(2);
+        let edge = crate::fmath::powi(2.0 * u - 1.0, 2);
         // Wetting (cos>0): edges higher; non-wetting: edges lower.
         let y = mid_y + meniscus_offset(cos_th, amp, edge);
         let px = left + i;
@@ -90,7 +90,7 @@ fn draw(canvas: &mut dyn Surface, c: f64, seed: u64) {
     // Liquid fill below meniscus (sparse).
     for i in (0..=steps).step_by(3) {
         let u = i as f64 / steps.max(1) as f64;
-        let edge = (2.0 * u - 1.0).powi(2);
+        let edge = crate::fmath::powi(2.0 * u - 1.0, 2);
         let y = mid_y + meniscus_offset(cos_th, amp, edge);
         let px = left + i;
         let py0 = y.round().clamp(1.0, height.saturating_sub(2) as f64) as i32;

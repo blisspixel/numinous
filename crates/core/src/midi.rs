@@ -156,7 +156,7 @@ fn midi_from_hz(freq: f32) -> Option<(u8, u16)> {
     }
     // Widen before division so positive subnormal frequencies do not
     // underflow to zero before their documented range clamp.
-    let semitones = 69.0 + 12.0 * (f64::from(freq) / 440.0).log2();
+    let semitones = 69.0 + 12.0 * crate::fmath::log2(f64::from(freq) / 440.0);
     let nearest = semitones.round().clamp(0.0, 127.0);
     let key = nearest as u8;
     let range = f64::from(MIDI_PITCH_BEND_RANGE_SEMITONES);
@@ -423,8 +423,8 @@ mod tests {
 
     fn assert_pitch(note: &DecodedNote, expected_hz: f32) {
         let semitones = f64::from(note.key) - 69.0 + 2.0 * (f64::from(note.bend) - 8192.0) / 8192.0;
-        let actual_hz = 440.0 * 2.0_f64.powf(semitones / 12.0);
-        let cents_error = 1200.0 * (actual_hz / f64::from(expected_hz)).log2();
+        let actual_hz = 440.0 * crate::fmath::powf(2.0_f64, semitones / 12.0);
+        let cents_error = 1200.0 * crate::fmath::log2(actual_hz / f64::from(expected_hz));
         // A two-semitone, 14-bit bend has a half-step error of 0.01221 cents.
         assert!(
             cents_error.abs() < 0.013,
@@ -449,7 +449,7 @@ mod tests {
             880.0,
             445.0,
             1760.0,
-            440.0 * 2.0_f32.powf(1.0 / 12.0),
+            440.0 * crate::fmath::powf_f32(2.0_f32, 1.0 / 12.0),
         ];
         let decoded = decode(&SoundSpec::arpeggio(&frequencies, 1.0, 0.3).midi());
         assert_eq!(decoded.notes.len(), frequencies.len());

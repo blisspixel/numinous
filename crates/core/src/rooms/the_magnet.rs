@@ -79,7 +79,7 @@ fn equilibrate(temp: f64, seed: u64) -> (Vec<i8>, f64, f64) {
                 + spin_at(&spins, x, yp);
             // Delta E for flip s -> -s is 2 s * sum neighbors (J=1).
             let de = 2.0 * f64::from(s) * f64::from(nn);
-            if de <= 0.0 || rng.next_f64() < (-beta * de).exp() {
+            if de <= 0.0 || rng.next_f64() < crate::fmath::exp(-beta * de) {
                 spins[y * N + x] = -s;
             }
         }

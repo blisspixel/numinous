@@ -50,8 +50,8 @@ fn draw(canvas: &mut dyn Surface, n: usize, seed: u64) {
     let mut ox = 0.0_f64;
     let mut oy = 0.0_f64;
     let to_screen = |x: f64, y: f64| -> (i32, i32) {
-        let c = rot0.cos();
-        let s = rot0.sin();
+        let c = crate::fmath::cos(rot0);
+        let s = crate::fmath::sin(rot0);
         let xr = c * x - s * y;
         let yr = s * x + c * y;
         (

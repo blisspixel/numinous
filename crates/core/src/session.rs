@@ -12,6 +12,12 @@ pub const SESSION_WORKSPACE_SCHEMA: &str = "numinous.session-workspace";
 /// Current workspace schema version.
 pub const SESSION_WORKSPACE_SCHEMA_VERSION: u64 = 2;
 
+/// Schema name for a caller-carried session workspace snapshot (`#558`).
+pub const SESSION_WORKSPACE_SNAPSHOT_SCHEMA: &str = "numinous.session-workspace-snapshot";
+
+/// Current caller-carried workspace snapshot version.
+pub const SESSION_WORKSPACE_SNAPSHOT_VERSION: u64 = 1;
+
 /// Longest player-authored workspace note, intention, or prediction.
 pub const MAX_WORKSPACE_TEXT_CHARS: usize = 280;
 
@@ -146,6 +152,8 @@ pub enum WorkspaceError {
     NothingToDefer,
     /// Clear was asked on the empty catch-all that is not a field.
     UnknownField,
+    /// Caller-supplied snapshot failed schema, version, digest, or bound checks.
+    InvalidSnapshot(&'static str),
 }
 
 impl SessionWorkspace {
@@ -325,6 +333,116 @@ impl SessionWorkspace {
             WorkspaceClear::Deferred => self.deferred = DeferredWorkspace::default(),
             WorkspaceClear::All => *self = Self::default(),
         }
+    }
+
+    /// Export player-authored workspace fields and deferred lot as a canonical
+    /// caller-carried snapshot (`#558`). Journal handles and text are excluded.
+    #[must_use]
+    pub fn to_snapshot(&self) -> WorkspaceSnapshot {
+        let deferred = DeferredWorkspace {
+            place: self.deferred.place.clone(),
+            intention: self.deferred.intention.clone(),
+            pending_prediction: self.deferred.pending_prediction.clone(),
+            unfinished: self.deferred.unfinished.clone(),
+            recent: self.deferred.recent.clone(),
+            retrieved: Vec::new(),
+        };
+        let digest = compute_snapshot_digest(
+            self.place.as_ref(),
+            self.intention.as_deref(),
+            self.pending_prediction.as_deref(),
+            self.unfinished.as_ref(),
+            &self.recent,
+            &deferred,
+        );
+        WorkspaceSnapshot {
+            place: self.place.clone(),
+            intention: self.intention.clone(),
+            pending_prediction: self.pending_prediction.clone(),
+            unfinished: self.unfinished.clone(),
+            recent: self.recent.clone(),
+            deferred,
+            digest,
+        }
+    }
+
+    /// Decode and strictly validate a caller-carried workspace snapshot (`#558`).
+    pub fn from_snapshot(draft: WorkspaceSnapshotDraft) -> Result<Self, WorkspaceError> {
+        if draft.schema != SESSION_WORKSPACE_SNAPSHOT_SCHEMA {
+            return Err(WorkspaceError::InvalidSnapshot("unsupported schema name"));
+        }
+        if draft.schema_version != SESSION_WORKSPACE_SNAPSHOT_VERSION {
+            return Err(WorkspaceError::InvalidSnapshot(
+                "unsupported schema version",
+            ));
+        }
+        if draft.digest.len() != 64
+            || !draft
+                .digest
+                .bytes()
+                .all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+        {
+            return Err(WorkspaceError::InvalidSnapshot("malformed digest"));
+        }
+        let place = draft.place.map(validated_place).transpose()?;
+        let intention = draft
+            .intention
+            .map(|v| bounded_text(v, "intention", MAX_WORKSPACE_TEXT_CHARS))
+            .transpose()?;
+        let pending_prediction = draft
+            .pending_prediction
+            .map(|v| bounded_text(v, "pending_prediction", MAX_WORKSPACE_TEXT_CHARS))
+            .transpose()?;
+        let unfinished = draft.unfinished.map(validated_unfinished).transpose()?;
+        let recent = validated_recent(draft.recent)?;
+
+        let def_place = draft.deferred.place.map(validated_place).transpose()?;
+        let def_intention = draft
+            .deferred
+            .intention
+            .map(|v| bounded_text(v, "deferred.intention", MAX_WORKSPACE_TEXT_CHARS))
+            .transpose()?;
+        let def_pending = draft
+            .deferred
+            .pending_prediction
+            .map(|v| bounded_text(v, "deferred.pending_prediction", MAX_WORKSPACE_TEXT_CHARS))
+            .transpose()?;
+        let def_unfinished = draft
+            .deferred
+            .unfinished
+            .map(validated_unfinished)
+            .transpose()?;
+        let def_recent = validated_recent(draft.deferred.recent)?;
+        let deferred = DeferredWorkspace {
+            place: def_place,
+            intention: def_intention,
+            pending_prediction: def_pending,
+            unfinished: def_unfinished,
+            recent: def_recent,
+            retrieved: Vec::new(),
+        };
+
+        let expected = compute_snapshot_digest(
+            place.as_ref(),
+            intention.as_deref(),
+            pending_prediction.as_deref(),
+            unfinished.as_ref(),
+            &recent,
+            &deferred,
+        );
+        if draft.digest != expected {
+            return Err(WorkspaceError::InvalidSnapshot("digest mismatch"));
+        }
+
+        Ok(Self {
+            place,
+            intention,
+            pending_prediction,
+            unfinished,
+            recent,
+            retrieved: Vec::new(),
+            deferred,
+        })
     }
 }
 
@@ -515,6 +633,146 @@ pub struct WorkspaceRetrievalDraft {
     pub record_digest: Option<[u8; 32]>,
 }
 
+/// Validated caller-carried workspace snapshot (`#558`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct WorkspaceSnapshot {
+    /// Active place.
+    pub place: Option<WorkspacePlace>,
+    /// Active intention.
+    pub intention: Option<String>,
+    /// Active pending prediction.
+    pub pending_prediction: Option<String>,
+    /// Active unfinished item.
+    pub unfinished: Option<WorkspaceUnfinished>,
+    /// Active recent observations.
+    pub recent: Vec<WorkspaceObservation>,
+    /// Parked deferred lot (excluding journal handles).
+    pub deferred: DeferredWorkspace,
+    /// Canonical lowercase hex SHA-256 digest of the snapshot fields.
+    pub digest: String,
+}
+
+/// Unvalidated caller-supplied deferred lot inside [`WorkspaceSnapshotDraft`].
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct WorkspaceDeferredDraft {
+    /// Parked place.
+    pub place: Option<WorkspacePlaceDraft>,
+    /// Parked intention.
+    pub intention: Option<String>,
+    /// Parked pending prediction.
+    pub pending_prediction: Option<String>,
+    /// Parked unfinished item.
+    pub unfinished: Option<WorkspaceUnfinishedDraft>,
+    /// Parked recent observations.
+    pub recent: Vec<WorkspaceObservationDraft>,
+}
+
+/// Unvalidated caller-supplied workspace snapshot (`#558`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct WorkspaceSnapshotDraft {
+    /// Expected to match [`SESSION_WORKSPACE_SNAPSHOT_SCHEMA`].
+    pub schema: String,
+    /// Expected to match [`SESSION_WORKSPACE_SNAPSHOT_VERSION`].
+    pub schema_version: u64,
+    /// Claimed canonical lowercase hex SHA-256 digest.
+    pub digest: String,
+    /// Active place.
+    pub place: Option<WorkspacePlaceDraft>,
+    /// Active intention.
+    pub intention: Option<String>,
+    /// Active pending prediction.
+    pub pending_prediction: Option<String>,
+    /// Active unfinished item.
+    pub unfinished: Option<WorkspaceUnfinishedDraft>,
+    /// Active recent observations.
+    pub recent: Vec<WorkspaceObservationDraft>,
+    /// Parked deferred lot.
+    pub deferred: WorkspaceDeferredDraft,
+}
+
+fn push_len_str(buf: &mut String, tag: &str, value: &str) {
+    use std::fmt::Write as _;
+    let _ = writeln!(buf, "{tag}:{}:{value}", value.len());
+}
+
+fn encode_place_canonical(buf: &mut String, tag: &str, place: Option<&WorkspacePlace>) {
+    match place {
+        None => buf.push_str(&format!("{tag}:none\n")),
+        Some(p) => {
+            push_len_str(buf, &format!("{tag}.room"), p.room());
+            match p.t() {
+                None => buf.push_str(&format!("{tag}.t:none\n")),
+                Some(t) => {
+                    let norm = if t == 0.0 { 0.0 } else { t };
+                    buf.push_str(&format!("{tag}.t:{:016x}\n", norm.to_bits()));
+                }
+            }
+            match p.variation() {
+                None => buf.push_str(&format!("{tag}.var:none\n")),
+                Some(v) => buf.push_str(&format!("{tag}.var:{v}\n")),
+            }
+        }
+    }
+}
+
+fn encode_opt_text_canonical(buf: &mut String, tag: &str, value: Option<&str>) {
+    match value {
+        None => buf.push_str(&format!("{tag}:none\n")),
+        Some(text) => push_len_str(buf, tag, text),
+    }
+}
+
+fn encode_unfinished_canonical(buf: &mut String, tag: &str, value: Option<&WorkspaceUnfinished>) {
+    match value {
+        None => buf.push_str(&format!("{tag}:none\n")),
+        Some(WorkspaceUnfinished::Action { room, note }) => {
+            buf.push_str(&format!("{tag}:action\n"));
+            push_len_str(buf, &format!("{tag}.room"), room);
+            push_len_str(buf, &format!("{tag}.note"), note);
+        }
+        Some(WorkspaceUnfinished::Creation { title, note }) => {
+            buf.push_str(&format!("{tag}:creation\n"));
+            encode_opt_text_canonical(buf, &format!("{tag}.title"), title.as_deref());
+            push_len_str(buf, &format!("{tag}.note"), note);
+        }
+    }
+}
+
+fn encode_recent_canonical(buf: &mut String, tag: &str, list: &[WorkspaceObservation]) {
+    buf.push_str(&format!("{tag}.len:{}\n", list.len()));
+    for (idx, obs) in list.iter().enumerate() {
+        push_len_str(buf, &format!("{tag}[{idx}].room"), obs.room());
+        push_len_str(buf, &format!("{tag}[{idx}].note"), obs.note());
+    }
+}
+
+fn compute_snapshot_digest(
+    place: Option<&WorkspacePlace>,
+    intention: Option<&str>,
+    pending_prediction: Option<&str>,
+    unfinished: Option<&WorkspaceUnfinished>,
+    recent: &[WorkspaceObservation],
+    deferred: &DeferredWorkspace,
+) -> String {
+    let mut buf =
+        format!("{SESSION_WORKSPACE_SNAPSHOT_SCHEMA}\nv{SESSION_WORKSPACE_SNAPSHOT_VERSION}\n");
+    encode_place_canonical(&mut buf, "place", place);
+    encode_opt_text_canonical(&mut buf, "intention", intention);
+    encode_opt_text_canonical(&mut buf, "pending_prediction", pending_prediction);
+    encode_unfinished_canonical(&mut buf, "unfinished", unfinished);
+    encode_recent_canonical(&mut buf, "recent", recent);
+    encode_place_canonical(&mut buf, "deferred.place", deferred.place());
+    encode_opt_text_canonical(&mut buf, "deferred.intention", deferred.intention());
+    encode_opt_text_canonical(
+        &mut buf,
+        "deferred.pending_prediction",
+        deferred.pending_prediction(),
+    );
+    encode_unfinished_canonical(&mut buf, "deferred.unfinished", deferred.unfinished());
+    encode_recent_canonical(&mut buf, "deferred.recent", deferred.recent());
+    crate::sha256::hex(&crate::sha256::digest(buf.as_bytes()))
+}
+
 /// What a clear request may drop.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum WorkspaceClear {
@@ -621,6 +879,9 @@ impl std::fmt::Display for WorkspaceError {
                     f,
                     "Unknown workspace field. Use place, intention, pending_prediction, unfinished, recent, retrieved, deferred, or all."
                 )
+            }
+            Self::InvalidSnapshot(reason) => {
+                write!(f, "Invalid workspace snapshot: {reason}.")
             }
         }
     }
@@ -943,5 +1204,90 @@ mod tests {
             }
         ));
         assert!(workspace.is_empty());
+    }
+
+    #[test]
+    fn snapshot_roundtrips_and_rejects_tampering_or_journal_handles() {
+        let mut ws = SessionWorkspace::new();
+        ws.edit(WorkspaceUpdate {
+            place: Some(place("times-tables")),
+            intention: Some("watch four lobes form".to_string()),
+            pending_prediction: Some("4 lobes at k=5".to_string()),
+            unfinished: Some(WorkspaceUnfinishedDraft::Creation {
+                title: Some("harmonic pair".to_string()),
+                note: "test a=3".to_string(),
+            }),
+            recent: Some(vec![WorkspaceObservationDraft {
+                room: "lorenz".to_string(),
+                note: "two wings settled".to_string(),
+            }]),
+            retrieved: Some(vec![WorkspaceRetrievalDraft {
+                entry_id: 9,
+                reason: Some("secret journal handle".to_string()),
+                record_digest: Some([3; 32]),
+            }]),
+        })
+        .unwrap();
+        ws.defer(WorkspaceField::Intention).unwrap();
+
+        let snap = ws.to_snapshot();
+        assert!(snap.deferred.retrieved().is_empty());
+        let draft = WorkspaceSnapshotDraft {
+            schema: SESSION_WORKSPACE_SNAPSHOT_SCHEMA.to_string(),
+            schema_version: SESSION_WORKSPACE_SNAPSHOT_VERSION,
+            digest: snap.digest.clone(),
+            place: Some(WorkspacePlaceDraft {
+                room: "times-tables".to_string(),
+                t: Some(0.25),
+                variation: Some(3),
+            }),
+            intention: None,
+            pending_prediction: Some("4 lobes at k=5".to_string()),
+            unfinished: Some(WorkspaceUnfinishedDraft::Creation {
+                title: Some("harmonic pair".to_string()),
+                note: "test a=3".to_string(),
+            }),
+            recent: vec![WorkspaceObservationDraft {
+                room: "lorenz".to_string(),
+                note: "two wings settled".to_string(),
+            }],
+            deferred: WorkspaceDeferredDraft {
+                place: None,
+                intention: Some("watch four lobes form".to_string()),
+                pending_prediction: None,
+                unfinished: None,
+                recent: Vec::new(),
+            },
+        };
+        let restored = SessionWorkspace::from_snapshot(draft.clone()).expect("valid snapshot");
+        assert!(restored.retrieved().is_empty());
+        assert_eq!(
+            restored.deferred().intention(),
+            Some("watch four lobes form")
+        );
+
+        // Any single-field tamper breaks the digest.
+        let mut tampered = draft.clone();
+        tampered.pending_prediction = Some("tampered".to_string());
+        assert!(matches!(
+            SessionWorkspace::from_snapshot(tampered),
+            Err(WorkspaceError::InvalidSnapshot("digest mismatch"))
+        ));
+
+        let mut bad_schema = draft.clone();
+        bad_schema.schema = "other".to_string();
+        assert!(matches!(
+            SessionWorkspace::from_snapshot(bad_schema),
+            Err(WorkspaceError::InvalidSnapshot("unsupported schema name"))
+        ));
+
+        let mut bad_version = draft;
+        bad_version.schema_version = 99;
+        assert!(matches!(
+            SessionWorkspace::from_snapshot(bad_version),
+            Err(WorkspaceError::InvalidSnapshot(
+                "unsupported schema version"
+            ))
+        ));
     }
 }

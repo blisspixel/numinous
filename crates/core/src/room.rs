@@ -236,7 +236,7 @@ pub trait Room: RoomMetadata {
         } else {
             0.0
         };
-        let root = 110.0 * 2.0_f32.powf(phase as f32);
+        let root = 110.0 * crate::fmath::powf_f32(2.0_f32, phase as f32);
         SoundSpec::arpeggio(&[root, root * 1.5, root * 2.0], 1.5, 0.2)
     }
 }

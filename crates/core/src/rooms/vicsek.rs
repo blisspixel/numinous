@@ -131,7 +131,7 @@ impl Room for Vicsek {
         let d = depth(t, hands.last().copied());
         // Vicsek: 5 subcopies per step, scale 1/3 => dim = log5/log3.
         let cells = 5u64.saturating_pow(d as u32);
-        let dim = 5.0_f64.ln() / 3.0_f64.ln();
+        let dim = crate::fmath::ln(5.0_f64) / crate::fmath::ln(3.0_f64);
         Some(format!("d={d}  cells={cells}  dim={dim:.2}"))
     }
 

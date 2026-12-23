@@ -66,8 +66,8 @@ fn draw(canvas: &mut dyn Surface, b: f64, unfurl: f64, seed: u64) {
             prev = None;
             continue;
         }
-        let px = (cx + r * th.cos()).round() as i32;
-        let py = (cy - r * th.sin()).round() as i32;
+        let px = (cx + r * crate::fmath::cos(th)).round() as i32;
+        let py = (cy - r * crate::fmath::sin(th)).round() as i32;
         if let Some((ox, oy)) = prev {
             canvas.line(ox, oy, px, py, '.');
         }
@@ -84,8 +84,8 @@ fn draw(canvas: &mut dyn Surface, b: f64, unfurl: f64, seed: u64) {
             prev = None;
             continue;
         }
-        let px = (cx + r * th.cos()).round() as i32;
-        let py = (cy - r * th.sin()).round() as i32;
+        let px = (cx + r * crate::fmath::cos(th)).round() as i32;
+        let py = (cy - r * crate::fmath::sin(th)).round() as i32;
         if let Some((ox, oy)) = prev {
             canvas.line(ox, oy, px, py, '#');
             canvas.line(ox, oy + 1, px, py + 1, '*');

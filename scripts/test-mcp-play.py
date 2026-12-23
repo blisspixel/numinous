@@ -523,7 +523,7 @@ class McpPlayCommandTests(unittest.TestCase):
         result = self.run_driver("tools")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("totals.", result.stdout)
-        self.assertIn("44 tools.", result.stdout)
+        self.assertIn("47 tools.", result.stdout)
         self.assertIn("Read optional room study directly.", result.stdout)
         self.assertIn("route_lab\n", result.stdout)
         self.assertIn("Editing state stays private and caller-carried.", result.stdout)
@@ -558,6 +558,27 @@ class McpPlayCommandTests(unittest.TestCase):
             profile._operations = driver.MAX_PROFILE_OPERATIONS
             with self.assertRaisesRegex(driver.McpPlayError, "operation limit"):
                 profile.list_tools()
+
+    def test_first_contact_profile_spawns_lean_seven_tool_server(self) -> None:
+        driver = load_driver()
+        with driver.IsolatedMcpProfile(server_profile="first-contact") as profile:
+            tools, _receipt = profile.list_tools()
+            names = {tool["name"] for tool in tools}
+            self.assertEqual(
+                names,
+                {
+                    "list_rooms",
+                    "describe_room",
+                    "play_room",
+                    "reveal_room",
+                    "watch_show",
+                    "study_room",
+                    "quiz",
+                },
+            )
+            self.assertTrue(all("outputSchema" not in tool for tool in tools))
+        with self.assertRaisesRegex(driver.McpPlayError, "unsupported MCP server profile"):
+            driver.IsolatedMcpProfile(server_profile="bogus")
 
 
 class FixtureIsolationTests(unittest.TestCase):

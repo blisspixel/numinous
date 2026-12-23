@@ -13,9 +13,9 @@ in [history/ROADMAP_LEDGER.md](history/ROADMAP_LEDGER.md).
 
 ## Now
 
-Reviewed 2026-12-21.
+Reviewed 2026-12-22.
 
-**Current release state: 0.5.0-alpha.27, Sensory Alpha active with its exit
+**Current release state: 0.5.0-alpha.28, Sensory Alpha active with its exit
 open.** The 0.1 Public Foundation, 0.2 Flagship Proof, and 0.3 Tactile Alpha
 agent-and-machine exits are met and stay CI-locked. The package minor names
 the active milestone, not the oldest open gate. Understanding Alpha's external
@@ -29,10 +29,10 @@ lever-driven sims, 11+ games, three faces over one core, deterministic
 creation and persistence, 24 core mathematical oracles (`crates/core/src/oracles.rs`,
 CLI `numinous oracles`), Pleccative Play across App/CLI/MCP, RAM-only Social Numinous
 session transport (`crates/broadcast/src/social.rs`, pending owner UX evaluation),
-and 44 MCP tools in all (ASCII by default, with opt-in `image: true` PNG and
+and 47 MCP tools in all (ASCII by default, with opt-in `image: true` PNG and
 `audio: true` WAV):
 24 public play tools,
-19 private tools for progression, creation, study, or local state,
+22 private tools for progression, creation, study, or local state,
 and one local broadcast consent control. A deterministic matrix of
 3153 screens covers every catalog room plus the shared game, overlay, Show,
 Studio, and audio-state branches. Breadth is not a substitute for depth.
@@ -220,12 +220,8 @@ zero at the same location and across the sampled regions. These observations
 use the default variation and overlapping 80 by 47 windows at 240 by 140.
 The remaining regional overages are brightness changes. The measured rooms are
 
-`aizawa`, `clifford`, `dejong`, `duffing`,
-`gingerbread`, `gumowski-mira`, `henon-heiles`, `hofstadter-q`,
-`hopalong`,
-`lorenz`, `menagerie`, `pickover`, `rossler`, `sandpile`,
-`sieve`, `sinai-billiard`, `sprott`, `the-magnet`,
-`thomas`, `times-tables` and `whispering-table`.
+`aizawa`, `duffing`, `gingerbread`, `gumowski-mira`, `henon-heiles`, `hopalong`,
+`lorenz`, `sinai-billiard`, `sprott`, `the-magnet`, `thomas`, and `times-tables`.
 Rabinovich-Fabrikant left this list: a fourth-order step keeps the automatic
 tour on the bounded end of the parameter walk, through the classic gamma
 neighborhood, and the projection no longer fits each frame to that frame's
@@ -252,23 +248,31 @@ avoids 8x boundary zoom jumps, leaving its scripted drag in the separate lookup.
 Zeckendorf left this list: a smooth reversible ceiling within one Fibonacci column
 width avoids column-count snaps at wraparound, leaving its scripted drag in the
 separate lookup.
+Nine faster-tour-only rooms left this list across all four eras through 8x:
+Clifford and Menagerie hold gentle single-pass gallery basin sweeps inside fixed
+canonical bounds (`[-1-|c|, 1+|c|]`), De Jong, Pickover, and Rossler monotonically
+reveal their canonical fixed-parameter trajectories (`3,500..10,000`, `1,200..24,000`,
+and `1,500..6,000` steps) while preserving hand parameter pokes, Hofstadter Q
+grows monotonically within one fixed `n = 180` horizon without peak-normalization
+rescaling, Sandpile starts in its settled avalanche band (`540` grains, `96`
+pour sweep), Sieve holds a fixed `15x15` lattice while smoothly advancing the
+strike threshold without grid-resize strobes, and Whispering Table sweeps one
+upper confocal sector cleanly. Their scripted drag/beat entries remain in the
+separate lookup where recorded.
 Two different facts sit inside the rooms that remain. A room already above
 3 general flashes per second at normal speed, in any listed era, is flashing
 in the picture. Holding that automatic tour still would clear the counter
-and erase the motion the room is for. Those rooms wait on a product
+and erase the motion the room is for. Those 11 rooms wait on a product
 decision before any further tour edit: `aizawa` (Vector and Modern),
 `duffing` (Vector and Modern), `gingerbread`, `gumowski-mira` (Vector and
 Modern), `henon-heiles` (Vector and Modern), `hopalong`, `lorenz`,
 `sinai-billiard` (Vector and Modern), `sprott`, `the-magnet` (Phosphor,
 Vector, and Modern), and `thomas` (EightBit, Vector, and Modern). Lorenz
 measures 6 in Phosphor and 13 to 14 in the other listed eras at normal
-speed. The other remaining rows are quiet at normal speed and over only on
-a faster tour: `clifford`, `dejong`, `hofstadter-q`, `menagerie`,
-`pickover`, `rossler`, `sandpile`, `sieve`, `times-tables`, and
-`whispering-table`. Sandpile and Sieve are already over
-at 2x in some eras. Times Tables is Vector only, general rate 6 at 8x, and
-its sweep still runs from the two-times table through the four-lobe target
-at k = 5. The scripted input lookup is a separate list of 77 rooms. An
+speed. The sole remaining faster-tour-only entry is `times-tables` (Vector
+only, general rate 6 at 8x), left untouched to preserve its flagship golden
+sweep from the two-times table through the four-lobe target at k = 5. The
+scripted input lookup is a separate list of 77 rooms. An
 automatic-tour change leaves those drag and beat warnings where they are.
 The [regional red room review](https://github.com/blisspixel/numinous/issues/487)
 records the earlier rates and the changes to each tour or palette.
@@ -320,7 +324,7 @@ licensed source.
 data, not arbitrary paths. `open_creation` accepts canonical `.num`
 text or a native link, and `fork_creation` continues it with exact lineage.
 The caller decides whether to read a file and pass its contents. The pinned
-inventory is now 44 MCP tools.
+inventory is now 47 MCP tools.
 
 **8. App footer visibility (resolved).** The footer chooses its scale from the
 complete status and controls, reducing scale before truncation. Widening no
@@ -493,6 +497,23 @@ above without adding release gates or reordering **Next, in order**.
 
 One line per release; the release notes in `../CHANGELOG.md` carry the detail,
 and the owner doc carries the standing description.
+
+- **`v0.5.0-alpha.28` (2026-12-22):** Pure-Rust `libm` transcendental math
+  (`crates/core/src/fmath.rs`, `#559`) guarantees cross-platform bit determinism;
+  MCP gains carried `WorkspaceSnapshot` (`#558`), lean `--profile first-contact`
+  (7 tools within 2,500 est tokens, `#557`), concise `server_instructions` and
+  verbatim `Next:` actionability (`#556`, `#555`), and strict `munch` / `quiz`
+  input bounds (`#560`, `#561`); six shared core engines add `interval_math`
+  (`#549`), `matrix_lab` (`#553`), `conjecture` (`#550`), `studio_patch` (`#547`),
+  structural Bessel/Littlewood room sound (`#548`), and `gesture_score` (`#552`,
+  47 MCP tools total); `TwoStrands` adds `z = 0`-pinned frustum shear (`#541`),
+  `crates/gpu/src/sdf.{wgsl,rs}` adds a `T^3` geodesic SDF renderer (`#551`),
+  `crates/broadcast/src/social.rs` adds channels, opt-in statuses, chord
+  pointers, move suggestions, quota fallback, and no-backfill transport (`#545`),
+  and all nine faster-tour-only rooms clear `KNOWN_OVER_FLASH_AREA` across all
+  four eras through 8x (`times-tables` and the 11 normal-speed rooms unchanged).
+  Sensory Alpha's physical exit and Understanding's qualifying study stay open.
+  See [release notes](releases/v0.5.0-alpha.28.md).
 
 - **`v0.5.0-alpha.27` (2026-12-21):** Pleccative Play opens a five-act route
   from three-ray arithmetic through Eisenstein `Z[omega]` to the 42-tree graph

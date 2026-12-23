@@ -62,13 +62,13 @@ fn draw(canvas: &mut dyn Surface, lens: (f64, f64), source: (f64, f64), mass: f6
     // Einstein ring / arcs: dense samples with a double stroke.
     let dx = source.0 - lens.0;
     let dy = source.1 - lens.1;
-    let align = 1.0 - (dx.hypot(dy) / 0.4).clamp(0.0, 1.0);
+    let align = 1.0 - (crate::fmath::hypot(dx, dy) / 0.4).clamp(0.0, 1.0);
     let n = 128;
     let mut prev: Option<(i32, i32)> = None;
     for i in 0..=n {
         let a = TAU * i as f64 / n as f64;
-        let ox = lens.0 + re * a.cos() + dx * 0.15 * (1.0 - align);
-        let oy = lens.1 + re * a.sin() + dy * 0.15 * (1.0 - align);
+        let ox = lens.0 + re * crate::fmath::cos(a) + dx * 0.15 * (1.0 - align);
+        let oy = lens.1 + re * crate::fmath::sin(a) + dy * 0.15 * (1.0 - align);
         let p = to_px(ox, oy);
         let ch = if align > 0.7 { '#' } else { '*' };
         canvas.plot(p.0, p.1, ch);
@@ -156,7 +156,7 @@ impl Room for TheLens {
         let (x, y) = *hands.last().unwrap();
         let mass = 0.5 + phase_unit(t);
         let re = einstein_radius(mass);
-        let off = (x - 0.5).hypot(y - 0.5);
+        let off = crate::fmath::hypot(x - 0.5, y - 0.5);
         let shape = if off < 0.05 { "RING" } else { "ARCS" };
         Some(format!(
             "MASS@{:.0}%{:.0}%  Re={re:.2}  {shape}",

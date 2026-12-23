@@ -41,7 +41,7 @@ impl EllipticalBilliard {
         // its opening angle without a jump when the phase wraps.
         let (rim, degrees) = match hand {
             Some((x, y)) => (x * TAU, 15.0 + 60.0 * y),
-            None => (FRAC_PI_2, 32.0 - 12.0 * (TAU * phase_unit(t)).cos()),
+            None => (FRAC_PI_2, 32.0 - 12.0 * crate::fmath::cos(TAU * phase_unit(t))),
         };
         let rim = rim + (self.seed % 9) as f64 * 0.05;
         self.table().launch(rim, FRAC_PI_2 - degrees.to_radians())
@@ -90,15 +90,15 @@ impl EllipticalBilliard {
         let table = self.table();
         // One octave per squared table unit. At the focal boundary the two
         // pitches coincide. Crossing the boundary reverses their order.
-        let octaves = table.caustic_parameter(ray) - table.minor.powi(2);
-        ParametricSound::new(ROOT_HZ, octaves.exp2() as f32, 0.04)
+        let octaves = table.caustic_parameter(ray) - crate::fmath::powi(table.minor, 2);
+        ParametricSound::new(ROOT_HZ, crate::fmath::exp2(octaves) as f32, 0.04)
             .expect("a finite billiard launch stays within one octave")
     }
 
     fn reading(&self, ray: Ray) -> String {
         let table = self.table();
         let lambda = table.caustic_parameter(ray);
-        let boundary = table.minor.powi(2);
+        let boundary = crate::fmath::powi(table.minor, 2);
         let family = if (lambda - boundary).abs() < 1e-12 {
             "through a focus"
         } else if lambda < boundary {
@@ -233,7 +233,7 @@ mod tests {
         let room = EllipticalBilliard::new();
         let oval = (0.25, 0.25); // Top of the table, 30 degrees from the tangent.
         let arms = (0.25, 0.5);
-        let focal_y = (0.65_f64.asin().to_degrees() - 15.0) / 60.0;
+        let focal_y = (crate::fmath::asin(0.65_f64).to_degrees() - 15.0) / 60.0;
         let mut pictures = Vec::new();
         for (hand, family, lambda, order) in [
             (oval, "ellipse", "0.2500", std::cmp::Ordering::Less),

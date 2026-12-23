@@ -157,7 +157,7 @@ impl Room for Farey {
         let q = max_q(t, hands.last().copied());
         let n = farey(q).len();
         // |F_q| = 1 + sum_{k=1}^q phi(k); density ~ 3 q^2 / pi^2.
-        let dens = 3.0 * (q as f64).powi(2) / (std::f64::consts::PI * std::f64::consts::PI);
+        let dens = 3.0 * crate::fmath::powi(q as f64, 2) / (std::f64::consts::PI * std::f64::consts::PI);
         Some(format!("Q={q}  |F|={n}  ~{dens:.0}"))
     }
 

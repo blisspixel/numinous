@@ -40,6 +40,35 @@ pub struct QuizRound {
     pub answer_reveal: &'static str,
 }
 
+/// Valid choice letters for a round with `choice_count` options (`2..=6`).
+#[must_use]
+pub fn valid_choice_letters(choice_count: usize) -> &'static [char] {
+    let valid_len = LETTERS.len().min(choice_count.max(2));
+    &LETTERS[..valid_len]
+}
+
+/// Validate a player's quiz guess string against `choice_count` (`2..=6`).
+///
+/// Trims surrounding whitespace and accepts only a single ASCII letter inside
+/// the active choice set (for example `A..=D` on a 4-choice round).
+pub fn parse_choice_letter(raw: &str, choice_count: usize) -> Result<char, String> {
+    let valid = valid_choice_letters(choice_count);
+    let trimmed = raw.trim();
+    let mut chars = trimmed.chars();
+    if let (Some(ch), None) = (chars.next(), chars.next()) {
+        let upper = ch.to_ascii_uppercase();
+        if valid.contains(&upper) {
+            return Ok(upper);
+        }
+    }
+    let choices: Vec<String> = valid.iter().map(char::to_string).collect();
+    Err(format!(
+        "Invalid choice '{}'. Choose one letter from {}.",
+        crate::echoable_id(trimmed),
+        choices.join(", ")
+    ))
+}
+
 /// Build a deterministic quiz round from a `seed` and `round` index.
 ///
 /// The same inputs always produce the same mystery and choices, so a round can
@@ -211,5 +240,17 @@ mod tests {
         let round = super::build_round_sized(5, 0, 20, 10, 6);
         assert_eq!(round.choices.len(), 6);
         assert!(round.choices.iter().any(|c| c.letter == round.answer));
+    }
+
+    #[test]
+    fn parse_choice_letter_rejects_non_choice_strings() {
+        assert_eq!(super::parse_choice_letter(" a ", 4), Ok('A'));
+        assert_eq!(super::parse_choice_letter("f", 6), Ok('F'));
+        for bad in ["", "Z", "hello", "AB", "1", "E"] {
+            let err = super::parse_choice_letter(bad, 4).unwrap_err();
+            assert!(err.contains("A, B, C, D"), "{bad}: {err}");
+        }
+        assert_eq!(super::parse_choice_letter("E", 5), Ok('E'));
+        assert!(super::parse_choice_letter("F", 5).is_err());
     }
 }

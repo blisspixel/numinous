@@ -35,7 +35,7 @@ fn n_param(t: f64, hand: Option<(f64, f64)>, seed: u64) -> f64 {
 fn log_fact(n: u32) -> f64 {
     let mut s = 0.0;
     for k in 2..=n {
-        s += (k as f64).ln();
+        s += crate::fmath::ln(k as f64);
     }
     s
 }
@@ -44,7 +44,7 @@ fn log_stirling(n: f64) -> f64 {
     if n < 1.0 {
         return 0.0;
     }
-    0.5 * (2.0 * std::f64::consts::PI * n).ln() + n * n.ln() - n
+    0.5 * crate::fmath::ln(2.0 * std::f64::consts::PI * n) + n * crate::fmath::ln(n) - n
 }
 
 fn draw(canvas: &mut dyn Surface, n_f: f64, seed: u64) {
@@ -128,7 +128,7 @@ impl Room for Stirling {
     fn status(&self, t: f64) -> Option<String> {
         let n = n_param(t, None, self.seed).round() as u32;
         let n = n.max(1);
-        let ratio = (log_fact(n) - log_stirling(n as f64)).exp();
+        let ratio = crate::fmath::exp(log_fact(n) - log_stirling(n as f64));
         Some(format!("n={n}  n!/S={ratio:.3}  DRAG:N"))
     }
 
@@ -146,7 +146,7 @@ impl Room for Stirling {
         }
         let n = n_param(t, hands.last().copied(), self.seed).round() as u32;
         let n = n.max(1);
-        let ratio = (log_fact(n) - log_stirling(n as f64)).exp();
+        let ratio = crate::fmath::exp(log_fact(n) - log_stirling(n as f64));
         let rel = (ratio - 1.0).abs();
         Some(format!("n!/S={ratio:.4}  rel err={rel:.1e}"))
     }

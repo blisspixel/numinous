@@ -35,7 +35,7 @@ fn dim(t: f64, hand: Option<(f64, f64)>) -> u32 {
 /// Fraction of unit-ball volume outside radius r (shell mass), via r^d.
 fn shell_frac(d: u32, r_inner: f64) -> f64 {
     let r = r_inner.clamp(0.0, 1.0);
-    1.0 - r.powi(d as i32)
+    1.0 - crate::fmath::powi(r, d as i32)
 }
 
 fn draw(canvas: &mut dyn Surface, d: u32) {
@@ -69,8 +69,8 @@ fn draw(canvas: &mut dyn Surface, d: u32) {
         for s in 0..=steps {
             let a = std::f64::consts::TAU * s as f64 / steps as f64;
             let rr = r_max * (r0 + r1) * 0.5;
-            let x = (cx + rr * a.cos()).round() as i32;
-            let y = (cy + rr * a.sin()).round() as i32;
+            let x = (cx + rr * crate::fmath::cos(a)).round() as i32;
+            let y = (cy + rr * crate::fmath::sin(a)).round() as i32;
             if let Some(o) = prev {
                 canvas.line(o.0, o.1, x, y, ch);
             }
@@ -81,8 +81,8 @@ fn draw(canvas: &mut dyn Surface, d: u32) {
     let mut prev: Option<(i32, i32)> = None;
     for s in 0..=64 {
         let a = std::f64::consts::TAU * s as f64 / 64.0;
-        let x = (cx + r_max * a.cos()).round() as i32;
-        let y = (cy + r_max * a.sin()).round() as i32;
+        let x = (cx + r_max * crate::fmath::cos(a)).round() as i32;
+        let y = (cy + r_max * crate::fmath::sin(a)).round() as i32;
         if let Some(o) = prev {
             canvas.line(o.0, o.1, x, y, '#');
         }

@@ -35,7 +35,7 @@ pub fn littlewood_modulus_real(coeffs: &[f64], theta: f64) -> f64 {
     let mut re = 0.0_f64;
     let mut im = 0.0_f64;
     for (k, &a) in coeffs.iter().enumerate() {
-        let (s, c) = (theta * k as f64).sin_cos();
+        let (s, c) = crate::fmath::sin_cos(theta * k as f64);
         re += a * c;
         im += a * s;
     }
@@ -49,7 +49,7 @@ pub fn littlewood_modulus(coeffs: &[i8], theta: f64) -> f64 {
     let mut im = 0.0_f64;
     for (k, &a) in coeffs.iter().enumerate() {
         let af = f64::from(a);
-        let (s, c) = (theta * k as f64).sin_cos();
+        let (s, c) = crate::fmath::sin_cos(theta * k as f64);
         re += af * c;
         im += af * s;
     }
@@ -155,8 +155,8 @@ fn view_params(t: f64, hand: Option<(f64, f64)>) -> (f64, f64, bool) {
         (blend, rot, true)
     } else {
         // Smooth cosine wrap from coherent spike (u=0) toward Barker-13 ultraflat (u=1).
-        let u = 0.5 * (1.0 - (TAU * phase_unit(t)).cos());
-        (u, 0.25 * (TAU * phase_unit(t)).sin(), false)
+        let u = 0.5 * (1.0 - crate::fmath::cos(TAU * phase_unit(t)));
+        (u, 0.25 * crate::fmath::sin(TAU * phase_unit(t)), false)
     }
 }
 
@@ -189,10 +189,10 @@ fn draw(canvas: &mut dyn Surface, blend: f64, rot: f64, seed: u64) {
         let a0 = TAU * (seg as f64) / 48.0;
         let a1 = TAU * ((seg + 1) as f64) / 48.0;
         canvas.line(
-            (cx + a0.cos() * sx).round() as i32,
-            (cy - a0.sin() * sy).round() as i32,
-            (cx + a1.cos() * sx).round() as i32,
-            (cy - a1.sin() * sy).round() as i32,
+            (cx + crate::fmath::cos(a0) * sx).round() as i32,
+            (cy - crate::fmath::sin(a0) * sy).round() as i32,
+            (cx + crate::fmath::cos(a1) * sx).round() as i32,
+            (cy - crate::fmath::sin(a1) * sy).round() as i32,
             '.',
         );
     }
@@ -203,8 +203,8 @@ fn draw(canvas: &mut dyn Surface, blend: f64, rot: f64, seed: u64) {
         let theta = TAU * (i as f64) / (polar_samples as f64);
         let mag_norm = (littlewood_modulus_real(&weights, theta) / rms).min(2.6);
         let angle = theta + rot;
-        let px = (cx + mag_norm * angle.cos() * sx).round() as i32;
-        let py = (cy - mag_norm * angle.sin() * sy).round() as i32;
+        let px = (cx + mag_norm * crate::fmath::cos(angle) * sx).round() as i32;
+        let py = (cy - mag_norm * crate::fmath::sin(angle) * sy).round() as i32;
         if let Some((ox, oy)) = prev {
             canvas.line(ox, oy, px, py, '#');
         }
@@ -332,10 +332,7 @@ impl Room for LittlewoodUltraflat {
     fn sound(&self, t: f64) -> SoundSpec {
         let (blend, _, _) = view_params(t, None);
         let (weights, _) = blended_profile(blend, self.seed);
-        let crest = crest_factor_real(&weights, 128);
-        let base = 261.63_f32;
-        let top = base * (1.0 + 0.18 * crest as f32);
-        SoundSpec::arpeggio(&[base, top, base * 1.5], 1.2, 0.18)
+        crate::structural_audio::littlewood_ultraflat_sound(&weights)
     }
 
     fn reveal(&self) -> &'static str {
@@ -367,7 +364,7 @@ mod tests {
         let mean_sq: f64 = (0..256)
             .map(|m| {
                 let th = TAU * (m as f64) / 256.0;
-                littlewood_modulus(&rs16, th).powi(2)
+                crate::fmath::powi(littlewood_modulus(&rs16, th), 2)
             })
             .sum::<f64>()
             / 256.0;

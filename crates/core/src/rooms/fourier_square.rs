@@ -37,7 +37,7 @@ fn partial(x: f64, n: usize) -> f64 {
     let mut s = 0.0f64;
     for k in 0..n {
         let odd = (2 * k + 1) as f64;
-        s += (odd * x).sin() / odd;
+        s += crate::fmath::sin(odd * x) / odd;
     }
     4.0 * s / std::f64::consts::PI
 }

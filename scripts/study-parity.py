@@ -69,7 +69,17 @@ def compare(cli, mcp, arguments, environment):
     text = cli_call(cli, arguments, environment, as_json=False)
     assert text.returncode == 0, text.stderr.decode("utf-8")
     assert not text.stderr, text.stderr.decode("utf-8")
-    assert text.stdout.decode("utf-8") == result["content"][0]["text"], arguments
+    mcp_body, sep, next_block = result["content"][0]["text"].partition("\n\nNext: ")
+    if "construction" in structured and "next" in structured["construction"]:
+        next_call = structured["construction"]["next"]
+        expected_next = (
+            f"{next_call['tool']} "
+            + json.dumps(next_call["arguments"], separators=(",", ":"))
+        )
+        assert sep and next_block == expected_next, (arguments, next_block)
+    else:
+        assert not sep, (arguments, next_block)
+    assert text.stdout.decode("utf-8") == mcp_body, arguments
     return structured
 
 

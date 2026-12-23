@@ -52,9 +52,9 @@ fn positions(t: f64, detune: f64, seed: u64) -> [(f64, f64); 3] {
     let r2 = 0.34;
     let r3 = 0.48;
     [
-        (0.5 + r1 * th1.cos(), 0.5 + r1 * th1.sin()),
-        (0.5 + r2 * th2.cos(), 0.5 + r2 * th2.sin()),
-        (0.5 + r3 * th3.cos(), 0.5 + r3 * th3.sin()),
+        (0.5 + r1 * crate::fmath::cos(th1), 0.5 + r1 * crate::fmath::sin(th1)),
+        (0.5 + r2 * crate::fmath::cos(th2), 0.5 + r2 * crate::fmath::sin(th2)),
+        (0.5 + r3 * crate::fmath::cos(th3), 0.5 + r3 * crate::fmath::sin(th3)),
     ]
 }
 
@@ -87,7 +87,7 @@ fn draw(canvas: &mut dyn Surface, moons: &[(f64, f64); 3]) {
         let mut prev = to_px(0.5 + r, 0.5);
         for i in 1..=64 {
             let a = TAU * i as f64 / 64.0;
-            let p = to_px(0.5 + r * a.cos(), 0.5 + r * a.sin());
+            let p = to_px(0.5 + r * crate::fmath::cos(a), 0.5 + r * crate::fmath::sin(a));
             canvas.line(prev.0, prev.1, p.0, p.1, '.');
             prev = p;
         }

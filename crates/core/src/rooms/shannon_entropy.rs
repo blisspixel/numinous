@@ -39,7 +39,7 @@ fn bias(t: f64, hand: Option<(f64, f64)>, seed: u64) -> f64 {
 fn entropy_bits(p: f64) -> f64 {
     let p = p.clamp(1e-12, 1.0 - 1e-12);
     let q = 1.0 - p;
-    -(p * p.log2() + q * q.log2())
+    -(p * crate::fmath::log2(p) + q * crate::fmath::log2(q))
 }
 
 fn draw(canvas: &mut dyn Surface, p: f64, seed: u64) {

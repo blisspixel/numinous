@@ -35,7 +35,10 @@ cue's explicit `workspace` retrieval call only if you choose.
 default and omit optional image metadata unless you pass `image: true` to
 receive a 480x360 PNG image content block within the wire limit.
 Use `pleccative` to step through the five-act Pleccative Play sequence from
-three-ray arithmetic to Eisenstein `Z[omega]` and the 42-tree walk.
+three-ray arithmetic to Eisenstein `Z[omega]` and the 42-tree walk. For
+bounded operator analysis, conjecture witness checks, or 5-second clock-locked
+room scores, try `matrix_lab`, `conjecture`, and `gesture_score`. For small
+contexts, the server also supports `--profile first-contact`.
 
 ## Watch
 

@@ -17,12 +17,14 @@ mod catalog;
 #[path = "../../shared/catalog_json.rs"]
 mod catalog_json;
 mod challenge_tools;
+mod conjecture_tools;
 mod encounter;
 mod flagship_aha;
 mod game_tools;
 mod journal;
 mod journey_tools;
 mod local_state;
+mod matrix_tools;
 mod pleccative_tools;
 mod portable;
 mod progress;
@@ -39,6 +41,7 @@ mod room_tools;
 mod route_json;
 mod route_tools;
 mod schema;
+mod score_tools;
 mod show;
 mod sim_tools;
 mod studio_tools;
@@ -56,7 +59,10 @@ mod workspace;
 use std::io::{self, IsTerminal};
 
 use broadcast_tools::{ConnectionBroadcast, broadcast_session_tool};
-use catalog::{discover_result, initialize_result, server_info, tools_catalog, tools_list_result};
+use catalog::{
+    ServerProfile, discover_result_for, initialize_result_for, server_info, tools_catalog,
+    tools_list_result_for,
+};
 #[cfg(test)]
 use challenge_tools::record_challenge_attempt;
 use challenge_tools::{challenge_tool, predict_tool};
@@ -90,7 +96,7 @@ use protocol::{
 };
 use protocol::{
     JSON_SCHEMA_2020_12, RequestEra, SUPPORTED_PROTOCOL_VERSIONS, error_response,
-    prepare_prediction_mrtr, protocol_error_response, request_era, result_for_era,
+    prepare_prediction_mrtr, protocol_error_response, request_era, result_for_era_with_profile,
     success_response, valid_request_id, validate_jsonrpc_envelope,
 };
 use puzzle_tools::{aliens_tool, crack_tool, gauntlet_answers_from_json, gauntlet_tool, seti_tool};
@@ -98,18 +104,17 @@ use puzzle_tools::{aliens_tool, crack_tool, gauntlet_answers_from_json, gauntlet
 use puzzle_tools::{crack_tool_at_level, seti_tool_at_level};
 use response::apply_response_mode;
 #[cfg(test)]
+use room_tools::describe_room_tool;
+#[cfg(test)]
 use room_tools::play_room_tool_for_journey;
-use room_tools::{
-    describe_room_tool, listen_room_tool, note_name, play_room_tool, reveal_room_tool,
-};
 #[cfg(test)]
 use room_tools::{describe_room_tool_for_journey, reveal_room_tool_for_journey};
+use room_tools::{listen_room_tool, note_name, play_room_tool, reveal_room_tool};
 use schema::{validate_declared_tool_arguments, validate_schema_value};
 use serde_json::{Value, json};
 use sim_tools::{list_sims_text, run_sim_tool};
 use studio_tools::{
-    fork_creation_tool, open_creation_tool, plot_expression_tool, save_creation_tool,
-    sing_expression_tool,
+    fork_creation_tool, open_creation_tool, save_creation_tool, sing_expression_tool,
 };
 use temporal::render_delta_json;
 use transport::{read_bounded_line, write_message};
@@ -137,6 +142,7 @@ starts it. The terminal interface is numinous.
 
 Usage:
   numinous-mcp
+  numinous-mcp --profile <full|first-contact>
   numinous-mcp --help
   numinous-mcp --version
 
@@ -146,35 +152,63 @@ Client configuration:
 /// What the command line asked for before the server reads stdin.
 #[derive(Debug, PartialEq, Eq)]
 enum Usage {
-    Serve,
+    Serve(ServerProfile),
     Help,
     Version,
     Unknown(String),
 }
 
-/// `--help` and `--version` exit before any JSON-RPC read. Anything else
-/// that is not an empty argument list is a mistake.
+fn parse_profile_value(value: &str) -> Option<ServerProfile> {
+    match value {
+        "full" => Some(ServerProfile::Full),
+        "first-contact" => Some(ServerProfile::FirstContact),
+        _ => None,
+    }
+}
+
+/// `--help`, `--version`, and `--profile` configure the server before stdin is read.
 fn usage<I, S>(args: I) -> Usage
 where
     I: IntoIterator<Item = S>,
     S: AsRef<std::ffi::OsStr>,
 {
-    let Some(arg) = args.into_iter().next() else {
-        return Usage::Serve;
-    };
-    let arg = arg.as_ref();
-    if arg == "--help" || arg == "-h" {
-        Usage::Help
-    } else if arg == "--version" || arg == "-V" {
-        Usage::Version
-    } else {
-        Usage::Unknown(arg.to_string_lossy().into_owned())
+    let mut profile = ServerProfile::Full;
+    let mut iter = args.into_iter();
+    while let Some(arg) = iter.next() {
+        let arg = arg.as_ref();
+        if arg == "--help" || arg == "-h" {
+            return Usage::Help;
+        }
+        if arg == "--version" || arg == "-V" {
+            return Usage::Version;
+        }
+        let text = arg.to_string_lossy();
+        if let Some(value) = text.strip_prefix("--profile=") {
+            match parse_profile_value(value) {
+                Some(parsed) => profile = parsed,
+                None => return Usage::Unknown(text.into_owned()),
+            }
+            continue;
+        }
+        if text == "--profile" {
+            let Some(next) = iter.next() else {
+                return Usage::Unknown("--profile".to_string());
+            };
+            let next_text = next.as_ref().to_string_lossy();
+            match parse_profile_value(&next_text) {
+                Some(parsed) => profile = parsed,
+                None => return Usage::Unknown(format!("--profile {next_text}")),
+            }
+            continue;
+        }
+        return Usage::Unknown(text.into_owned());
     }
+    Usage::Serve(profile)
 }
 
 fn main() -> io::Result<()> {
-    match usage(std::env::args_os().skip(1)) {
-        Usage::Serve => {}
+    let profile = match usage(std::env::args_os().skip(1)) {
+        Usage::Serve(profile) => profile,
         Usage::Help => {
             println!("{USAGE}");
             return Ok(());
@@ -187,7 +221,7 @@ fn main() -> io::Result<()> {
             eprintln!("numinous-mcp: unknown argument '{argument}'");
             std::process::exit(2);
         }
-    }
+    };
     // A person who runs the binary in a terminal otherwise sees a silent
     // wait. A pipe is a client, and this hint must not touch that stream.
     if io::stdin().is_terminal() {
@@ -214,9 +248,13 @@ fn main() -> io::Result<()> {
         }
         match serde_json::from_str::<Value>(text) {
             Ok(request) => {
-                if let Some(response) =
-                    handle_request_with_visit(&request, &journey_path(), &broadcast, &workspace)
-                {
+                if let Some(response) = handle_request_with_profile(
+                    &request,
+                    &journey_path(),
+                    &broadcast,
+                    &workspace,
+                    profile,
+                ) {
                     write_message(&mut out, &response)?;
                 }
             }
@@ -234,11 +272,26 @@ fn main() -> io::Result<()> {
 
 #[cfg(test)]
 mod usage_tests {
-    use super::Usage;
+    use super::{ServerProfile, Usage};
 
     #[test]
     fn flags_select_help_version_or_the_server() {
-        assert_eq!(super::usage(std::iter::empty::<&str>()), Usage::Serve);
+        assert_eq!(
+            super::usage(std::iter::empty::<&str>()),
+            Usage::Serve(ServerProfile::Full)
+        );
+        assert_eq!(
+            super::usage(["--profile", "full"]),
+            Usage::Serve(ServerProfile::Full)
+        );
+        assert_eq!(
+            super::usage(["--profile", "first-contact"]),
+            Usage::Serve(ServerProfile::FirstContact)
+        );
+        assert_eq!(
+            super::usage(["--profile=first-contact"]),
+            Usage::Serve(ServerProfile::FirstContact)
+        );
         assert_eq!(super::usage(["--help"]), Usage::Help);
         assert_eq!(super::usage(["-h"]), Usage::Help);
         assert_eq!(super::usage(["--version"]), Usage::Version);
@@ -273,11 +326,28 @@ fn handle_request_with_session(
     handle_request_with_visit(request, journey_file, broadcast, &ProcessWorkspace::new())
 }
 
+#[cfg(test)]
 fn handle_request_with_visit(
     request: &Value,
     journey_file: &std::path::Path,
     broadcast: &ConnectionBroadcast,
     workspace: &ProcessWorkspace,
+) -> Option<Value> {
+    handle_request_with_profile(
+        request,
+        journey_file,
+        broadcast,
+        workspace,
+        ServerProfile::Full,
+    )
+}
+
+fn handle_request_with_profile(
+    request: &Value,
+    journey_file: &std::path::Path,
+    broadcast: &ConnectionBroadcast,
+    workspace: &ProcessWorkspace,
+    profile: ServerProfile,
 ) -> Option<Value> {
     let id = request.get("id").cloned();
     if let Err(error) = validate_jsonrpc_envelope(request) {
@@ -347,17 +417,65 @@ fn handle_request_with_visit(
         Ok(value)
     } else {
         match method {
-            "server/discover" if era == RequestEra::Modern => Ok(discover_result()),
+            "server/discover" if era == RequestEra::Modern => Ok(discover_result_for(profile)),
             "initialize" if era == RequestEra::Legacy => {
-                Ok(initialize_result(request.get("params")))
+                Ok(initialize_result_for(request.get("params"), profile))
             }
             "tools/list" => validate_tools_cursor(request.get("params"))
-                .map(|()| tools_list_result())
+                .map(|()| tools_list_result_for(profile))
                 .map_err(|message| (-32602_i64, message)),
-            "tools/call" => match argument_error {
-                Some(message) => Ok(tool_error(&message)),
-                None => call_tool(request.get("params"), journey_file, broadcast, workspace),
-            },
+            "tools/call" => {
+                let tool_name = request
+                    .get("params")
+                    .and_then(|p| p.get("name"))
+                    .and_then(Value::as_str);
+                let in_full_catalog = tool_name.is_some_and(|candidate| {
+                    tools_catalog()
+                        .get("tools")
+                        .and_then(Value::as_array)
+                        .is_some_and(|tools| {
+                            tools.iter().any(|tool| {
+                                tool.get("name").and_then(Value::as_str) == Some(candidate)
+                            })
+                        })
+                });
+                if profile == ServerProfile::FirstContact
+                    && let Some(candidate) = tool_name
+                    && !profile.includes_tool(candidate)
+                    && in_full_catalog
+                {
+                    let safe = numinous_core::echoable_id(candidate);
+                    Ok(tool_error(&format!(
+                        "Tool '{safe}' is outside the first-contact profile. Restart numinous-mcp without --profile first-contact to use the full catalog."
+                    )))
+                } else {
+                    match argument_error {
+                        Some(message) => {
+                            let retry = tool_name
+                                .filter(|name| profile.includes_tool(name))
+                                .and_then(|name| {
+                                    let args = request
+                                        .get("params")
+                                        .and_then(|p| p.get("arguments"))
+                                        .unwrap_or(&Value::Null);
+                                    schema::recoverable_retry_line(name, args)
+                                });
+                            let full = match retry {
+                                Some(line) => format!("{message}\n\n{line}"),
+                                None => message,
+                            };
+                            Ok(tool_error(&full))
+                        }
+                        None => call_tool_with_profile(
+                            request.get("params"),
+                            journey_file,
+                            broadcast,
+                            workspace,
+                            profile,
+                        ),
+                    }
+                }
+            }
             "notifications/cancelled" if era == RequestEra::Modern => Ok(json!({})),
             "ping" if era == RequestEra::Legacy => Ok(json!({})),
             other => Err((-32601_i64, format!("Method not found: {other}"))),
@@ -390,7 +508,10 @@ fn handle_request_with_visit(
         // The save-trouble note drains here, after record_progress has done
         // the writes that can set it, so the note lands on the reply of
         // exactly the request that lost something, never the next one.
-        Ok(value) => success_response(id, note_save_trouble(result_for_era(value, method, era))),
+        Ok(value) => success_response(
+            id,
+            note_save_trouble(result_for_era_with_profile(value, method, era, profile)),
+        ),
         Err((code, message)) => error_response(id, code, &message),
     })
 }
@@ -406,11 +527,12 @@ fn validate_tools_cursor(params: Option<&Value>) -> Result<(), String> {
 }
 
 /// Dispatch a `tools/call`.
-fn call_tool(
+fn call_tool_with_profile(
     params: Option<&Value>,
     journey_file: &std::path::Path,
     broadcast: &ConnectionBroadcast,
     workspace: &ProcessWorkspace,
+    profile: ServerProfile,
 ) -> Result<Value, (i64, String)> {
     let params = params.ok_or_else(|| (-32602_i64, "Missing params".to_string()))?;
     let name = params
@@ -443,14 +565,22 @@ fn call_tool(
         object.remove("response_mode");
     }
 
+    let allow_extra_doors = profile == ServerProfile::Full;
     let result = match name {
         "list_rooms" => room_door::list_tool(),
         "watch_show" => show::tool(&domain_args),
-        "describe_room" => describe_room_tool(&domain_args, journey_file),
+        "describe_room" => room_tools::describe_room_tool_for_profile(
+            &domain_args,
+            journey_file,
+            allow_extra_doors,
+        ),
         "reveal_room" => reveal_room_tool(&domain_args, journey_file),
-        "study_room" => study::tool(&domain_args),
+        "study_room" => study::tool_for_profile(&domain_args, allow_extra_doors),
         "route_lab" => route_tools::tool(&domain_args),
         "pleccative" => pleccative_tools::tool(&domain_args),
+        "matrix_lab" => matrix_tools::tool(&domain_args),
+        "conjecture" => conjecture_tools::tool(&domain_args),
+        "gesture_score" => score_tools::tool(&domain_args),
         "play_room" => play_room_tool(&domain_args, journey_file),
         "challenge" => challenge_tool(&domain_args),
         "predict" => predict_tool(&domain_args),
@@ -494,7 +624,9 @@ fn call_tool(
         "gauntlet" => gauntlet_tool(&domain_args),
         "choose" => choose_tool(&domain_args, journey_file),
         "trophies" => trophies_tool(journey_file),
-        "plot_expression" => plot_expression_tool(&domain_args),
+        "plot_expression" => {
+            studio_tools::plot_expression_tool_for_profile(&domain_args, allow_extra_doors)
+        }
         "save_creation" => save_creation_tool(&domain_args),
         "open_creation" => open_creation_tool(&domain_args),
         "fork_creation" => fork_creation_tool(&domain_args),
@@ -503,7 +635,7 @@ fn call_tool(
         "broadcast_session" => broadcast_session_tool(&domain_args, broadcast),
         other => {
             let safe = numinous_core::echoable_id(other);
-            let names: Vec<String> = tools_catalog()
+            let names: Vec<String> = catalog::tools_catalog_for(profile)
                 .get("tools")
                 .and_then(Value::as_array)
                 .into_iter()
@@ -521,10 +653,36 @@ fn call_tool(
         }
     };
     let result = apply_response_mode(name, response_mode, result);
+    let result = attach_retry_line(result, name, &domain_args, profile);
     if let Err(message) = validate_declared_tool_output(name, &result) {
         return Ok(tool_error(&message));
     }
     Ok(result)
+}
+
+fn attach_retry_line(
+    mut result: Value,
+    name: &str,
+    domain_args: &Value,
+    profile: ServerProfile,
+) -> Value {
+    if !profile.includes_tool(name) || result.get("isError").and_then(Value::as_bool) != Some(true)
+    {
+        return result;
+    }
+    if let Some(text) = result
+        .get_mut("content")
+        .and_then(Value::as_array_mut)
+        .and_then(|blocks| blocks.first_mut())
+        .and_then(|block| block.get_mut("text"))
+        && let Some(existing) = text.as_str()
+        && !existing.contains("\nRetry:")
+        && !existing.starts_with("Retry:")
+        && let Some(retry) = schema::recoverable_retry_line(name, domain_args)
+    {
+        *text = Value::String(format!("{existing}\n\n{retry}"));
+    }
+    result
 }
 
 fn validate_declared_tool_output(name: &str, result: &Value) -> Result<(), String> {
@@ -612,6 +770,7 @@ fn tool_text(text: &str) -> Value {
 /// content (per the 2025-06-18 spec), so agents and leaderboards can consume
 /// scores and state without parsing prose.
 fn tool_structured(text: &str, structured: Value) -> Value {
+    let text = response::append_next_call_lines(text, &structured);
     json!({
         "content": [ { "type": "text", "text": text } ],
         "structuredContent": structured,

@@ -138,8 +138,8 @@ fn word_in_lights(word: &str, accent: [u8; 3], frames: usize) {
             let angle = std::f64::consts::TAU * f64::from(ray) / 48.0;
             let steps = (reach * w as f64 / 2.0) as i32;
             for step in (0..steps).step_by(2) {
-                let fx = angle.cos() * f64::from(step);
-                let fy = angle.sin() * f64::from(step) * 0.5;
+                let fx = numinous_core::fmath::cos(angle) * f64::from(step);
+                let fy = numinous_core::fmath::sin(angle) * f64::from(step) * 0.5;
                 if (fx * fx + fy * fy * 4.0).sqrt() < hush {
                     continue;
                 }
@@ -1139,17 +1139,17 @@ fn gauntlet_run(
         let Some(line) = read_game_line(input, "Your bites > ") else {
             return (ExitCode::SUCCESS, None);
         };
-        if !asked_why(&line, "gauntlet") {
-            break line;
+        if asked_why(&line, "gauntlet") {
+            continue;
         }
+        if let Err(message) = numinous_core::parse_munch_bite_tokens(board, &line) {
+            println!("  {message}");
+            continue;
+        }
+        break line;
     };
     journey.play();
-    let bites: Vec<usize> = line
-        .split_whitespace()
-        .filter_map(|w| w.parse::<usize>().ok())
-        .filter(|&n| n >= 1)
-        .map(|n| n - 1)
-        .collect();
+    let bites = numinous_core::parse_munch_bite_tokens(board, &line).unwrap_or_default();
     let grade = puzzle.grade_munch(&bites);
     let clear = grade.stage.clean;
     if clear {
@@ -1178,11 +1178,10 @@ fn gauntlet_run(
         if asked_why(&line, "gauntlet") {
             continue;
         }
-        let Some(guess) = letter_from_line(&line) else {
-            println!("  Answer with a choice letter.");
-            continue;
-        };
-        break guess;
+        match numinous_core::parse_quiz_choice(&line, round.choices.len()) {
+            Ok(guess) => break guess,
+            Err(message) => println!("  {message}"),
+        }
     };
     journey.play();
     let grade = puzzle.grade_shape(Some(guess));
@@ -1320,27 +1319,38 @@ pub(super) fn munch_with_input(
     input: &mut impl BufRead,
 ) -> ExitCode {
     let mut total = 0i64;
+    let mut rejected_invalid = false;
     println!("MUNCH. Eat by cell number, e.g. \"1 7 22\". Wrong bites cost you. (? explains)\n");
     for round in 0..rounds {
         let board = numinous_core::build_board(seed, round as u64);
         println!("Board {} of {rounds}: {}", round + 1, board.rule.describe());
         print!("{}", numinous_core::board_text(&board));
-        let line = loop {
+        let bites = loop {
             let Some(line) = read_game_line(input, "Your bites > ") else {
-                println!("Final score: {total} (seed {seed}).");
-                return ExitCode::SUCCESS;
+                if round > 0 {
+                    println!("Final score: {total} (seed {seed}).");
+                }
+                return if rejected_invalid {
+                    ExitCode::FAILURE
+                } else {
+                    ExitCode::SUCCESS
+                };
             };
-            if !asked_why(&line, "munch") {
-                break line;
+            if asked_why(&line, "munch") {
+                continue;
+            }
+            match numinous_core::parse_munch_bite_tokens(&board, &line) {
+                Ok(bites) => {
+                    rejected_invalid = false;
+                    break bites;
+                }
+                Err(message) => {
+                    rejected_invalid = true;
+                    println!("  {message}");
+                }
             }
         };
         journey.play();
-        let bites: Vec<usize> = line
-            .split_whitespace()
-            .filter_map(|w| w.parse::<usize>().ok())
-            .filter(|&n| n >= 1)
-            .map(|n| n - 1)
-            .collect();
         let outcome = numinous_core::grade_munch(&board, &bites);
         post_score(
             &numinous_core::munch_score_key(seed, round as u64),
@@ -1403,6 +1413,7 @@ pub(super) fn quiz_with_input(
 ) -> ExitCode {
     let mut score = 0usize;
     let mut completed = 0usize;
+    let mut rejected_invalid = false;
     let mut recent: Vec<&'static str> = Vec::new();
     println!("Guess the shape. Name the math behind each mystery render.\n");
     for round in 0..rounds {
@@ -1436,16 +1447,25 @@ pub(super) fn quiz_with_input(
                     );
                 }
                 println!("Final score: {score}/{completed}.");
-                return ExitCode::SUCCESS;
+                return if rejected_invalid {
+                    ExitCode::FAILURE
+                } else {
+                    ExitCode::SUCCESS
+                };
             };
             if asked_why(&line, "quiz") {
                 continue;
             }
-            let Some(guess) = letter_from_line(&line) else {
-                println!("  Answer with a choice letter.");
-                continue;
-            };
-            break guess;
+            match numinous_core::parse_quiz_choice(&line, choices) {
+                Ok(guess) => {
+                    rejected_invalid = false;
+                    break guess;
+                }
+                Err(message) => {
+                    rejected_invalid = true;
+                    println!("  {message}");
+                }
+            }
         };
         journey.play();
         completed += 1;

@@ -56,13 +56,15 @@ impl WhisperingTable {
 
 impl Room for WhisperingTable {
     fn render(&self, canvas: &mut dyn Surface, t: f64) {
-        let th = phase_unit(t) * TAU
+        let u = phase_unit(t);
+        let th = 0.28
+            + u * 0.28
             + if self.seed == 0 {
                 0.0
             } else {
                 (self.seed % 7) as f64 * 0.3
             };
-        let aim = 0.4 + phase_unit(t) * 0.5;
+        let aim = 0.56 + u * 0.28;
         let path = trajectory(th, aim);
         draw(canvas, &path);
     }
@@ -98,7 +100,7 @@ impl Room for WhisperingTable {
             self.render(canvas, t);
             return;
         };
-        let th = ((y - 0.5).atan2(x - 0.5)).rem_euclid(TAU);
+        let th = (crate::fmath::atan2(y - 0.5, x - 0.5)).rem_euclid(TAU);
         let aim = 0.2 + x * 0.9;
         let path = trajectory(th, aim);
         draw(canvas, &path);
@@ -109,7 +111,7 @@ impl Room for WhisperingTable {
         let Some((x, y)) = latest_hand(&pokes) else {
             return self.status(t);
         };
-        let th = ((y - 0.5).atan2(x - 0.5)).rem_euclid(TAU);
+        let th = (crate::fmath::atan2(y - 0.5, x - 0.5)).rem_euclid(TAU);
         let aim = 0.2 + x * 0.9;
         Some(format!(
             "SHOOT th={:.0}  aim={aim:.2}  n={}",

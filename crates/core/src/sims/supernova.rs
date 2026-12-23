@@ -63,8 +63,8 @@ impl Sim for Supernova {
             let steps = 480;
             for i in 0..steps {
                 let theta = TAU * i as f64 / steps as f64;
-                let x = cx + r * theta.cos();
-                let y = cy + r * theta.sin() * aspect;
+                let x = cx + r * crate::fmath::cos(theta);
+                let y = cy + r * crate::fmath::sin(theta) * aspect;
                 surface.plot(x as i32, y as i32, mark);
             }
         }

@@ -63,9 +63,9 @@ fn draw(canvas: &mut dyn Surface, ph: f64, show: f64, seed: u64) {
     let mut prev: Option<(i32, i32)> = None;
     for i in 0..=steps {
         let th = ph + 12.0 * std::f64::consts::PI * (i as f64 / steps as f64);
-        let r = th.cos().exp() - 2.0 * (4.0 * th).cos() + (th / 12.0).sin().powi(5);
-        let px = (cx + scale * r * th.sin()).round() as i32;
-        let py = (cy - scale * r * th.cos() * 0.55).round() as i32;
+        let r = crate::fmath::exp(crate::fmath::cos(th)) - 2.0 * crate::fmath::cos(4.0 * th) + crate::fmath::powi(crate::fmath::sin(th / 12.0), 5);
+        let px = (cx + scale * r * crate::fmath::sin(th)).round() as i32;
+        let py = (cy - scale * r * crate::fmath::cos(th) * 0.55).round() as i32;
         if let Some((ox, oy)) = prev
             && (px - ox).abs() < max_jump
             && (py - oy).abs() < max_jumph
@@ -79,9 +79,9 @@ fn draw(canvas: &mut dyn Surface, ph: f64, show: f64, seed: u64) {
     let mut tip = (cx.round() as i32, cy.round() as i32);
     for i in 0..=drawn {
         let th = ph + 12.0 * std::f64::consts::PI * (i as f64 / steps as f64);
-        let r = th.cos().exp() - 2.0 * (4.0 * th).cos() + (th / 12.0).sin().powi(5);
-        let px = (cx + scale * r * th.sin()).round() as i32;
-        let py = (cy - scale * r * th.cos() * 0.55).round() as i32;
+        let r = crate::fmath::exp(crate::fmath::cos(th)) - 2.0 * crate::fmath::cos(4.0 * th) + crate::fmath::powi(crate::fmath::sin(th / 12.0), 5);
+        let px = (cx + scale * r * crate::fmath::sin(th)).round() as i32;
+        let py = (cy - scale * r * crate::fmath::cos(th) * 0.55).round() as i32;
         if let Some((ox, oy)) = prev
             && (px - ox).abs() < max_jump
             && (py - oy).abs() < max_jumph

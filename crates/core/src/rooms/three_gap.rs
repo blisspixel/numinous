@@ -87,8 +87,8 @@ fn draw(canvas: &mut dyn Surface, pts: &[f64], th: f64) {
     let mut prev: Option<(i32, i32)> = None;
     for i in 0..=steps {
         let a = TAU * i as f64 / steps as f64;
-        let x = (cx + r * a.cos()).round() as i32;
-        let y = (cy + r * a.sin()).round() as i32;
+        let x = (cx + r * crate::fmath::cos(a)).round() as i32;
+        let y = (cy + r * crate::fmath::sin(a)).round() as i32;
         if let Some((ox, oy)) = prev {
             canvas.line(ox, oy, x, y, '.');
         }
@@ -96,18 +96,18 @@ fn draw(canvas: &mut dyn Surface, pts: &[f64], th: f64) {
     }
     for (i, &p) in pts.iter().enumerate() {
         let a = TAU * p;
-        let x = (cx + r * a.cos()).round() as i32;
-        let y = (cy + r * a.sin()).round() as i32;
+        let x = (cx + r * crate::fmath::cos(a)).round() as i32;
+        let y = (cy + r * crate::fmath::sin(a)).round() as i32;
         canvas.plot(x, y, if i == 0 { '#' } else { '*' });
         // Tick inward.
-        let xi = (cx + (r - 3.0) * a.cos()).round() as i32;
-        let yi = (cy + (r - 3.0) * a.sin()).round() as i32;
+        let xi = (cx + (r - 3.0) * crate::fmath::cos(a)).round() as i32;
+        let yi = (cy + (r - 3.0) * crate::fmath::sin(a)).round() as i32;
         canvas.line(x, y, xi, yi, '+');
     }
     // Angle mark.
     let a = TAU * th;
-    let xm = (cx + r * 0.55 * a.cos()).round() as i32;
-    let ym = (cy + r * 0.55 * a.sin()).round() as i32;
+    let xm = (cx + r * 0.55 * crate::fmath::cos(a)).round() as i32;
+    let ym = (cy + r * 0.55 * crate::fmath::sin(a)).round() as i32;
     canvas.line(cx.round() as i32, cy.round() as i32, xm, ym, 'o');
 }
 

@@ -67,12 +67,12 @@ fn draw(canvas: &mut dyn Surface, i_ang: f64, seed: u64) {
         '|',
     );
     let i = i_ang.clamp(0.05, 1.35);
-    let sin_r = (n1 / n2) * i.sin();
+    let sin_r = (n1 / n2) * crate::fmath::sin(i);
     let tir = sin_r > 1.0;
     // incident ray from top
     let len = height as f64 * 0.4;
-    let ix0 = mid_x - len * i.sin();
-    let iy0 = mid_y - len * i.cos();
+    let ix0 = mid_x - len * crate::fmath::sin(i);
+    let iy0 = mid_y - len * crate::fmath::cos(i);
     canvas.line(
         ix0.round() as i32,
         iy0.round() as i32,
@@ -82,8 +82,8 @@ fn draw(canvas: &mut dyn Surface, i_ang: f64, seed: u64) {
     );
     if tir {
         // reflect
-        let rx1 = mid_x + len * i.sin();
-        let ry1 = mid_y - len * i.cos();
+        let rx1 = mid_x + len * crate::fmath::sin(i);
+        let ry1 = mid_y - len * crate::fmath::cos(i);
         canvas.line(
             mid_x.round() as i32,
             mid_y.round() as i32,
@@ -92,9 +92,9 @@ fn draw(canvas: &mut dyn Surface, i_ang: f64, seed: u64) {
             '*',
         );
     } else {
-        let r = sin_r.asin();
-        let rx1 = mid_x + len * r.sin();
-        let ry1 = mid_y + len * r.cos();
+        let r = crate::fmath::asin(sin_r);
+        let rx1 = mid_x + len * crate::fmath::sin(r);
+        let ry1 = mid_y + len * crate::fmath::cos(r);
         canvas.line(
             mid_x.round() as i32,
             mid_y.round() as i32,
@@ -167,11 +167,11 @@ impl Room for Snell {
         }
         let i = incidence(t, hands.last().copied(), self.seed);
         let n2 = 1.5;
-        let crit = (1.0_f64 / n2).asin();
+        let crit = crate::fmath::asin(1.0_f64 / n2);
         if i > crit {
             Some(format!("I={i:.3}  TIR"))
         } else {
-            let r = ((1.0 / n2) * i.sin()).asin();
+            let r = crate::fmath::asin((1.0 / n2) * crate::fmath::sin(i));
             Some(format!("I={i:.3}  r={r:.2}"))
         }
     }

@@ -61,8 +61,8 @@ fn draw(canvas: &mut dyn Surface, ang: f64, seed: u64) {
         let plane = i as f64 * 0.4 + tilt * 0.3;
         for j in 0..=48 {
             let th = 2.0 * std::f64::consts::PI * (j as f64 / 48.0);
-            let x = ox + r * th.cos();
-            let y = oy + r * th.sin() * plane.cos() * 0.55;
+            let x = ox + r * crate::fmath::cos(th);
+            let y = oy + r * crate::fmath::sin(th) * crate::fmath::cos(plane) * 0.55;
             let px = (cx + x).round() as i32;
             let py = (cy - y).round() as i32;
             if let Some((qx, qy)) = prev {

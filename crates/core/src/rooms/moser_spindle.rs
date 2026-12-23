@@ -31,18 +31,18 @@ pub const MOSER_SPINDLE_EDGES: [(usize, usize); 11] = [
 /// Exact planar vertex coordinates of the 7-vertex Moser spindle where every edge has length `1.0`.
 #[must_use]
 pub fn moser_spindle_vertices() -> [(f64, f64); 7] {
-    let phi = (1.0 / (2.0 * 3.0_f64.sqrt())).asin();
+    let phi = crate::fmath::asin(1.0 / (2.0 * 3.0_f64.sqrt()));
     let v0 = (0.0, 0.0);
     let a1 = phi - FRAC_PI_6;
     let a2 = phi + FRAC_PI_6;
-    let v1 = (a1.cos(), a1.sin());
-    let v2 = (a2.cos(), a2.sin());
+    let v1 = (crate::fmath::cos(a1), crate::fmath::sin(a1));
+    let v2 = (crate::fmath::cos(a2), crate::fmath::sin(a2));
     let v3 = (v1.0 + v2.0, v1.1 + v2.1);
 
     let b1 = -phi - FRAC_PI_6;
     let b2 = -phi + FRAC_PI_6;
-    let v4 = (b1.cos(), b1.sin());
-    let v5 = (b2.cos(), b2.sin());
+    let v4 = (crate::fmath::cos(b1), crate::fmath::sin(b1));
+    let v5 = (crate::fmath::cos(b2), crate::fmath::sin(b2));
     let v6 = (v4.0 + v5.0, v4.1 + v5.1);
 
     [v0, v1, v2, v3, v4, v5, v6]
@@ -171,7 +171,7 @@ fn view_params(t: f64, hand: Option<(f64, f64)>, seed: u64) -> (ViewMode, f64) {
         };
         (mode, rot)
     } else {
-        let u = 0.5 - 0.5 * (TAU * phase_unit(t)).cos();
+        let u = 0.5 - 0.5 * crate::fmath::cos(TAU * phase_unit(t));
         let mode = if u < 0.4 {
             ViewMode::ThreeColorClash
         } else if u < 0.78 {
@@ -179,7 +179,7 @@ fn view_params(t: f64, hand: Option<(f64, f64)>, seed: u64) -> (ViewMode, f64) {
         } else {
             ViewMode::SevenColorHex
         };
-        let rot = 0.55 * (TAU * phase_unit(t)).sin() + seed_rot;
+        let rot = 0.55 * crate::fmath::sin(TAU * phase_unit(t)) + seed_rot;
         (mode, rot)
     }
 }
@@ -219,7 +219,7 @@ fn draw(canvas: &mut dyn Surface, mode: ViewMode, angle: f64) {
     let scale = (wf * 0.26).min(hf * 0.32 / aspect.max(0.25));
     let cx = wf * 0.5;
     let cy = hf * 0.5;
-    let (s, c) = angle.sin_cos();
+    let (s, c) = crate::fmath::sin_cos(angle);
 
     let to_screen = |(x, y): (f64, f64)| -> (i32, i32) {
         let dx = x - mean_x;
@@ -407,7 +407,7 @@ mod tests {
                 let c0 = hex_seven_color(x, y, 0.45);
                 for dir in 0..12 {
                     let ang = TAU * (dir as f64) / 12.0;
-                    let c1 = hex_seven_color(x + ang.cos(), y + ang.sin(), 0.45);
+                    let c1 = hex_seven_color(x + crate::fmath::cos(ang), y + crate::fmath::sin(ang), 0.45);
                     assert_ne!(c0, c1, "unit-distance clash at ({x},{y}) dir={dir}");
                 }
             }

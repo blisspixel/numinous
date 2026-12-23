@@ -63,8 +63,8 @@ fn draw(canvas: &mut dyn Surface, n_turns: f64, unfurl: f64, seed: u64) {
         let th = max_th * (i as f64 / steps as f64);
         let r = a * th.sqrt();
         let ang = th + rot;
-        let px = (cx + r * ang.cos()).round() as i32;
-        let py = (cy - r * ang.sin()).round() as i32;
+        let px = (cx + r * crate::fmath::cos(ang)).round() as i32;
+        let py = (cy - r * crate::fmath::sin(ang)).round() as i32;
         if let Some((ox, oy)) = prev {
             canvas.line(ox, oy, px, py, '.');
         }
@@ -75,8 +75,8 @@ fn draw(canvas: &mut dyn Surface, n_turns: f64, unfurl: f64, seed: u64) {
         let th = max_th * (i as f64 / steps as f64);
         let r = a * th.sqrt();
         let ang = th + rot + std::f64::consts::PI;
-        let px = (cx + r * ang.cos()).round() as i32;
-        let py = (cy - r * ang.sin()).round() as i32;
+        let px = (cx + r * crate::fmath::cos(ang)).round() as i32;
+        let py = (cy - r * crate::fmath::sin(ang)).round() as i32;
         if let Some((ox, oy)) = prev {
             canvas.line(ox, oy, px, py, '.');
         }
@@ -89,8 +89,8 @@ fn draw(canvas: &mut dyn Surface, n_turns: f64, unfurl: f64, seed: u64) {
         let th = max_th * (i as f64 / steps as f64);
         let r = a * th.sqrt();
         let ang = th + rot;
-        let px = (cx + r * ang.cos()).round() as i32;
-        let py = (cy - r * ang.sin()).round() as i32;
+        let px = (cx + r * crate::fmath::cos(ang)).round() as i32;
+        let py = (cy - r * crate::fmath::sin(ang)).round() as i32;
         if let Some((ox, oy)) = prev {
             canvas.line(ox, oy, px, py, '#');
             canvas.line(ox, oy + 1, px, py + 1, '*');
@@ -104,8 +104,8 @@ fn draw(canvas: &mut dyn Surface, n_turns: f64, unfurl: f64, seed: u64) {
         let th = max_th * (i as f64 / steps as f64);
         let r = a * th.sqrt();
         let ang = th + rot + std::f64::consts::PI;
-        let px = (cx + r * ang.cos()).round() as i32;
-        let py = (cy - r * ang.sin()).round() as i32;
+        let px = (cx + r * crate::fmath::cos(ang)).round() as i32;
+        let py = (cy - r * crate::fmath::sin(ang)).round() as i32;
         if let Some((ox, oy)) = prev {
             canvas.line(ox, oy, px, py, '#');
             canvas.line(ox, oy + 1, px, py + 1, '*');

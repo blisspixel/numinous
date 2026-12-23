@@ -164,8 +164,8 @@ impl Room for GoldenAngle {
         for k in 0..seeds {
             let theta = k as f64 * step + phase_off;
             let radius = scale * (k as f64).sqrt();
-            let x = cx + radius * theta.cos();
-            let y = cy + radius * theta.sin() * aspect;
+            let x = cx + radius * crate::fmath::cos(theta);
+            let y = cy + radius * crate::fmath::sin(theta) * aspect;
             // Seeds are small discs that scale with the surface, so the
             // sunflower reads at terminal size and at window size alike.
             let seed_radius = Self::seed_radius(width);
@@ -282,8 +282,8 @@ impl Room for GoldenAngle {
             for k in 1..=POKE_SEEDS {
                 let theta = k as f64 * local_step + phase_off;
                 let radius = scale * (k as f64).sqrt();
-                let x = sx as f64 + radius * theta.cos();
-                let y = sy as f64 + radius * theta.sin() * aspect;
+                let x = sx as f64 + radius * crate::fmath::cos(theta);
+                let y = sy as f64 + radius * crate::fmath::sin(theta) * aspect;
                 Self::plot_disc(canvas, x.round() as i32, y.round() as i32, seed_radius, '#');
             }
             Self::mark_origin(canvas, sx, sy, width, height);

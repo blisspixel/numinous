@@ -70,7 +70,7 @@ fn perfect_label(p: u32) -> String {
     match perfect_from_p(p) {
         Some(n) if n < 1_000_000 => format!("p={p}  n={n}"),
         Some(n) => {
-            let digs = (n as f64).log10().floor() as i32 + 1;
+            let digs = crate::fmath::log10(n as f64).floor() as i32 + 1;
             format!("p={p}  ~{digs} digits")
         }
         None => format!("p={p}  not Mersenne"),
@@ -92,7 +92,7 @@ fn draw(canvas: &mut dyn Surface, k: usize, seed: u64) {
         let x0 = i as i32 * bar_w + pad;
         // log height of perfect number
         let h = if n > 1 {
-            ((n as f64).ln() / 22.0 * height as f64).round() as i32
+            (crate::fmath::ln(n as f64) / 22.0 * height as f64).round() as i32
         } else {
             3
         };

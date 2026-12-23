@@ -45,7 +45,7 @@ fn sample_norms(d: u32, n: usize, seed: u64) -> Vec<f64> {
             // Standard normal via Box-Muller pair, one component.
             let u1 = rng.next_f64().clamp(1e-12, 1.0);
             let u2 = rng.next_f64();
-            let g = (-2.0 * u1.ln()).sqrt() * (std::f64::consts::TAU * u2).cos();
+            let g = (-2.0 * crate::fmath::ln(u1)).sqrt() * crate::fmath::cos(std::f64::consts::TAU * u2);
             s += g * g;
         }
         out.push(s.sqrt());
@@ -146,7 +146,7 @@ impl Room for Concentration {
         let d = dim(t, None);
         let norms = sample_norms(d, 200, self.seed);
         let mean = norms.iter().sum::<f64>() / norms.len() as f64;
-        let var = norms.iter().map(|v| (v - mean).powi(2)).sum::<f64>() / norms.len() as f64;
+        let var = norms.iter().map(|v| crate::fmath::powi(v - mean, 2)).sum::<f64>() / norms.len() as f64;
         Some(format!(
             "d={d}  mean={mean:.1}  sd={:.2}  CLICK",
             var.sqrt()
@@ -172,7 +172,7 @@ impl Room for Concentration {
         let d = dim(t, hands.last().copied());
         let norms = sample_norms(d, 300 + hands.len() * 50, self.seed ^ hands.len() as u64);
         let mean = norms.iter().sum::<f64>() / norms.len() as f64;
-        let var = norms.iter().map(|v| (v - mean).powi(2)).sum::<f64>() / norms.len() as f64;
+        let var = norms.iter().map(|v| crate::fmath::powi(v - mean, 2)).sum::<f64>() / norms.len() as f64;
         Some(format!(
             "SAMPLE d={d}  mean={mean:.1}  sd={:.2}",
             var.sqrt()
@@ -223,7 +223,7 @@ mod tests {
         let mean = |v: &[f64]| v.iter().sum::<f64>() / v.len() as f64;
         let sd = |v: &[f64]| {
             let m = mean(v);
-            (v.iter().map(|x| (x - m).powi(2)).sum::<f64>() / v.len() as f64).sqrt()
+            (v.iter().map(|x| crate::fmath::powi(x - m, 2)).sum::<f64>() / v.len() as f64).sqrt()
         };
         // Coefficient of variation shrinks with d.
         assert!(sd(&hi) / mean(&hi) < sd(&lo) / mean(&lo));

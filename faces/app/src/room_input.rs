@@ -92,7 +92,9 @@ pub(crate) fn extend_poke_trail(pokes: &mut Vec<(f64, f64)>, point: (f64, f64)) 
         return false;
     };
     let far_enough = pokes.last().is_none_or(|&(lx, ly)| {
-        ((point.0 - lx).powi(2) + (point.1 - ly).powi(2)).sqrt() > POKE_TRAIL_STEP
+        (numinous_core::fmath::powi(point.0 - lx, 2) + numinous_core::fmath::powi(point.1 - ly, 2))
+            .sqrt()
+            > POKE_TRAIL_STEP
     });
     if far_enough {
         return push_poke(pokes, point);

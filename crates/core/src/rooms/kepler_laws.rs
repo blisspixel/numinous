@@ -66,8 +66,8 @@ fn eccentric_anomaly(mean_anomaly: f64, eccentricity: f64) -> f64 {
     let e = eccentricity.clamp(0.0, MAX_ECCENTRICITY);
     let mut anomaly = mean;
     for _ in 0..12 {
-        let residual = anomaly - e * anomaly.sin() - mean;
-        let derivative = 1.0 - e * anomaly.cos();
+        let residual = anomaly - e * crate::fmath::sin(anomaly) - mean;
+        let derivative = 1.0 - e * crate::fmath::cos(anomaly);
         anomaly -= residual / derivative;
     }
     anomaly
@@ -108,7 +108,7 @@ fn point_at_anomaly(geometry: OrbitGeometry, anomaly: f64) -> (i32, i32) {
 }
 
 fn position_at_anomaly(geometry: OrbitGeometry, anomaly: f64) -> (f64, f64) {
-    (geometry.cx + geometry.a * anomaly.cos(), geometry.cy - geometry.b * anomaly.sin())
+    (geometry.cx + geometry.a * crate::fmath::cos(anomaly), geometry.cy - geometry.b * crate::fmath::sin(anomaly))
 }
 
 fn draw(canvas: &mut dyn Surface, e: f64, seed: u64) {
@@ -278,7 +278,7 @@ mod tests {
         for index in 0..=12 {
             let mean = std::f64::consts::TAU * index as f64 / 12.0;
             let anomaly = eccentric_anomaly(mean, eccentricity);
-            let recovered = anomaly - eccentricity * anomaly.sin();
+            let recovered = anomaly - eccentricity * crate::fmath::sin(anomaly);
             assert!(
                 (recovered - mean).abs() < 1.0e-12,
                 "{index}: {recovered} != {mean}"
@@ -323,12 +323,12 @@ mod tests {
         let perihelion = position(0.0);
         let aphelion = position(std::f64::consts::PI);
         let distance_to_sun = |p: (f64, f64)| {
-            (p.0 - geometry.focus_x).hypot(p.1 - geometry.cy)
+            crate::fmath::hypot(p.0 - geometry.focus_x, p.1 - geometry.cy)
         };
         assert!(distance_to_sun(perihelion) < distance_to_sun(aphelion));
         let advance = |p: (f64, f64), mean| {
             let next = position(mean + 1e-5);
-            (next.0 - p.0).hypot(next.1 - p.1)
+            crate::fmath::hypot(next.0 - p.0, next.1 - p.1)
         };
         let ratio = advance(perihelion, 0.0) / advance(aphelion, std::f64::consts::PI);
         assert!((ratio - (1.0 + e) / (1.0 - e)).abs() < 1e-7, "ratio={ratio}");

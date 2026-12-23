@@ -58,13 +58,13 @@ fn draw(canvas: &mut dyn Surface, c: f64, seed: u64) {
     let mut prev: Option<(i32, i32)> = None;
     for i in 0..=steps {
         let th = 2.0 * std::f64::consts::PI * (i as f64 / steps as f64);
-        let lx = -b + a * th.cos();
-        let ly = a * th.sin();
+        let lx = -b + a * crate::fmath::cos(th);
+        let ly = a * crate::fmath::sin(th);
         let mut found = false;
         for j in 0..72 {
             let ph = 2.0 * std::f64::consts::PI * (j as f64 / 72.0);
-            let rx = b + a * ph.cos();
-            let ry = a * ph.sin();
+            let rx = b + a * crate::fmath::cos(ph);
+            let ry = a * crate::fmath::sin(ph);
             let dx = rx - lx;
             let dy = ry - ly;
             let dist = (dx * dx + dy * dy).sqrt();

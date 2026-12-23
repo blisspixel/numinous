@@ -54,8 +54,8 @@ fn draw(canvas: &mut dyn Surface, phi: f64, seed: u64) {
     let mut prev: Option<(i32, i32)> = None;
     for i in 0..=120 {
         let th = std::f64::consts::TAU * (i as f64) / 120.0;
-        let x = (r0 + r1) * th.cos();
-        let y = (r0 + r1) * th.sin() * tilt;
+        let x = (r0 + r1) * crate::fmath::cos(th);
+        let y = (r0 + r1) * crate::fmath::sin(th) * tilt;
         let px = (cx + x).round() as i32;
         let py = (cy - y).round() as i32;
         if let Some((ox, oy)) = prev {
@@ -66,8 +66,8 @@ fn draw(canvas: &mut dyn Surface, phi: f64, seed: u64) {
     prev = None;
     for i in 0..=120 {
         let th = std::f64::consts::TAU * (i as f64) / 120.0;
-        let x = (r0 - r1) * th.cos();
-        let y = (r0 - r1) * th.sin() * tilt;
+        let x = (r0 - r1) * crate::fmath::cos(th);
+        let y = (r0 - r1) * crate::fmath::sin(th) * tilt;
         let px = (cx + x).round() as i32;
         let py = (cy - y).round() as i32;
         if let Some((ox, oy)) = prev {
@@ -76,12 +76,12 @@ fn draw(canvas: &mut dyn Surface, phi: f64, seed: u64) {
         prev = Some((px, py));
     }
     // meridional disk at angle phi
-    let mx = cx + r0 * phi.cos();
-    let my = cy - r0 * phi.sin() * tilt;
+    let mx = cx + r0 * crate::fmath::cos(phi);
+    let my = cy - r0 * crate::fmath::sin(phi) * tilt;
     for i in 0..=40 {
         let a = std::f64::consts::TAU * (i as f64) / 40.0;
-        let px = (mx + r1 * a.cos()).round() as i32;
-        let py = (my - r1 * a.sin() * 0.9).round() as i32;
+        let px = (mx + r1 * crate::fmath::cos(a)).round() as i32;
+        let py = (my - r1 * crate::fmath::sin(a) * 0.9).round() as i32;
         if i == 0 {
             prev = Some((px, py));
         } else if let Some((ox, oy)) = prev {
@@ -93,8 +93,8 @@ fn draw(canvas: &mut dyn Surface, phi: f64, seed: u64) {
     prev = None;
     for i in 0..=80 {
         let th = std::f64::consts::TAU * (i as f64) / 80.0;
-        let x = r0 * th.cos();
-        let y = r0 * th.sin() * tilt;
+        let x = r0 * crate::fmath::cos(th);
+        let y = r0 * crate::fmath::sin(th) * tilt;
         let px = (cx + x).round() as i32;
         let py = (cy - y).round() as i32;
         if let Some((ox, oy)) = prev {

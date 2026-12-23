@@ -18,12 +18,12 @@ const STEPS: usize = 600;
 
 /// The curve being poured into: positive everywhere, so the water only rises.
 fn f(x: f64) -> f64 {
-    1.2 + (x).sin()
+    1.2 + crate::fmath::sin(x)
 }
 
 /// The running area under `f` from 0 to `x` (closed form, for exactness).
 fn area(x: f64) -> f64 {
-    1.2 * x - x.cos() + 1.0
+    1.2 * x - crate::fmath::cos(x) + 1.0
 }
 
 /// The largest value the vessel curve reaches.

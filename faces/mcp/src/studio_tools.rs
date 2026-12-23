@@ -33,8 +33,8 @@ fn attach_studio_image(
     Ok(png)
 }
 
-/// Formula Jam discovery and still plots.
-pub(super) fn plot_expression_tool(args: &Value) -> Value {
+/// Formula Jam discovery and still plots scoped to the active server profile.
+pub(super) fn plot_expression_tool_for_profile(args: &Value, allow_creation_next: bool) -> Value {
     let list_recipes = args.get("list_recipes").and_then(Value::as_bool) == Some(true);
     let list_experiments = args.get("list_experiments").and_then(Value::as_bool) == Some(true);
     if list_recipes && list_experiments {
@@ -51,16 +51,25 @@ pub(super) fn plot_expression_tool(args: &Value) -> Value {
         let experiments: Vec<Value> = listed
             .iter()
             .map(|experiment| {
-                json!({
-                    "id": experiment.id,
-                    "family": experiment.family,
-                    "title": experiment.title,
-                    "invitation": experiment.invitation,
-                    "next": {
-                        "tool": "open_creation",
-                        "arguments": { "capsule": experiment.id },
-                    }
-                })
+                if allow_creation_next {
+                    json!({
+                        "id": experiment.id,
+                        "family": experiment.family,
+                        "title": experiment.title,
+                        "invitation": experiment.invitation,
+                        "next": {
+                            "tool": "open_creation",
+                            "arguments": { "capsule": experiment.id },
+                        }
+                    })
+                } else {
+                    json!({
+                        "id": experiment.id,
+                        "family": experiment.family,
+                        "title": experiment.title,
+                        "invitation": experiment.invitation,
+                    })
+                }
             })
             .collect();
         let lines: Vec<String> = listed
@@ -76,9 +85,14 @@ pub(super) fn plot_expression_tool(args: &Value) -> Value {
             Some(name) => format!("Studio experiments in {name}"),
             None => "Studio experiments".to_string(),
         };
+        let door_note = if allow_creation_next {
+            "Follow next to open one; no host file."
+        } else {
+            "Experiment ids open with open_creation in the full catalog."
+        };
         return tool_structured(
             &format!(
-                "{heading} ({}). Follow next to open one; no host file.\n{}",
+                "{heading} ({}). {door_note}\n{}",
                 experiments.len(),
                 lines.join("\n")
             ),
@@ -257,18 +271,20 @@ pub(super) fn plot_expression_tool(args: &Value) -> Value {
         if !request.sliders().is_empty() {
             structured["sliders"] = sliders_json(request.sliders());
         }
-        structured["next"] = save_creation_next(with_slider_args(
-            json!({
-                "expr": source,
-                "xmin": xmin,
-                "xmax": xmax,
-                "ymin": ymin,
-                "ymax": ymax,
-                "reading": reading.name(),
-                "a": a,
-            }),
-            request.sliders(),
-        ));
+        if allow_creation_next {
+            structured["next"] = save_creation_next(with_slider_args(
+                json!({
+                    "expr": source,
+                    "xmin": xmin,
+                    "xmax": xmax,
+                    "ymin": ymin,
+                    "ymax": ymax,
+                    "reading": reading.name(),
+                    "a": a,
+                }),
+                request.sliders(),
+            ));
+        }
         let mut creation = match numinous_core::StudioCreation::new_field(
             source, xmin, xmax, ymin, ymax, a, reading,
         ) {
@@ -360,16 +376,18 @@ pub(super) fn plot_expression_tool(args: &Value) -> Value {
         if !creation.sliders().is_empty() {
             structured["sliders"] = sliders_json(creation.sliders());
         }
-        structured["next"] = save_creation_next(with_slider_args(
-            json!({
-                "x_expr": x_source,
-                "y_expr": y_source,
-                "tmin": tmin,
-                "tmax": tmax,
-                "a": a,
-            }),
-            creation.sliders(),
-        ));
+        if allow_creation_next {
+            structured["next"] = save_creation_next(with_slider_args(
+                json!({
+                    "x_expr": x_source,
+                    "y_expr": y_source,
+                    "tmin": tmin,
+                    "tmax": tmax,
+                    "a": a,
+                }),
+                creation.sliders(),
+            ));
+        }
         let mut header = format!(
             "x(t) = {x_source}    y(t) = {y_source}\nt in [{tmin:.3}, {tmax:.3}]    x in [{:.3}, {:.3}]    y in [{:.3}, {:.3}]\nDiscovery: manual",
             result.xmin, result.xmax, result.ymin, result.ymax,
@@ -453,15 +471,17 @@ pub(super) fn plot_expression_tool(args: &Value) -> Value {
             structured["sliders"] = sliders_json(creation.sliders());
         }
         attach_pattern(&mut structured, &creation);
-        structured["next"] = save_creation_next(with_slider_args(
-            json!({
-                "expr": source,
-                "xmin": xmin,
-                "xmax": xmax,
-                "a": a,
-            }),
-            creation.sliders(),
-        ));
+        if allow_creation_next {
+            structured["next"] = save_creation_next(with_slider_args(
+                json!({
+                    "expr": source,
+                    "xmin": xmin,
+                    "xmax": xmax,
+                    "a": a,
+                }),
+                creation.sliders(),
+            ));
+        }
         let mut header = format!(
             "y = {source}    x in [{xmin:.3}, {xmax:.3}]    y in [{:.3}, {:.3}]\nDiscovery: manual",
             result.ymin, result.ymax
@@ -578,15 +598,17 @@ pub(super) fn plot_expression_tool(args: &Value) -> Value {
                 visual::Png::NotRequested
             };
             let summary = format!("{header}\n\n{}", result.text);
-            structured["next"] = save_creation_next(with_slider_args(
-                json!({
-                    "expr": expr,
-                    "xmin": xmin,
-                    "xmax": xmax,
-                    "a": a,
-                }),
-                request.sliders(),
-            ));
+            if allow_creation_next {
+                structured["next"] = save_creation_next(with_slider_args(
+                    json!({
+                        "expr": expr,
+                        "xmin": xmin,
+                        "xmax": xmax,
+                        "a": a,
+                    }),
+                    request.sliders(),
+                ));
+            }
             png.attach(tool_structured(&summary, structured))
         }
         Err(numinous_core::StudioRequestError::Undefined) => {

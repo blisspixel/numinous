@@ -40,7 +40,7 @@ fn s_param(t: f64, hand: Option<(f64, f64)>, seed: u64) -> f64 {
 fn eta_partial(s: f64, terms: usize) -> f64 {
     let mut sum = 0.0;
     for n in 1..=terms {
-        let term = (n as f64).powf(-s);
+        let term = crate::fmath::powf(n as f64, -s);
         if n % 2 == 0 {
             sum -= term;
         } else {
@@ -65,7 +65,7 @@ fn draw(canvas: &mut dyn Surface, s0: f64, seed: u64) {
     let mut sum = 0.0;
     let mut prev: Option<(i32, i32)> = None;
     for n in 1..=terms {
-        let term = (n as f64).powf(-s0);
+        let term = crate::fmath::powf(n as f64, -s0);
         if n % 2 == 0 {
             sum -= term;
         } else {

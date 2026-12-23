@@ -50,7 +50,7 @@ fn bragg_state(theta: f64, seed: u64) -> (f64, u32, f64) {
     } else {
         0.0
     };
-    let path = 2.0 * plane_spacing(seed) * theta.sin();
+    let path = 2.0 * plane_spacing(seed) * crate::fmath::sin(theta);
     let order = path.round().max(1.0) as u32;
     let detune = (path - order as f64).abs();
     (path, order, detune)
@@ -73,8 +73,8 @@ fn draw(canvas: &mut dyn Surface, theta: f64, seed: u64) {
     let mid = ((n_planes as f64 / 2.0).ceil() * gap).round() as i32;
     let cx = (width / 2) as i32;
     let len = (width.min(height) as f64 * 0.35) as i32;
-    let dx = (len as f64 * theta.cos()).round() as i32;
-    let dy = (len as f64 * theta.sin()).round() as i32;
+    let dx = (len as f64 * crate::fmath::cos(theta)).round() as i32;
+    let dy = (len as f64 * crate::fmath::sin(theta)).round() as i32;
     // Incident from upper left.
     canvas.line(cx - dx, mid - dy, cx, mid, '#');
     // Reflected to upper right.
@@ -95,8 +95,8 @@ fn draw(canvas: &mut dyn Surface, theta: f64, seed: u64) {
     for i in 0..=steps {
         let u = i as f64 / steps as f64;
         let ang = -theta + u * 2.0 * theta;
-        let px = cx + (len as f64 * 0.9 * ang.cos()).round() as i32;
-        let py = mid - (len as f64 * 0.9 * ang.sin().abs()).round() as i32;
+        let px = cx + (len as f64 * 0.9 * crate::fmath::cos(ang)).round() as i32;
+        let py = mid - (len as f64 * 0.9 * crate::fmath::sin(ang).abs()).round() as i32;
         if let Some((ox, oy)) = prev {
             canvas.line(ox, oy, px, py, ch);
         }
@@ -221,7 +221,7 @@ mod tests {
 
     #[test]
     fn first_order_peak_has_zero_detune() {
-        let theta = (0.5_f64).asin();
+        let theta = crate::fmath::asin(0.5_f64);
         let (path, order, detune) = bragg_state(theta, 0);
         assert!((path - 1.0).abs() < 1e-12);
         assert_eq!(order, 1);

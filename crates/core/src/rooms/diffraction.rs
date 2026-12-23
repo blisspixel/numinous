@@ -37,7 +37,7 @@ fn width(t: f64, hand: Option<(f64, f64)>, seed: u64) -> f64 {
 }
 
 fn sinc(x: f64) -> f64 {
-    if x.abs() < 1e-8 { 1.0 } else { x.sin() / x }
+    if x.abs() < 1e-8 { 1.0 } else { crate::fmath::sin(x) / x }
 }
 
 fn draw(canvas: &mut dyn Surface, a: f64, seed: u64) {
@@ -56,7 +56,7 @@ fn draw(canvas: &mut dyn Surface, a: f64, seed: u64) {
         let u = col as f64 / width_px.saturating_sub(1).max(1) as f64;
         let theta = (u - 0.5) * 2.0 + j * 0.05; // -1..1
         let beta = a * std::f64::consts::PI * theta;
-        let i = sinc(beta).powi(2);
+        let i = crate::fmath::powi(sinc(beta), 2);
         let py = ((1.0 - i.clamp(0.0, 1.0)) * height.saturating_sub(1) as f64 * 0.9
             + height as f64 * 0.05)
             .round() as i32;

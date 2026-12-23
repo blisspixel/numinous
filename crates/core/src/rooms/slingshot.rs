@@ -126,7 +126,7 @@ fn integrate(mut p: Probe, suns: &[Body], steps: usize) -> (Vec<(f64, f64)>, Sta
 
         let mut nearest = f64::INFINITY;
         for s in suns {
-            let d = (p.x - s.x).hypot(p.y - s.y);
+            let d = crate::fmath::hypot(p.x - s.x, p.y - s.y);
             nearest = nearest.min(d);
         }
         stats.min_sun_dist = stats.min_sun_dist.min(nearest);
@@ -204,8 +204,7 @@ fn combine_suns(seed: u64, inputs: &[RoomInput]) -> Vec<Body> {
         && at.0.is_finite()
         && at.1.is_finite()
     {
-        let drag = (from.0.clamp(0.0, 1.0) - at.0.clamp(0.0, 1.0))
-            .hypot(from.1.clamp(0.0, 1.0) - at.1.clamp(0.0, 1.0));
+        let drag = crate::fmath::hypot(from.0.clamp(0.0, 1.0) - at.0.clamp(0.0, 1.0), from.1.clamp(0.0, 1.0) - at.1.clamp(0.0, 1.0));
         if drag < 0.04 {
             let plant = Body {
                 x: at.0.clamp(0.0, 1.0),
@@ -214,7 +213,7 @@ fn combine_suns(seed: u64, inputs: &[RoomInput]) -> Vec<Body> {
             };
             if !suns
                 .iter()
-                .any(|s| (s.x - plant.x).hypot(s.y - plant.y) < 0.06)
+                .any(|s| crate::fmath::hypot(s.x - plant.x, s.y - plant.y) < 0.06)
             {
                 suns.push(plant);
             }
@@ -328,7 +327,7 @@ fn mission(t: f64, seed: u64, inputs: &[RoomInput]) -> Mission {
         {
             let from = (from.0.clamp(0.0, 1.0), from.1.clamp(0.0, 1.0));
             let at = (at.0.clamp(0.0, 1.0), at.1.clamp(0.0, 1.0));
-            let drag = (from.0 - at.0).hypot(from.1 - at.1);
+            let drag = crate::fmath::hypot(from.0 - at.0, from.1 - at.1);
             if drag < 0.04 {
                 // Stationary hold: grow a sun, show ambient course under it.
                 let (probe, steps) = ambient_probe(t, seed);
@@ -352,7 +351,7 @@ fn mission(t: f64, seed: u64, inputs: &[RoomInput]) -> Mission {
             let rest = newest_down(inputs).unwrap_or((before.0, before.1));
             let rest = (rest.0.clamp(0.0, 1.0), rest.1.clamp(0.0, 1.0));
             let tip = (at.0.clamp(0.0, 1.0), at.1.clamp(0.0, 1.0));
-            let pull = (rest.0 - tip.0).hypot(rest.1 - tip.1);
+            let pull = crate::fmath::hypot(rest.0 - tip.0, rest.1 - tip.1);
             let probe = if pull > 0.02 {
                 launch_from_points(rest, tip)
             } else {

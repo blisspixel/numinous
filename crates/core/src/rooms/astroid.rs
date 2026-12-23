@@ -56,8 +56,8 @@ fn draw(canvas: &mut dyn Surface, a: f64, show: f64, seed: u64) {
     let mut prev: Option<(i32, i32)> = None;
     for i in 0..=steps {
         let th = rot + std::f64::consts::TAU * (i as f64 / steps as f64);
-        let x = rad * th.cos().powi(3);
-        let y = rad * th.sin().powi(3);
+        let x = rad * crate::fmath::powi(crate::fmath::cos(th), 3);
+        let y = rad * crate::fmath::powi(crate::fmath::sin(th), 3);
         let px = (cx + x).round() as i32;
         let py = (cy - y * 0.9).round() as i32;
         if let Some((ox, oy)) = prev {
@@ -69,8 +69,8 @@ fn draw(canvas: &mut dyn Surface, a: f64, show: f64, seed: u64) {
     prev = None;
     for i in 0..=drawn {
         let th = rot + std::f64::consts::TAU * (i as f64 / steps as f64);
-        let x = rad * th.cos().powi(3);
-        let y = rad * th.sin().powi(3);
+        let x = rad * crate::fmath::powi(crate::fmath::cos(th), 3);
+        let y = rad * crate::fmath::powi(crate::fmath::sin(th), 3);
         let px = (cx + x).round() as i32;
         let py = (cy - y * 0.9).round() as i32;
         if let Some((ox, oy)) = prev {
@@ -83,8 +83,8 @@ fn draw(canvas: &mut dyn Surface, a: f64, show: f64, seed: u64) {
     let mut prev_c: Option<(i32, i32)> = None;
     for i in 0..=96 {
         let th = std::f64::consts::TAU * (i as f64 / 96.0);
-        let px = (cx + rad * th.cos()).round() as i32;
-        let py = (cy - rad * th.sin() * 0.9).round() as i32;
+        let px = (cx + rad * crate::fmath::cos(th)).round() as i32;
+        let py = (cy - rad * crate::fmath::sin(th) * 0.9).round() as i32;
         if let Some(o) = prev_c {
             canvas.line(o.0, o.1, px, py, ':');
         }
@@ -94,20 +94,20 @@ fn draw(canvas: &mut dyn Surface, a: f64, show: f64, seed: u64) {
     let pen_th = rot + show * std::f64::consts::TAU;
     let roll_r = rad * 0.25;
     let path_r = rad - roll_r;
-    let rcx = cx + path_r * pen_th.cos();
-    let rcy = cy - path_r * pen_th.sin() * 0.9;
+    let rcx = cx + path_r * crate::fmath::cos(pen_th);
+    let rcy = cy - path_r * crate::fmath::sin(pen_th) * 0.9;
     let mut prev_r: Option<(i32, i32)> = None;
     for i in 0..=40 {
         let th = std::f64::consts::TAU * (i as f64 / 40.0);
-        let px = (rcx + roll_r * th.cos()).round() as i32;
-        let py = (rcy - roll_r * th.sin() * 0.9).round() as i32;
+        let px = (rcx + roll_r * crate::fmath::cos(th)).round() as i32;
+        let py = (rcy - roll_r * crate::fmath::sin(th) * 0.9).round() as i32;
         if let Some(o) = prev_r {
             canvas.line(o.0, o.1, px, py, '+');
         }
         prev_r = Some((px, py));
     }
-    let pen_x = (cx + rad * pen_th.cos().powi(3)).round() as i32;
-    let pen_y = (cy - rad * pen_th.sin().powi(3) * 0.9).round() as i32;
+    let pen_x = (cx + rad * crate::fmath::powi(crate::fmath::cos(pen_th), 3)).round() as i32;
+    let pen_y = (cy - rad * crate::fmath::powi(crate::fmath::sin(pen_th), 3) * 0.9).round() as i32;
     canvas.line(rcx.round() as i32, rcy.round() as i32, pen_x, pen_y, '-');
     for dy in -2..=2 {
         for dx in -2..=2 {

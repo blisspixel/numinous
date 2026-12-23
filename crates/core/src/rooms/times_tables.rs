@@ -69,7 +69,7 @@ impl TimesTables {
             // either endpoint. Every visit can therefore open and reset on the
             // canonical K=2 heart while remaining replayably distinct later.
             let exponent = 0.85 + (self.seed % 997) as f64 / 997.0 * 0.30;
-            phase.powf(exponent)
+            crate::fmath::powf(phase, exponent)
         }
     }
 
@@ -159,8 +159,8 @@ impl TimesTables {
         let radius = (width / 2.0).min(height / (2.0 * aspect)) * 0.84;
         let point = |i: usize| -> (i32, i32) {
             let angle = (i as f64 / POINTS as f64) * TAU - FRAC_PI_2;
-            let x = cx + radius * angle.cos();
-            let y = cy + radius * angle.sin() * aspect;
+            let x = cx + radius * crate::fmath::cos(angle);
+            let y = cy + radius * crate::fmath::sin(angle) * aspect;
             (x.round() as i32, y.round() as i32)
         };
         let sample_count = ((TAU * radius / 3.0).round() as usize).clamp(24, POINTS);
@@ -335,13 +335,13 @@ mod tests {
         for fraction in [0.0_f64, 0.125, 0.25, 0.5, 0.875] {
             let t = TAU * fraction;
             let envelope = (
-                2.0 / 3.0 * t.cos() + 1.0 / 3.0 * (2.0 * t).cos(),
-                2.0 / 3.0 * t.sin() + 1.0 / 3.0 * (2.0 * t).sin(),
+                2.0 / 3.0 * crate::fmath::cos(t) + 1.0 / 3.0 * crate::fmath::cos(2.0 * t),
+                2.0 / 3.0 * crate::fmath::sin(t) + 1.0 / 3.0 * crate::fmath::sin(2.0 * t),
             );
             let theta = t + PI;
             let mandelbrot = (
-                0.5 * theta.cos() - 0.25 * (2.0 * theta).cos(),
-                0.5 * theta.sin() - 0.25 * (2.0 * theta).sin(),
+                0.5 * crate::fmath::cos(theta) - 0.25 * crate::fmath::cos(2.0 * theta),
+                0.5 * crate::fmath::sin(theta) - 0.25 * crate::fmath::sin(2.0 * theta),
             );
             let transformed = (-4.0 / 3.0 * mandelbrot.0, -4.0 / 3.0 * mandelbrot.1);
 

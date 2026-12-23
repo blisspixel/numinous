@@ -13,13 +13,13 @@ fn phase(t: f64, hand: Option<(f64, f64)>, seed: u64) -> f64 {
 }
 
 fn height(t: f64) -> f64 {
-    (4.0 * t).sin()
+    crate::fmath::sin(4.0 * t)
 }
 
 // A top view of (r cos(3t), r sin(3t), sin(4t)), with positive z nearer.
 fn point(t: f64, rotation: f64) -> (f64, f64, f64) {
-    let r = 2.0 + (2.0 * t).cos();
-    let (sin, cos) = (3.0 * t + rotation).sin_cos();
+    let r = 2.0 + crate::fmath::cos(2.0 * t);
+    let (sin, cos) = crate::fmath::sin_cos(3.0 * t + rotation);
     (r * cos, r * sin, height(t))
 }
 
@@ -170,7 +170,7 @@ mod tests {
                 let upper = lower - 2.0 * FRAC_PI_3;
                 let (x, y, z) = point(lower, rotation);
                 let (other_x, other_y, other_z) = point(upper, rotation);
-                assert!((x - other_x).hypot(y - other_y) < 1e-12);
+                assert!(crate::fmath::hypot(x - other_x, y - other_y) < 1e-12);
                 assert!(z < -0.8 && other_z > 0.8);
                 for gap in [0.025, 0.15] {
                     assert!(underpass(lower, gap));

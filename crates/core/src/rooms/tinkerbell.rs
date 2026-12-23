@@ -211,7 +211,7 @@ mod tests {
     #[test]
     fn the_escape_step_is_the_first_certified_crossing() {
         let upper = params(1.0, Some((1.0, 1.0)), 4);
-        let norm_sq = upper.a.powi(2) + 0.6013_f64.powi(2) + upper.c.powi(2) + 0.5_f64.powi(2);
+        let norm_sq = crate::fmath::powi(upper.a, 2) + crate::fmath::powi(0.6013_f64, 2) + crate::fmath::powi(upper.c, 2) + crate::fmath::powi(0.5_f64, 2);
         assert!(norm_sq < 9.0);
         let map = params(0.9, None, 0);
         let mut last = None;

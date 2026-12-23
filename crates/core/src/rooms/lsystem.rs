@@ -215,7 +215,7 @@ fn turtle_segments(program: &str, angle: f64) -> Vec<Segment> {
                 if segments.len() >= MAX_SEGS {
                     break;
                 }
-                let next = (x + dir.cos(), y + dir.sin());
+                let next = (x + crate::fmath::cos(dir), y + crate::fmath::sin(dir));
                 segments.push(((x, y), next));
                 (x, y) = next;
             }
@@ -400,7 +400,7 @@ impl Room for LSystemGarden {
             _ => 5,
         };
         let s = self.generate(t, iters, 0);
-        let sway = (t * 2.0 * PI).sin() * 4.0;
+        let sway = crate::fmath::sin(t * 2.0 * PI) * 4.0;
         let angle = (base + sway) * PI / 180.0;
         let segments = turtle_segments(&s, angle);
         let bottom = h.saturating_sub(1) as f64 * 0.72;

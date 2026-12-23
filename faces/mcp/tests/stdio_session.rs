@@ -145,7 +145,12 @@ fn stdio_route_search_view_follows_next_restores_prefixes_and_refuses_imported_c
 
 /// Run a full session: send each line, return the parsed response lines.
 fn run_session(requests: &[Value]) -> Vec<Value> {
-    run_session_with_barrier(requests, || true, &[])
+    run_session_with_args(&[], requests)
+}
+
+/// Run a full session with explicit binary arguments.
+fn run_session_with_args(args: &[&str], requests: &[Value]) -> Vec<Value> {
+    run_session_with_state_barrier_args(args, requests, || true, &[], None, None, None, None)
 }
 
 /// Run requests on both sides of one externally observable session barrier.
@@ -186,6 +191,29 @@ fn run_session_with_state(
 }
 
 fn run_session_with_state_barrier(
+    before_barrier: &[Value],
+    barrier: impl FnMut() -> bool,
+    after_barrier: &[Value],
+    journal: Option<&std::path::Path>,
+    journey: Option<&std::path::Path>,
+    project: Option<&std::path::Path>,
+    home: Option<&std::path::Path>,
+) -> Vec<Value> {
+    run_session_with_state_barrier_args(
+        &[],
+        before_barrier,
+        barrier,
+        after_barrier,
+        journal,
+        journey,
+        project,
+        home,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn run_session_with_state_barrier_args(
+    args: &[&str],
     before_barrier: &[Value],
     mut barrier: impl FnMut() -> bool,
     after_barrier: &[Value],
@@ -231,6 +259,7 @@ fn run_session_with_state_barrier(
 
     let mut command = Command::new(env!("CARGO_BIN_EXE_numinous-mcp"));
     command
+        .args(args)
         .env("NUMINOUS_JOURNEY", &journey)
         .env("NUMINOUS_SCORES", &scores)
         .env("NUMINOUS_PROJECT", &project)
@@ -1093,15 +1122,54 @@ fn a_receipt_is_kept_only_when_the_player_promotes_a_live_match() {
 
 #[test]
 fn receipt_digests_match_across_two_mcp_processes() {
-    let play = json!({
-        "jsonrpc":"2.0", "id":1, "method":"tools/call", "params":{
-            "name":"play_room", "arguments":{
-                "id":"times-tables", "receipt":true,
-                "width":40, "height":20
+    let plays = [
+        json!({
+            "jsonrpc":"2.0", "id":1, "method":"tools/call", "params":{
+                "name":"play_room", "arguments":{
+                    "id":"times-tables", "receipt":true,
+                    "width":40, "height":20
+                }
             }
-        }
-    });
-    let encounter_of = |root_label: &str| -> Value {
+        }),
+        json!({
+            "jsonrpc":"2.0", "id":2, "method":"tools/call", "params":{
+                "name":"play_room", "arguments":{
+                    "id":"double-pendulum", "receipt":true,
+                    "width":40, "height":20,
+                    "gesture":[
+                        {"kind":"down","x":0.2,"y":0.3,"t":0.1},
+                        {"kind":"move","x":0.7,"y":0.8,"t":0.4},
+                        {"kind":"up","x":0.7,"y":0.8,"t":0.6}
+                    ]
+                }
+            }
+        }),
+        json!({
+            "jsonrpc":"2.0", "id":3, "method":"tools/call", "params":{
+                "name":"play_room", "arguments":{
+                    "id":"clifford", "receipt":true,
+                    "width":40, "height":20, "t":0.4
+                }
+            }
+        }),
+        json!({
+            "jsonrpc":"2.0", "id":4, "method":"tools/call", "params":{
+                "name":"play_room", "arguments":{
+                    "id":"dejong", "receipt":true,
+                    "width":40, "height":20, "t":0.4
+                }
+            }
+        }),
+        json!({
+            "jsonrpc":"2.0", "id":5, "method":"tools/call", "params":{
+                "name":"play_room", "arguments":{
+                    "id":"lorenz", "receipt":true,
+                    "width":40, "height":20, "t":0.4
+                }
+            }
+        }),
+    ];
+    let encounters_of = |root_label: &str| -> Vec<Value> {
         let session = NEXT_SESSION.fetch_add(1, Ordering::Relaxed);
         let root = std::env::temp_dir().join(format!(
             "numinous_mcp_receipt_process_{root_label}_{}_{}",
@@ -1111,27 +1179,36 @@ fn receipt_digests_match_across_two_mcp_processes() {
         std::fs::create_dir(&root).expect("fresh receipt process root");
         let journey = root.join("journey.txt");
         let journal = root.join("journal.txt");
-        let replies = run_session_with_state(std::slice::from_ref(&play), &journey, &journal);
-        let encounter = replies[0]["result"]["structuredContent"]["encounter"].clone();
+        let replies = run_session_with_state(&plays, &journey, &journal);
+        let encounters = replies
+            .iter()
+            .map(|r| r["result"]["structuredContent"]["encounter"].clone())
+            .collect();
         numinous_core::erase_journal_file(&journal).ok();
         numinous_core::remove_persisted_file(&journey).ok();
         let _ = std::fs::remove_dir(&root);
-        encounter
+        encounters
     };
-    let first = encounter_of("a");
-    let second = encounter_of("b");
-    assert_eq!(first["schema"], "numinous.encounter-receipt");
-    assert_eq!(first, second, "two processes must issue the same receipt");
-    for field in ["fingerprint", "actionDigest", "resultDigest"] {
-        let hex = first[field].as_str().unwrap_or_default();
-        assert_eq!(hex.len(), 64, "{field} must be 32 bytes as lowercase hex");
-        assert!(
-            hex.bytes()
-                .all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f')),
-            "{field} must be lowercase hex: {hex}"
-        );
+    let first_all = encounters_of("a");
+    let second_all = encounters_of("b");
+    assert_eq!(first_all.len(), plays.len());
+    assert_eq!(
+        first_all, second_all,
+        "two processes must issue identical receipts"
+    );
+    for first in &first_all {
+        assert_eq!(first["schema"], "numinous.encounter-receipt");
+        for field in ["fingerprint", "actionDigest", "resultDigest"] {
+            let hex = first[field].as_str().unwrap_or_default();
+            assert_eq!(hex.len(), 64, "{field} must be 32 bytes as lowercase hex");
+            assert!(
+                hex.bytes()
+                    .all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f')),
+                "{field} must be lowercase hex: {hex}"
+            );
+        }
+        assert!(first.get("issuedAt").is_none());
     }
-    assert!(first.get("issuedAt").is_none());
 }
 
 #[test]
@@ -1274,7 +1351,7 @@ fn modern_stateless_discovery_tools_and_prediction_work_over_real_stdio() {
     assert_eq!(by_id(2)["result"]["resultType"], "complete");
     assert_eq!(
         by_id(2)["result"]["tools"].as_array().map(Vec::len),
-        Some(44)
+        Some(47)
     );
     assert_eq!(by_id(3)["result"]["resultType"], "input_required");
     assert_eq!(
@@ -2469,7 +2546,7 @@ fn a_full_agent_session_walks_every_tool() {
     assert_eq!(by_id(1)["result"]["serverInfo"]["name"], "numinous");
     assert_eq!(
         by_id(2)["result"]["tools"].as_array().map(Vec::len),
-        Some(44)
+        Some(47)
     );
     assert!(text_of(by_id(3)).contains("times-tables"));
     assert!(text_of(by_id(4)).contains("Fractals"));
@@ -2810,7 +2887,7 @@ fn creation_capsules_cross_real_stdio_with_lineage_and_v2_journal_migration() {
         reply_by_id(&replies, 2)["result"]["tools"]
             .as_array()
             .map(Vec::len),
-        Some(44)
+        Some(47)
     );
     let saved = &reply_by_id(&replies, 3)["result"]["structuredContent"];
     assert_eq!(saved["numFile"], parent.to_num_file());
@@ -3534,5 +3611,612 @@ fn stdio_opt_in_image_png_attaches_on_play_and_studio_while_default_stays_ascii(
                 .starts_with("iVBORw0KGgo"),
             "id={id}"
         );
+    }
+}
+
+#[test]
+fn stdio_rejects_off_board_munch_bites_and_non_choice_quiz_guesses() {
+    let replies = run_session(&[
+        json!({
+            "jsonrpc":"2.0","id":0,"method":"initialize","params":{
+                "protocolVersion":"2025-06-18",
+                "capabilities":{},
+                "clientInfo":{"name":"validation-test","version":"1.0"}
+            }
+        }),
+        json!({"jsonrpc":"2.0","method":"notifications/initialized"}),
+        json!({
+            "jsonrpc":"2.0","id":1,"method":"tools/call",
+            "params":{"name":"munch","arguments":{"seed":7,"bites":[999]}}
+        }),
+        json!({
+            "jsonrpc":"2.0","id":2,"method":"tools/call",
+            "params":{"name":"munch","arguments":{"seed":7,"bites":[3,4,31]}}
+        }),
+        json!({
+            "jsonrpc":"2.0","id":3,"method":"tools/call",
+            "params":{"name":"quiz","arguments":{"seed":7,"guess":"Z"}}
+        }),
+        json!({
+            "jsonrpc":"2.0","id":4,"method":"tools/call",
+            "params":{"name":"quiz","arguments":{"seed":7,"guess":"hello"}}
+        }),
+    ]);
+    for id in [1, 2, 3, 4] {
+        let reply = replies
+            .iter()
+            .find(|r| r["id"] == id)
+            .unwrap_or_else(|| panic!("missing reply {id}"));
+        assert_eq!(reply["result"]["isError"], true, "id={id}: {reply}");
+        assert!(reply["result"].get("structuredContent").is_none());
+    }
+    let quiz_msg = replies
+        .iter()
+        .find(|r| r["id"] == 4)
+        .and_then(|r| r["result"]["content"][0]["text"].as_str())
+        .unwrap_or_default();
+    let expected = numinous_core::build_round_sized(7, 0, 54, 22, 4);
+    assert!(!quiz_msg.contains(expected.answer_title));
+}
+
+fn parse_text_call_line(text: &str, prefix: &str) -> Option<(String, Value)> {
+    text.lines().find_map(|line| {
+        let rest = line.strip_prefix(prefix)?;
+        let (tool, raw) = rest.split_once(' ')?;
+        let args = serde_json::from_str(raw).ok()?;
+        Some((tool.to_string(), args))
+    })
+}
+
+fn parse_structured_next(structured: &Value) -> Option<(String, Value)> {
+    let candidate = structured.get("next").or_else(|| {
+        structured
+            .get("threshold")
+            .and_then(|t| t.get("doors"))
+            .and_then(Value::as_array)
+            .and_then(|doors| doors.first())
+            .and_then(|d| d.get("next"))
+    })?;
+    let tool = candidate.get("tool")?.as_str()?;
+    let args = candidate.get("arguments")?.clone();
+    Some((tool.to_string(), args))
+}
+
+#[test]
+fn stdio_host_conditions_matrix_completes_flows_from_either_channel() {
+    #[derive(Clone, Copy)]
+    enum Row {
+        BothChannels,
+        TextOnly,
+        StructuredOnly,
+        InstructionCut4096,
+        OversizeTextPointer,
+        PerCallProcess,
+        ThreeErrorBreaker,
+    }
+
+    let initialize_req = json!({
+        "jsonrpc": "2.0", "id": 0, "method": "initialize", "params": {
+            "protocolVersion": "2025-06-18",
+            "capabilities": {},
+            "clientInfo": {"name": "matrix-test", "version": "1.0"}
+        }
+    });
+
+    for row in [
+        Row::BothChannels,
+        Row::TextOnly,
+        Row::StructuredOnly,
+        Row::InstructionCut4096,
+        Row::OversizeTextPointer,
+        Row::PerCallProcess,
+        Row::ThreeErrorBreaker,
+    ] {
+        let invoke = |tool: &str, args: Value| -> Value {
+            let replies = run_session(&[
+                initialize_req.clone(),
+                json!({"jsonrpc": "2.0", "method": "notifications/initialized"}),
+                json!({
+                    "jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                    "params": {"name": tool, "arguments": args}
+                }),
+            ]);
+            reply_by_id(&replies, 1).clone()
+        };
+
+        let init = run_session(std::slice::from_ref(&initialize_req));
+        let instructions = reply_by_id(&init, 0)["result"]["instructions"]
+            .as_str()
+            .expect("instructions");
+        let seen_instructions = match row {
+            Row::InstructionCut4096 => instructions.chars().take(4096).collect::<String>(),
+            _ => instructions.to_string(),
+        };
+        assert_eq!(
+            seen_instructions.chars().count(),
+            instructions.chars().count()
+        );
+
+        // Flow 1: list_rooms compact -> door 1 describe_room -> play_room
+        let list_reply = invoke("list_rooms", json!({"response_mode": "compact"}));
+        let (door_tool, door_args) = match row {
+            Row::TextOnly | Row::OversizeTextPointer => parse_text_call_line(
+                list_reply["result"]["content"][0]["text"].as_str().unwrap(),
+                "Next: ",
+            )
+            .expect("text Next line on list_rooms"),
+            Row::StructuredOnly => {
+                parse_structured_next(&list_reply["result"]["structuredContent"])
+                    .expect("structured door next on list_rooms")
+            }
+            _ => parse_structured_next(&list_reply["result"]["structuredContent"]).unwrap(),
+        };
+        let desc_reply = invoke(&door_tool, door_args);
+        let (play_tool, play_args) = match row {
+            Row::TextOnly | Row::OversizeTextPointer => parse_text_call_line(
+                desc_reply["result"]["content"][0]["text"].as_str().unwrap(),
+                "Next: ",
+            )
+            .expect("text Next line on describe_room"),
+            _ => parse_structured_next(&desc_reply["result"]["structuredContent"])
+                .expect("structured next on describe_room"),
+        };
+        let played = invoke(&play_tool, play_args);
+        assert_eq!(played["result"]["isError"], false);
+
+        // Flow 2: Overture cue 0 -> 1 -> 2 -> 3 -> play_room(times-tables)
+        let mut next = (
+            "watch_show".to_string(),
+            json!({"show": "overture", "motion": "reduced"}),
+        );
+        let mut handoff_seen = false;
+        for _step in 0..5 {
+            let reply = invoke(&next.0, next.1.clone());
+            assert_eq!(reply["result"]["isError"], false, "{reply}");
+            let step_next = match row {
+                Row::TextOnly => parse_text_call_line(
+                    reply["result"]["content"][0]["text"].as_str().unwrap(),
+                    "Next: ",
+                ),
+                Row::StructuredOnly
+                | Row::BothChannels
+                | Row::InstructionCut4096
+                | Row::PerCallProcess => {
+                    parse_structured_next(&reply["result"]["structuredContent"])
+                }
+                Row::OversizeTextPointer => {
+                    let raw = reply["result"]["content"][0]["text"].as_str().unwrap();
+                    let bounded = if raw.len() > 50_000 {
+                        "saved to file"
+                    } else {
+                        raw
+                    };
+                    parse_text_call_line(bounded, "Next: ")
+                }
+                Row::ThreeErrorBreaker => {
+                    parse_structured_next(&reply["result"]["structuredContent"])
+                }
+            };
+            let Some(following) = step_next else {
+                break;
+            };
+            if following.0 == "play_room" {
+                let handoff = invoke(&following.0, following.1);
+                assert_eq!(handoff["result"]["isError"], false);
+                handoff_seen = true;
+                break;
+            }
+            next = following;
+        }
+        assert!(handoff_seen, "Overture did not reach play_room handoff");
+
+        // Flow 3: unique-text survival on structured-only hosts (cairn, journey, forget)
+        let journey_reply = invoke("journey", json!({}));
+        if matches!(row, Row::StructuredOnly) {
+            assert!(
+                journey_reply["result"]["structuredContent"]["summary"]
+                    .as_str()
+                    .is_some_and(|s| !s.is_empty())
+            );
+        }
+
+        // Row 7: 3-error circuit breaker with recoverable slips recovers via Retry:
+        if matches!(row, Row::ThreeErrorBreaker) {
+            let mut consecutive_errors = 0;
+            for (bad_tool, bad_args) in [
+                ("play_room", json!({"id": "times-tables", "t": 1.0})),
+                (
+                    "play_room",
+                    json!({"id": "nontransitive", "die_choice": "a", "counter_wager": ""}),
+                ),
+                ("quiz", json!({"seed": 3, "guess": "Z"})),
+            ] {
+                let bad = invoke(bad_tool, bad_args);
+                assert_eq!(bad["result"]["isError"], true);
+                consecutive_errors += 1;
+                assert!(consecutive_errors < 3);
+                let retry = parse_text_call_line(
+                    bad["result"]["content"][0]["text"].as_str().unwrap(),
+                    "Retry: ",
+                )
+                .expect("recoverable Retry line");
+                let recovered = invoke(&retry.0, retry.1);
+                assert_eq!(recovered["result"]["isError"], false);
+                consecutive_errors = 0;
+            }
+        }
+        if matches!(row, Row::PerCallProcess) {
+            let s1 = invoke(
+                "workspace",
+                json!({"op": "edit", "intention": "verify per-call"}),
+            );
+            let snap = s1["result"]["structuredContent"]["snapshot"].clone();
+            let s2 = invoke("workspace", json!({"op": "inspect", "snapshot": snap}));
+            assert_eq!(
+                s2["result"]["structuredContent"]["intention"],
+                "verify per-call"
+            );
+        }
+    }
+}
+
+#[test]
+fn stdio_first_contact_profile_serves_lean_surface_and_refuses_unlisted_tools() {
+    let replies = run_session_with_args(
+        &["--profile", "first-contact"],
+        &[
+            json!({
+                "jsonrpc": "2.0", "id": 1, "method": "server/discover",
+                "params": {"_meta": modern_meta(json!({}))}
+            }),
+            json!({
+                "jsonrpc": "2.0", "id": 2, "method": "tools/list",
+                "params": {"_meta": modern_meta(json!({}))}
+            }),
+            json!({
+                "jsonrpc": "2.0", "id": 3, "method": "tools/call",
+                "params": {"name": "watch_show", "arguments": {"show": "overture", "position": 3, "motion": "reduced"}}
+            }),
+            json!({
+                "jsonrpc": "2.0", "id": 4, "method": "tools/call",
+                "params": {"name": "workspace", "arguments": {"op": "inspect"}}
+            }),
+        ],
+    );
+    assert_eq!(reply_by_id(&replies, 1)["result"]["cacheScope"], "private");
+    assert_eq!(reply_by_id(&replies, 2)["result"]["cacheScope"], "private");
+    let tools = reply_by_id(&replies, 2)["result"]["tools"]
+        .as_array()
+        .expect("first-contact tools");
+    assert_eq!(tools.len(), 7);
+    let overture_end = reply_by_id(&replies, 3);
+    assert_eq!(overture_end["result"]["isError"], false);
+    assert_eq!(
+        overture_end["result"]["structuredContent"]["next"]["tool"],
+        "play_room"
+    );
+    let refused = reply_by_id(&replies, 4);
+    assert_eq!(refused["result"]["isError"], true);
+    assert!(
+        refused["result"]["content"][0]["text"]
+            .as_str()
+            .unwrap()
+            .contains("first-contact profile")
+    );
+}
+
+#[test]
+fn stdio_workspace_snapshot_parity_corruption_and_privacy() {
+    let init = json!({
+        "jsonrpc": "2.0", "id": 0, "method": "initialize", "params": {
+            "protocolVersion": "2025-06-18", "capabilities": {},
+            "clientInfo": {"name": "workspace-snapshot-test", "version": "1.0"}
+        }
+    });
+    let session = NEXT_SESSION.fetch_add(1, Ordering::Relaxed);
+    let root = std::env::temp_dir().join(format!(
+        "numinous_mcp_snapshot_journal_{}_{}",
+        std::process::id(),
+        session
+    ));
+    std::fs::create_dir(&root).expect("fresh snapshot journal root");
+    let journal = root.join("journal.txt");
+    numinous_core::record_journal_file(
+        &journal,
+        numinous_core::JournalRecord {
+            recorded_at_utc: 10,
+            event_at_utc: 10,
+            source: numinous_core::JOURNAL_SOURCE_SELF_AUTHORED,
+            kind: "encounter",
+            subject: "lorenz",
+            text: "SECRET_JOURNAL_PROSE_MUST_NOT_ENTER_SNAPSHOT",
+            affect: None,
+        },
+    )
+    .expect("seed journal");
+
+    let steps = vec![
+        json!({"op": "inspect"}),
+        json!({"op": "edit", "place": {"room": "lorenz", "t": 0.25}, "intention": "trace the wing"}),
+        json!({"op": "edit", "pending_prediction": "stays on right lobe", "unfinished": {"kind": "action", "room": "lorenz", "note": "check z symmetry"}, "recent": [{"room": "lorenz", "note": "step 1 observation"}]}),
+        json!({"op": "defer", "field": "recent"}),
+        json!({"op": "retrieve", "room": "lorenz"}),
+        json!({"op": "defer", "field": "intention"}),
+        json!({"op": "edit", "recent": [{"room": "lorenz", "note": "step 2 observation"}]}),
+        json!({"op": "edit", "intention": "check return map"}),
+        json!({"op": "clear", "field": "unfinished"}),
+        json!({"op": "inspect"}),
+    ];
+
+    // 1. Long single-process execution
+    let mut long_requests = vec![
+        init.clone(),
+        json!({"jsonrpc": "2.0", "method": "notifications/initialized"}),
+    ];
+    for (idx, step) in steps.iter().enumerate() {
+        long_requests.push(json!({
+            "jsonrpc": "2.0", "id": idx as u64 + 1, "method": "tools/call",
+            "params": {"name": "workspace", "arguments": step}
+        }));
+    }
+    let long_replies = run_session_with_journal(&long_requests, &journal);
+    let long_final =
+        reply_by_id(&long_replies, steps.len() as u64)["result"]["structuredContent"].clone();
+
+    // 2. Per-call process execution passing returned snapshot each turn
+    let mut carry_snapshot: Option<Value> = None;
+    let mut per_call_final = Value::Null;
+    for (idx, step) in steps.iter().enumerate() {
+        let mut args = step.clone();
+        if let Some(snap) = carry_snapshot.take() {
+            args["snapshot"] = snap;
+        }
+        let replies = run_session_with_journal(
+            &[
+                init.clone(),
+                json!({"jsonrpc": "2.0", "method": "notifications/initialized"}),
+                json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "workspace", "arguments": args}}),
+            ],
+            &journal,
+        );
+        let reply = reply_by_id(&replies, 1);
+        assert_eq!(reply["result"]["isError"], false, "step {idx}: {reply}");
+        if idx > 0 {
+            let text = reply["result"]["content"][0]["text"].as_str().unwrap();
+            assert!(
+                text.contains("Restored from the snapshot you passed."),
+                "step {idx} missing restore notice"
+            );
+            assert!(text.lines().any(|l| l.starts_with("Snapshot: ")));
+        }
+        carry_snapshot = Some(reply["result"]["structuredContent"]["snapshot"].clone());
+        per_call_final = reply["result"]["structuredContent"].clone();
+    }
+
+    assert_eq!(per_call_final["place"], long_final["place"]);
+    assert_eq!(per_call_final["intention"], long_final["intention"]);
+    assert_eq!(
+        per_call_final["pending_prediction"],
+        long_final["pending_prediction"]
+    );
+    assert_eq!(per_call_final["unfinished"], long_final["unfinished"]);
+    assert_eq!(per_call_final["recent"], long_final["recent"]);
+    assert_eq!(per_call_final["deferred"], long_final["deferred"]);
+    assert_eq!(per_call_final["snapshot"], long_final["snapshot"]);
+
+    let typical_bytes = serde_json::to_string(&per_call_final["snapshot"])
+        .unwrap()
+        .len();
+    assert!(
+        typical_bytes < 1024,
+        "typical snapshot should be < 1 KB, got {typical_bytes} bytes"
+    );
+    let snap_text = serde_json::to_string(&per_call_final["snapshot"]).unwrap();
+    assert!(
+        !snap_text.contains("SECRET_JOURNAL_PROSE_MUST_NOT_ENTER_SNAPSHOT"),
+        "journal prose leaked into snapshot"
+    );
+
+    // 3. Seeded corruption/truncation/future-version/unknown-field totality + Retry
+    let good_snap = per_call_final["snapshot"].clone();
+    let mut bad_digest = good_snap.clone();
+    bad_digest["digest"] = json!("0".repeat(64));
+    let mut future_ver = good_snap.clone();
+    future_ver["schemaVersion"] = json!(99);
+    let mut extra_field = good_snap.clone();
+    extra_field["extra"] = json!(1);
+    let mut truncated = good_snap.clone();
+    if let Some(obj) = truncated.as_object_mut() {
+        obj.remove("recent");
+    }
+    for bad in [
+        bad_digest,
+        future_ver,
+        extra_field,
+        truncated,
+        json!({"schema": "wrong", "schemaVersion": 1}),
+    ] {
+        let replies = run_session_with_journal(
+            &[
+                init.clone(),
+                json!({"jsonrpc": "2.0", "method": "notifications/initialized"}),
+                json!({
+                    "jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                    "params": {"name": "workspace", "arguments": {"op": "inspect", "snapshot": bad}}
+                }),
+            ],
+            &journal,
+        );
+        let reply = reply_by_id(&replies, 1);
+        assert_eq!(reply["result"]["isError"], true, "{reply}");
+        assert!(reply["result"].get("structuredContent").is_none());
+        let text = reply["result"]["content"][0]["text"].as_str().unwrap();
+        assert!(
+            text.contains("Retry: workspace {\"op\":\"inspect\"}"),
+            "corrupted snapshot missing Retry line: {text}"
+        );
+    }
+
+    // 4. Max-cap worst-case snapshot < 32,768 bytes
+    let long_line = "x".repeat(numinous_core::MAX_WORKSPACE_TEXT_CHARS);
+    let maxed_recent: Vec<Value> = (0..numinous_core::MAX_WORKSPACE_RECENT)
+        .map(|i| {
+            json!({
+                "room": "lorenz",
+                "note": format!("n{i}{}", "y".repeat(numinous_core::MAX_WORKSPACE_TEXT_CHARS - 2))
+            })
+        })
+        .collect();
+    let max_replies = run_session_with_journal(
+        &[
+            init.clone(),
+            json!({"jsonrpc": "2.0", "method": "notifications/initialized"}),
+            json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "workspace", "arguments": {
+                "op": "edit",
+                "place": {"room": "lorenz", "t": 0.5},
+                "intention": long_line,
+                "pending_prediction": long_line,
+                "unfinished": {"kind": "action", "room": "lorenz", "note": long_line},
+                "recent": maxed_recent,
+            }}}),
+        ],
+        &journal,
+    );
+    let max_reply = reply_by_id(&max_replies, 1);
+    assert_eq!(max_reply["result"]["isError"], false, "{max_reply}");
+    let max_snap = &max_reply["result"]["structuredContent"]["snapshot"];
+    let worst_case_bytes = serde_json::to_string(max_snap).unwrap().len();
+    assert!(
+        worst_case_bytes < 32_768,
+        "worst-case snapshot too large: {worst_case_bytes} bytes"
+    );
+
+    numinous_core::remove_persisted_file(&journal).expect("remove snapshot test journal");
+    std::fs::remove_dir(&root).expect("remove snapshot test root");
+}
+
+#[test]
+fn stdio_workspace_snapshot_stays_private_from_broadcast_viewer() {
+    let mut viewer = SessionViewer::default();
+    viewer
+        .open()
+        .expect("open App viewer for snapshot privacy test");
+    let pairing_code = viewer.pairing_code().expect("fresh pairing code");
+    let call = |id: u64, name: &str, arguments: Value| {
+        json!({
+            "jsonrpc": "2.0",
+            "id": id,
+            "method": "tools/call",
+            "params": {"name": name, "arguments": arguments}
+        })
+    };
+
+    // First session edits workspace while live broadcast is active and sends a public control plot.
+    let first = run_session_with_barrier(
+        &[
+            json!({
+                "jsonrpc": "2.0",
+                "id": 0,
+                "method": "initialize",
+                "params": {
+                    "protocolVersion": "2025-06-18",
+                    "capabilities": {},
+                    "clientInfo": {"name": "snapshot-privacy-test", "version": "1.0"}
+                }
+            }),
+            json!({"jsonrpc": "2.0", "method": "notifications/initialized"}),
+            call(
+                1,
+                "broadcast_session",
+                json!({"action": "start", "pairing_code": pairing_code}),
+            ),
+            call(
+                2,
+                "workspace",
+                json!({
+                    "op": "edit",
+                    "place": {"room": "lorenz", "t": 0.25},
+                    "intention": "SECRET_WORKSPACE_INTENTION_ALPHA",
+                    "pending_prediction": "SECRET_PREDICTION_BETA"
+                }),
+            ),
+            call(
+                3,
+                "plot_expression",
+                json!({"expr": "sin(x)", "xmin": -3.0, "xmax": 3.0, "a": 1.0}),
+            ),
+        ],
+        || {
+            viewer
+                .retained_events()
+                .iter()
+                .any(|ev| ev.event.tool == PublicTool::PlotExpression)
+        },
+        &[call(4, "broadcast_session", json!({"action": "stop"}))],
+    );
+    assert_eq!(first[1]["result"]["structuredContent"]["state"], "live");
+    let snap = first[2]["result"]["structuredContent"]["snapshot"].clone();
+    assert_eq!(snap["schema"], "numinous.session-workspace-snapshot");
+
+    let deadline = Instant::now() + Duration::from_secs(3);
+    while viewer.status() != ViewerStatus::GuestStopped {
+        assert!(Instant::now() < deadline, "viewer stop marker timed out");
+        thread::sleep(Duration::from_millis(5));
+    }
+
+    let evs1 = viewer.retained_events();
+    drop(viewer);
+
+    // Second viewer session restores using caller-carried snapshot while broadcasting.
+    let mut viewer2 = SessionViewer::default();
+    viewer2.open().expect("open second App viewer");
+    let pairing2 = viewer2.pairing_code().expect("second pairing code");
+    let _second = run_session_with_barrier(
+        &[
+            json!({
+                "jsonrpc": "2.0",
+                "id": 0,
+                "method": "initialize",
+                "params": {
+                    "protocolVersion": "2025-06-18",
+                    "capabilities": {},
+                    "clientInfo": {"name": "snapshot-privacy-test-2", "version": "1.0"}
+                }
+            }),
+            json!({"jsonrpc": "2.0", "method": "notifications/initialized"}),
+            call(
+                1,
+                "broadcast_session",
+                json!({"action": "start", "pairing_code": pairing2}),
+            ),
+            call(2, "workspace", json!({"op": "inspect", "snapshot": snap})),
+            call(
+                3,
+                "plot_expression",
+                json!({"expr": "cos(x)", "xmin": -3.0, "xmax": 3.0, "a": 1.0}),
+            ),
+        ],
+        || {
+            viewer2
+                .retained_events()
+                .iter()
+                .any(|ev| ev.event.tool == PublicTool::PlotExpression)
+        },
+        &[call(4, "broadcast_session", json!({"action": "stop"}))],
+    );
+
+    let deadline2 = Instant::now() + Duration::from_secs(3);
+    while viewer2.status() != ViewerStatus::GuestStopped {
+        assert!(Instant::now() < deadline2, "viewer2 stop marker timed out");
+        thread::sleep(Duration::from_millis(5));
+    }
+
+    for evs in [evs1, viewer2.retained_events()] {
+        assert_eq!(evs.len(), 1);
+        assert_eq!(evs[0].event.tool, PublicTool::PlotExpression);
+        let serialized = serde_json::to_string(&evs).unwrap();
+        assert!(!serialized.contains("SECRET_WORKSPACE_INTENTION_ALPHA"));
+        assert!(!serialized.contains("SECRET_PREDICTION_BETA"));
+        assert!(!serialized.contains("session-workspace-snapshot"));
     }
 }

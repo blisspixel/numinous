@@ -62,8 +62,8 @@ fn draw(canvas: &mut dyn Surface, a: f64, b: f64) {
     let mut pts = Vec::with_capacity(ITERS);
     let b = if b.abs() < 0.05 { b.signum() * 0.05 } else { b };
     for _ in 0..40 {
-        let nx = (x * y / b).sin() * y + (a * x - y).cos();
-        let ny = x + y.sin() / b;
+        let nx = crate::fmath::sin(x * y / b) * y + crate::fmath::cos(a * x - y);
+        let ny = x + crate::fmath::sin(y) / b;
         if !nx.is_finite() || !ny.is_finite() {
             break;
         }
@@ -71,8 +71,8 @@ fn draw(canvas: &mut dyn Surface, a: f64, b: f64) {
         y = ny;
     }
     for _ in 0..ITERS {
-        let nx = (x * y / b).sin() * y + (a * x - y).cos();
-        let ny = x + y.sin() / b;
+        let nx = crate::fmath::sin(x * y / b) * y + crate::fmath::cos(a * x - y);
+        let ny = x + crate::fmath::sin(y) / b;
         if !nx.is_finite() || !ny.is_finite() || nx.abs() > 50.0 || ny.abs() > 50.0 {
             break;
         }
@@ -88,8 +88,8 @@ fn draw(canvas: &mut dyn Surface, a: f64, b: f64) {
         // Keep a soft oval if the orbit fails so the plate is never empty.
         for i in 0..180 {
             let th = i as f64 / 179.0 * std::f64::consts::TAU;
-            let px = (0.5 + 0.32 * th.cos()) * width.saturating_sub(1) as f64;
-            let py = (0.5 + 0.22 * th.sin()) * height.saturating_sub(1) as f64;
+            let px = (0.5 + 0.32 * crate::fmath::cos(th)) * width.saturating_sub(1) as f64;
+            let py = (0.5 + 0.22 * crate::fmath::sin(th)) * height.saturating_sub(1) as f64;
             canvas.plot(px.round() as i32, py.round() as i32, '*');
         }
         return;
@@ -180,8 +180,8 @@ impl Room for Bedhead {
         let mut max_y = y;
         let bb = if b.abs() < 0.05 { b.signum() * 0.05 } else { b };
         for _ in 0..600 {
-            let nx = (x * y / bb).sin() * y + (a * x - y).cos();
-            let ny = x + y.sin() / bb;
+            let nx = crate::fmath::sin(x * y / bb) * y + crate::fmath::cos(a * x - y);
+            let ny = x + crate::fmath::sin(y) / bb;
             if !nx.is_finite() || !ny.is_finite() {
                 break;
             }

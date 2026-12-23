@@ -62,14 +62,14 @@ fn draw(canvas: &mut dyn Surface, b: f64, unfurl: f64, seed: u64) {
     for i in 0..=steps {
         let u = i as f64 / steps as f64;
         let th = spin + u * turns * 2.0 * std::f64::consts::PI;
-        let r = a0 * (b * (u * turns * 2.0 * std::f64::consts::PI)).exp();
+        let r = a0 * crate::fmath::exp(b * (u * turns * 2.0 * std::f64::consts::PI));
         let max_r = (width.min(height) as f64) * 0.48;
         if r > max_r {
             prev = None;
             continue;
         }
-        let px = (cx + r * th.cos()).round() as i32;
-        let py = (cy - r * th.sin() * 0.9).round() as i32;
+        let px = (cx + r * crate::fmath::cos(th)).round() as i32;
+        let py = (cy - r * crate::fmath::sin(th) * 0.9).round() as i32;
         if let Some((ox, oy)) = prev {
             canvas.line(ox, oy, px, py, '#');
             canvas.line(ox, oy + 1, px, py + 1, '*');
@@ -158,8 +158,8 @@ impl Room for LogSpiral {
         }
         let b = growth(t, hands.last().copied(), self.seed).clamp(0.06, 0.35);
         // r = a0 e^{b theta}; equiangular pitch satisfies tan(phi) = 1/b.
-        let phi = (1.0 / b).atan().to_degrees();
-        let grow_turn = (b * std::f64::consts::TAU).exp();
+        let phi = crate::fmath::atan(1.0 / b).to_degrees();
+        let grow_turn = crate::fmath::exp(b * std::f64::consts::TAU);
         Some(format!("b={b:.2}  phi={phi:.0}deg  x{grow_turn:.2}/turn"))
     }
 

@@ -127,7 +127,7 @@ impl Room for SierpinskiTri {
         }
         let d = depth(t, hands.last().copied());
         let cells = 3u64.saturating_pow(d as u32);
-        let dim = 3.0_f64.ln() / 2.0_f64.ln();
+        let dim = crate::fmath::ln(3.0_f64) / crate::fmath::ln(2.0_f64);
         Some(format!("d={d}  cells={cells}  dim={dim:.2}"))
     }
 

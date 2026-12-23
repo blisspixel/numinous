@@ -54,7 +54,7 @@ fn draw(canvas: &mut dyn Surface, k: f64, seed: u64) {
         let mut theta = (o as f64 + 0.5) / ORBITS as f64 + base * 0.1;
         let mut p = -0.5 + o as f64 / ORBITS as f64 + base * 0.05;
         for step in 0..STEPS {
-            p = (p + (k / two_pi) * (two_pi * theta).sin()).rem_euclid(1.0);
+            p = (p + (k / two_pi) * crate::fmath::sin(two_pi * theta)).rem_euclid(1.0);
             // Keep p in [-0.5,0.5] for display via shift.
             let p_disp = if p > 0.5 { p - 1.0 } else { p };
             theta = (theta + p).rem_euclid(1.0);
@@ -144,7 +144,7 @@ impl Room for StandardMap {
         let mut steps = 0u32;
         let mut prev_p = p;
         for _ in 0..400 {
-            p = (p + (k / two_pi) * (two_pi * theta).sin()).rem_euclid(1.0);
+            p = (p + (k / two_pi) * crate::fmath::sin(two_pi * theta)).rem_euclid(1.0);
             theta = (theta + p).rem_euclid(1.0);
             if !theta.is_finite() || !p.is_finite() {
                 break;

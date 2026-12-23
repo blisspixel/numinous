@@ -55,10 +55,10 @@ fn lambert_w0(x: f64) -> f64 {
     } else if x < 2.0 {
         x * 0.5
     } else {
-        x.ln() - x.ln().ln().max(0.0)
+        crate::fmath::ln(x) - crate::fmath::ln(crate::fmath::ln(x)).max(0.0)
     };
     for _ in 0..20 {
-        let ew = w.exp();
+        let ew = crate::fmath::exp(w);
         let f = w * ew - x;
         let fp = ew * (w + 1.0);
         if fp.abs() < 1e-14 {
@@ -86,7 +86,7 @@ fn draw(canvas: &mut dyn Surface, m: f64, seed: u64) {
     let mut prev: Option<(i32, i32)> = None;
     for col in 0..width {
         let w = -3.0 + 4.0 * (col as f64) / width.saturating_sub(1).max(1) as f64;
-        let x = w * w.exp();
+        let x = w * crate::fmath::exp(w);
         if x < x0 || x > x1 || !x.is_finite() {
             prev = None;
             continue;

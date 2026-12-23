@@ -1672,7 +1672,16 @@ fn parse_studio_replay(
     let expected_result = format!(
         "y = {source}    x in [{xmin:.3}, {xmax:.3}]    y in [{expected_ymin:.3}, {expected_ymax:.3}]\nDiscovery: {discovery}\n\n{plot}"
     );
-    if result_text != expected_result {
+    let expected_next_args = serde_json::json!({
+        "a": parameter,
+        "expr": source,
+        "xmax": xmax,
+        "xmin": xmin,
+    });
+    let expected_with_next = serde_json::to_string(&expected_next_args)
+        .ok()
+        .map(|encoded| format!("{expected_result}\n\nNext: save_creation {encoded}"));
+    if result_text != expected_result && expected_with_next.as_deref() != Some(result_text) {
         return None;
     }
     // Prefer structured discovery when present; require exact agreement with the curve.

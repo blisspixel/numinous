@@ -59,8 +59,8 @@ fn draw(canvas: &mut dyn Surface, c: f64, seed: u64) {
         let mut prev: Option<(i32, i32)> = None;
         for i in 0..=v_steps {
             let v = (i as f64 / v_steps as f64 - 0.5) * turns * 2.0 * std::f64::consts::PI;
-            let x = u * v.cos();
-            let y = u * v.sin();
+            let x = u * crate::fmath::cos(v);
+            let y = u * crate::fmath::sin(v);
             let z = c * v / std::f64::consts::PI;
             // Simple oblique projection.
             let px = (cx + (x + 0.35 * y) * scale).round() as i32;
@@ -76,10 +76,10 @@ fn draw(canvas: &mut dyn Surface, c: f64, seed: u64) {
     for k in 0..8 {
         let v = (k as f64 / 7.0 - 0.5) * turns * 2.0 * std::f64::consts::PI;
         let z = c * v / std::f64::consts::PI;
-        let x0 = -0.7 * v.cos();
-        let y0 = -0.7 * v.sin();
-        let x1 = 0.7 * v.cos();
-        let y1 = 0.7 * v.sin();
+        let x0 = -0.7 * crate::fmath::cos(v);
+        let y0 = -0.7 * crate::fmath::sin(v);
+        let x1 = 0.7 * crate::fmath::cos(v);
+        let y1 = 0.7 * crate::fmath::sin(v);
         let p0x = (cx + (x0 + 0.35 * y0) * scale).round() as i32;
         let p0y = (cy - z * scale * 0.55).round() as i32;
         let p1x = (cx + (x1 + 0.35 * y1) * scale).round() as i32;

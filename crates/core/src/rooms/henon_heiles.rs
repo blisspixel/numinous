@@ -223,7 +223,7 @@ mod tests {
     // Evaluate the declared Hamiltonian independently of the force and the
     // constant used to initialize the momentum.
     fn hamiltonian([x, y, px, py]: State) -> f64 {
-        (px * px + py * py + x * x + y * y) / 2.0 + x * x * y - y.powi(3) / 3.0
+        (px * px + py * py + x * x + y * y) / 2.0 + x * x * y - crate::fmath::powi(y, 3) / 3.0
     }
 
     fn evolved(e: f64, duration: f64, steps: usize) -> State {

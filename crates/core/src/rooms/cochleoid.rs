@@ -58,10 +58,10 @@ fn draw(canvas: &mut dyn Surface, a: f64, show: f64, seed: u64) {
     // Ghost full shell.
     for i in 1..=steps {
         let th = 0.1 + 7.5 * std::f64::consts::PI * (i as f64 / steps as f64);
-        let r = a * th.sin() / th;
+        let r = a * crate::fmath::sin(th) / th;
         let ang = th + rot;
-        let px = (cx + r * ang.cos()).round() as i32;
-        let py = (cy - r * ang.sin() * 0.75).round() as i32;
+        let px = (cx + r * crate::fmath::cos(ang)).round() as i32;
+        let py = (cy - r * crate::fmath::sin(ang) * 0.75).round() as i32;
         if let Some((ox, oy)) = prev {
             canvas.line(ox, oy, px, py, '.');
         }
@@ -71,10 +71,10 @@ fn draw(canvas: &mut dyn Surface, a: f64, show: f64, seed: u64) {
     prev = None;
     for i in 1..=drawn {
         let th = 0.1 + 7.5 * std::f64::consts::PI * (i as f64 / steps as f64);
-        let r = a * th.sin() / th;
+        let r = a * crate::fmath::sin(th) / th;
         let ang = th + rot;
-        let px = (cx + r * ang.cos()).round() as i32;
-        let py = (cy - r * ang.sin() * 0.75).round() as i32;
+        let px = (cx + r * crate::fmath::cos(ang)).round() as i32;
+        let py = (cy - r * crate::fmath::sin(ang) * 0.75).round() as i32;
         if let Some((ox, oy)) = prev {
             canvas.line(ox, oy, px, py, '#');
             canvas.line(ox, oy + 1, px, py + 1, '*');

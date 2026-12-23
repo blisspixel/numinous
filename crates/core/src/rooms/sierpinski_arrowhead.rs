@@ -79,8 +79,8 @@ fn path(n: usize, seed: u64) -> Vec<(f64, f64)> {
             Sym::R => dir = (dir - 1).rem_euclid(6),
             Sym::A | Sym::B => {
                 let a = dir as f64 * std::f64::consts::FRAC_PI_3;
-                x += a.cos();
-                y += a.sin();
+                x += crate::fmath::cos(a);
+                y += crate::fmath::sin(a);
                 pts.push((x, y));
             }
         }
@@ -186,7 +186,7 @@ impl Room for SierpinskiArrowhead {
         let n = path(o, self.seed).len();
         // Arrowhead / Sierpinski: dim log2(3) ~ 1.585; 3^o segments.
         let segs = 3u64.saturating_pow(o as u32);
-        let dim = 3.0_f64.ln() / 2.0_f64.ln();
+        let dim = crate::fmath::ln(3.0_f64) / crate::fmath::ln(2.0_f64);
         Some(format!("o={o}  pts={n}  3^{o}={segs}  d={dim:.2}"))
     }
 

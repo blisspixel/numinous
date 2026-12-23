@@ -66,7 +66,7 @@ fn orbit(a: f64, b: f64) -> Vec<(f64, f64)> {
     for _ in 0..40 {
         let r2 = x * x + y * y;
         let phase = c - d / (1.0 + r2);
-        let (st, ct) = phase.sin_cos();
+        let (st, ct) = crate::fmath::sin_cos(phase);
         let nx = a + b * (x * ct - y * st);
         let ny = b * (x * st + y * ct);
         if !nx.is_finite() || !ny.is_finite() {
@@ -79,7 +79,7 @@ fn orbit(a: f64, b: f64) -> Vec<(f64, f64)> {
     for _ in 0..ITERS {
         let r2 = x * x + y * y;
         let phase = c - d / (1.0 + r2);
-        let (st, ct) = phase.sin_cos();
+        let (st, ct) = crate::fmath::sin_cos(phase);
         let nx = a + b * (x * ct - y * st);
         let ny = b * (x * st + y * ct);
         if !nx.is_finite() || !ny.is_finite() {
@@ -177,7 +177,7 @@ impl Room for Ikeda {
         for _ in 0..40 {
             let r2 = x * x + y * y;
             let phase = c - d / (1.0 + r2);
-            let (st, ct) = phase.sin_cos();
+            let (st, ct) = crate::fmath::sin_cos(phase);
             let nx = a + b * (x * ct - y * st);
             let ny = b * (x * st + y * ct);
             x = nx;
@@ -193,7 +193,7 @@ impl Room for Ikeda {
         for _ in 0..400 {
             let r2 = x * x + y * y;
             let phase = c - d / (1.0 + r2);
-            let (st, ct) = phase.sin_cos();
+            let (st, ct) = crate::fmath::sin_cos(phase);
             let nx = a + b * (x * ct - y * st);
             let ny = b * (x * st + y * ct);
             if !nx.is_finite() || !ny.is_finite() || nx.abs() > 50.0 || ny.abs() > 50.0 {

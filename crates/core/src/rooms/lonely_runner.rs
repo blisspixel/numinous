@@ -109,7 +109,7 @@ fn select_state(t: f64, hand: Option<(f64, f64)>, seed: u64) -> (f64, usize) {
         (x, prof)
     } else {
         // Smooth reversible sweep across t so wrap at t=1 -> 0 introduces zero jump.
-        let smooth = 0.5 * (1.0 - (TAU * phase_unit(t)).cos()) * 0.42;
+        let smooth = 0.5 * (1.0 - crate::fmath::cos(TAU * phase_unit(t))) * 0.42;
         let prof = ((seed % 7) as usize + 4) % 7;
         (smooth, prof)
     }
@@ -134,8 +134,8 @@ fn draw(canvas: &mut dyn Surface, time: f64, profile_idx: usize) -> (usize, f64,
     // Draw circular track and lonely threshold bounds [-1/n, +1/n].
     for i in 0..72 {
         let a = TAU * (i as f64 / 72.0) - std::f64::consts::FRAC_PI_2;
-        let x = (cx + rad * aspect * a.cos()).round() as i32;
-        let y = (cy + rad * a.sin()).round() as i32;
+        let x = (cx + rad * aspect * crate::fmath::cos(a)).round() as i32;
+        let y = (cy + rad * crate::fmath::sin(a)).round() as i32;
         let frac = (i as f64 / 72.0).min(1.0 - i as f64 / 72.0);
         canvas.plot(x, y, if frac < threshold { '.' } else { '-' });
     }
@@ -147,8 +147,8 @@ fn draw(canvas: &mut dyn Surface, time: f64, profile_idx: usize) -> (usize, f64,
     for (idx, &v) in speeds.iter().enumerate() {
         let pos = (time * (v as f64)).rem_euclid(1.0);
         let a = TAU * pos - std::f64::consts::FRAC_PI_2;
-        let rx = (cx + rad * aspect * a.cos()).round() as i32;
-        let ry = (cy + rad * a.sin()).round() as i32;
+        let rx = (cx + rad * aspect * crate::fmath::cos(a)).round() as i32;
+        let ry = (cy + rad * crate::fmath::sin(a)).round() as i32;
         let mark = if pos.min(1.0 - pos) >= threshold - 1e-12 {
             '*'
         } else {

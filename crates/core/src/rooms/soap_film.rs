@@ -50,7 +50,7 @@ fn steiner3(a: (f64, f64), b: (f64, f64), c: (f64, f64)) -> (f64, f64) {
         let mut num_y = 0.0;
         let mut den = 0.0;
         for q in pts {
-            let d = (p.0 - q.0).hypot(p.1 - q.1).max(1e-6);
+            let d = crate::fmath::hypot(p.0 - q.0, p.1 - q.1).max(1e-6);
             num_x += q.0 / d;
             num_y += q.1 / d;
             den += 1.0 / d;
@@ -62,7 +62,7 @@ fn steiner3(a: (f64, f64), b: (f64, f64), c: (f64, f64)) -> (f64, f64) {
 
 fn total_len(pins: &[(f64, f64)], steiner: (f64, f64)) -> f64 {
     pins.iter()
-        .map(|p| (p.0 - steiner.0).hypot(p.1 - steiner.1))
+        .map(|p| crate::fmath::hypot(p.0 - steiner.0, p.1 - steiner.1))
         .sum()
 }
 
@@ -86,7 +86,7 @@ fn mst_len(pins: &[(f64, f64)]) -> f64 {
                 if in_tree[j] {
                     continue;
                 }
-                let d = (pins[i].0 - pins[j].0).hypot(pins[i].1 - pins[j].1);
+                let d = crate::fmath::hypot(pins[i].0 - pins[j].0, pins[i].1 - pins[j].1);
                 if d < best {
                     best = d;
                     best_j = j;
@@ -181,7 +181,7 @@ impl Room for SoapFilm {
             let mut best = 0usize;
             let mut best_d = f64::MAX;
             for (i, q) in pins.iter().enumerate() {
-                let d = (q.0 - p.0).hypot(q.1 - p.1);
+                let d = crate::fmath::hypot(q.0 - p.0, q.1 - p.1);
                 if d < best_d {
                     best_d = d;
                     best = i;
@@ -204,7 +204,7 @@ impl Room for SoapFilm {
             let mut best = 0usize;
             let mut best_d = f64::MAX;
             for (i, q) in pins.iter().enumerate() {
-                let d = (q.0 - p.0).hypot(q.1 - p.1);
+                let d = crate::fmath::hypot(q.0 - p.0, q.1 - p.1);
                 if d < best_d {
                     best_d = d;
                     best = i;

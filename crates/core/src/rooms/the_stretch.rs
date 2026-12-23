@@ -38,8 +38,8 @@ fn nearest(gs: &[(f64, f64)], p: (f64, f64)) -> usize {
     gs.iter()
         .enumerate()
         .min_by(|(_, a), (_, b)| {
-            let da = (a.0 - p.0).hypot(a.1 - p.1);
-            let db = (b.0 - p.0).hypot(b.1 - p.1);
+            let da = crate::fmath::hypot(a.0 - p.0, a.1 - p.1);
+            let db = crate::fmath::hypot(b.0 - p.0, b.1 - p.1);
             da.total_cmp(&db)
         })
         .map(|(i, _)| i)
@@ -65,7 +65,7 @@ fn draw(canvas: &mut dyn Surface, gs: &[(f64, f64)], center: usize, h0: f64) {
             }
             continue;
         }
-        let d = (x - cx).hypot(y - cy);
+        let d = crate::fmath::hypot(x - cx, y - cy);
         let z = h0 * d;
         let ch = if z > 0.45 {
             '.'
@@ -179,7 +179,7 @@ impl Room for TheStretch {
             if i == c {
                 continue;
             }
-            max_z = max_z.max(h0 * (x - cx).hypot(y - cy));
+            max_z = max_z.max(h0 * crate::fmath::hypot(x - cx, y - cy));
         }
         Some(format!("HERE g{c}  H0={h0:.2}  zmax={max_z:.2}"))
     }

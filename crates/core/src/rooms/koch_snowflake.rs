@@ -151,8 +151,8 @@ impl Room for KochSnowflake {
         let o = order(t, hands.last().copied());
         let n = snowflake(o).len();
         // Perimeter grows as (4/3)^o relative to order 0.
-        let perim_mult = (4.0_f64 / 3.0).powi(o as i32);
-        let dim = 4.0_f64.ln() / 3.0_f64.ln();
+        let perim_mult = crate::fmath::powi(4.0_f64 / 3.0, o as i32);
+        let dim = crate::fmath::ln(4.0_f64) / crate::fmath::ln(3.0_f64);
         Some(format!("o={o}  pts={n}  P*={perim_mult:.1}  d={dim:.2}"))
     }
 

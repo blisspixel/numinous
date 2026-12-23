@@ -57,11 +57,22 @@ const GROUPS: &[(&str, &[&str])] = &[
             "gallery",
             "contact-sheet",
             "route-lab",
+            "patch",
+            "score",
         ],
     ),
     (
         "Study",
-        &["study", "oracles", "sims", "sim", "jokes", "access"],
+        &[
+            "study",
+            "oracles",
+            "matrix",
+            "conjecture",
+            "sims",
+            "sim",
+            "jokes",
+            "access",
+        ],
     ),
     (
         "Your journey",
