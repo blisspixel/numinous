@@ -43,6 +43,12 @@ missing_docs = "warn"
 all = { level = "warn", priority = -1 }
 # Hardening target: promote clippy::pedantic to warn once the codebase is clean under it. See docs/ENGINEERING.md.
 
+# Pure-Rust libm replaces system C libm (-O3) for cross-OS determinism (#559).
+# Compile it optimized in dev/test builds so unoptimized test suites do not pay
+# software-transcendental debug overhead while preserving bit-exact IEEE-754 results.
+[profile.dev.package.libm]
+opt-level = 3
+
 # Release profile: documented, tuned for the shipped binary.
 [profile.release]
 opt-level = 3

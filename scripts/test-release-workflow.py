@@ -325,11 +325,10 @@ class ReleaseWorkflowTests(unittest.TestCase):
     def test_every_runner_job_has_a_deliberate_timeout(self) -> None:
         expected = {
             CI_WORKFLOW_PATH: {
-                # Uninstrumented tests plus the gates after them outlive 30
-                # minutes on a slow runner. The alpha.25 pull request used
-                # 29 minutes. The next run cancelled during the last MCP
-                # listen projection, after the core tests had passed.
-                "quality": 45,
+                # Uninstrumented tests plus the gates after them outlive 45
+                # minutes on Ubuntu once pure-Rust libm and Wave 4/5 suites ran;
+                # align with coverage at 60 minutes.
+                "quality": 60,
                 "gpu-field": 15,
                 "ubuntu-26": 20,
                 "house-style": 10,
@@ -343,10 +342,9 @@ class ReleaseWorkflowTests(unittest.TestCase):
                 # interaction test when that job clock fired. Nightly
                 # allows 60 minutes for the same measurements.
                 "coverage": 60,
-                # macOS and Windows builds finish near 30 minutes. The next
-                # macOS run had passed its tests and was inside the locked
-                # build when that clock fired.
-                "build": 45,
+                # Alpha.28 Windows finished in 43m51s while Ubuntu and macOS
+                # hit the 45-minute clock; match the 60-minute coverage budget.
+                "build": 60,
                 "main-ci": 5,
             },
             PACKAGE_WORKFLOW_PATH: {
