@@ -478,10 +478,15 @@ git config core.hooksPath scripts/hooks
 
 `scripts/hooks/pre-commit` then blocks any commit that would fail the fast gate.
 It runs the house-style guard on every commit (instant, and it applies to docs
-as much as code), and the cargo gate (fmt, Clippy and rustdoc with warnings
-denied, plus doctests and the full test suite) only when the commit touches
-Rust, `Cargo.*`, or a shader, so a docs-only commit stays fast. Changes to the
-0.4 study runner, collector, fixture bank, encounter specification, MCP
+as much as code), and runs workspace `fmt`, Clippy, rustdoc with warnings
+denied, and doctests whenever the commit touches Rust, `Cargo.*`, or a shader,
+so a docs-only commit stays fast. To keep local commits proportional without
+dropping edge-dependent coverage, its `cargo test` step scopes to the staged
+crates and their workspace dependents (including `--all-features` tests when
+`numinous-gpu` or `numinous-app` is affected), while running the full workspace
+test suite whenever `crates/core/`, root configuration, `assets/`, or `data/`
+changes (and always in `scripts/check.*`, `scripts/verify.*`, and CI). Changes
+to the 0.4 study runner, collector, fixture bank, encounter specification, MCP
 mediator, or their test files run the focused Python regressions. The installed
 release packaging, installed engagement, physical input session, tag
 provenance workflow regressions, nightly workflow policy, and
