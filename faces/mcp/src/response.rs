@@ -4,6 +4,77 @@ use serde_json::{Value, json};
 
 use super::{room_door, show, workspace::compact_workspace_summary};
 
+/// Extract every followable `{"tool": ..., "arguments": ...}` object in
+/// deterministic order and append verbatim `Next: <tool> <json>` lines that
+/// are not already present in `text` (`#556`).
+pub(super) fn append_next_call_lines(text: &str, structured: &Value) -> String {
+    let mut calls: Vec<(String, String)> = Vec::new();
+    let mut push_next = |candidate: &Value| {
+        if let Some(tool) = candidate.get("tool").and_then(Value::as_str)
+            && let Some(args) = candidate.get("arguments").filter(|a| a.is_object())
+            && let Ok(encoded) = serde_json::to_string(args)
+        {
+            let line = format!("Next: {tool} {encoded}");
+            if !calls.iter().any(|(_, existing)| existing == &line) {
+                calls.push((tool.to_string(), line));
+            }
+        }
+    };
+
+    if let Some(next) = structured.get("next") {
+        push_next(next);
+    }
+    if let Some(doors) = structured
+        .get("threshold")
+        .and_then(|t| t.get("doors"))
+        .and_then(Value::as_array)
+    {
+        for door in doors {
+            if let Some(next) = door.get("next") {
+                push_next(next);
+            }
+        }
+    }
+    if let Some(next) = structured.get("preview").and_then(|p| p.get("next")) {
+        push_next(next);
+    }
+    if let Some(next) = structured.get("journalCue").and_then(|j| j.get("next")) {
+        push_next(next);
+    }
+    if let Some(next) = structured.get("creation").and_then(|c| c.get("next")) {
+        push_next(next);
+    }
+    if let Some(experiments) = structured.get("experiments").and_then(Value::as_array) {
+        for exp in experiments {
+            if let Some(next) = exp.get("next") {
+                push_next(next);
+            }
+        }
+    }
+    if let Some(cnext) = structured.get("construction").and_then(|c| c.get("next")) {
+        if let Some(arr) = cnext.as_array() {
+            for item in arr {
+                push_next(item);
+            }
+        } else {
+            push_next(cnext);
+        }
+    }
+
+    let missing: Vec<String> = calls
+        .into_iter()
+        .map(|(_, line)| line)
+        .filter(|line| !text.lines().any(|existing| existing == line))
+        .collect();
+    if missing.is_empty() {
+        text.to_string()
+    } else if text.is_empty() {
+        missing.join("\n")
+    } else {
+        format!("{text}\n\n{}", missing.join("\n"))
+    }
+}
+
 /// Compact mode removes only prose that duplicates a complete typed result.
 /// Guiding errors and text-only tools stay untouched because their text is the
 /// result, not presentation overhead.
@@ -22,6 +93,7 @@ pub(super) fn apply_response_mode(
     let Some(summary) = compact_result_summary(name, &result["structuredContent"]) else {
         return result;
     };
+    let summary = append_next_call_lines(&summary, &result["structuredContent"]);
     let Some(current_text) = result
         .get("content")
         .and_then(Value::as_array)

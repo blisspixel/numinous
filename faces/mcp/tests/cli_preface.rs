@@ -108,3 +108,40 @@ fn closed_stdin_without_arguments_stays_quiet() {
     assert!(output.stdout.is_empty());
     assert!(output.stderr.is_empty());
 }
+
+#[test]
+fn profile_flags_validate_before_reading_stdin() {
+    for valid in [
+        &["--profile", "full"][..],
+        &["--profile", "first-contact"][..],
+        &["--profile=first-contact"][..],
+    ] {
+        let output = Command::new(env!("CARGO_BIN_EXE_numinous-mcp"))
+            .args(valid)
+            .stdin(Stdio::null())
+            .output()
+            .expect("spawn");
+        assert!(
+            output.status.success(),
+            "{valid:?}: {:?}",
+            output.status.code()
+        );
+        assert!(output.stdout.is_empty());
+        assert!(output.stderr.is_empty());
+    }
+
+    for (invalid, expected_arg) in [
+        (&["--profile", "bogus"][..], "--profile bogus"),
+        (&["--profile=bogus"][..], "--profile=bogus"),
+        (&["--profile"][..], "--profile"),
+    ] {
+        let (code, stdout, stderr) = run(invalid);
+        assert_eq!(code, Some(2), "{invalid:?}");
+        assert!(stdout.is_empty(), "{stdout}");
+        let lines: Vec<_> = stderr.lines().collect();
+        assert_eq!(
+            lines,
+            [format!("numinous-mcp: unknown argument '{expected_arg}'")]
+        );
+    }
+}

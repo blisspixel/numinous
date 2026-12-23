@@ -316,10 +316,12 @@ pub use secret::{akousma, behind_the_veil, deep_akousma};
 pub use session::{
     DeferredWorkspace, MAX_WORKSPACE_REASON_CHARS, MAX_WORKSPACE_RECENT, MAX_WORKSPACE_RETRIEVED,
     MAX_WORKSPACE_TEXT_CHARS, MAX_WORKSPACE_TITLE_CHARS, SESSION_WORKSPACE_SCHEMA,
-    SESSION_WORKSPACE_SCHEMA_VERSION, SessionWorkspace, WorkspaceClear, WorkspaceError,
-    WorkspaceField, WorkspaceObservation, WorkspaceObservationDraft, WorkspacePlace,
-    WorkspacePlaceDraft, WorkspaceRetrieval, WorkspaceRetrievalDraft, WorkspaceUnfinished,
-    WorkspaceUnfinishedDraft, WorkspaceUpdate,
+    SESSION_WORKSPACE_SCHEMA_VERSION, SESSION_WORKSPACE_SNAPSHOT_SCHEMA,
+    SESSION_WORKSPACE_SNAPSHOT_VERSION, SessionWorkspace, WorkspaceClear, WorkspaceDeferredDraft,
+    WorkspaceError, WorkspaceField, WorkspaceObservation, WorkspaceObservationDraft,
+    WorkspacePlace, WorkspacePlaceDraft, WorkspaceRetrieval, WorkspaceRetrievalDraft,
+    WorkspaceSnapshot, WorkspaceSnapshotDraft, WorkspaceUnfinished, WorkspaceUnfinishedDraft,
+    WorkspaceUpdate,
 };
 pub use seti::{SetiChannel, SetiScan, build_scan};
 pub use share::{

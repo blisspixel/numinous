@@ -27,30 +27,18 @@ use numinous_broadcast::{
 use numinous_core::{Canvas, room_by_id};
 use serde_json::{Value, json};
 
+#[cfg(test)]
 pub(super) fn describe_room_tool(args: &Value, journey_file: &std::path::Path) -> Value {
-    let mut result = describe_room_tool_for_journey(args, &load_journey(journey_file));
-    let Some(room) = result
-        .get("structuredContent")
-        .and_then(|structured| structured.get("room"))
-        .and_then(Value::as_str)
-        .map(str::to_owned)
-    else {
-        return result;
-    };
-    let Some((cue, cue_text)) = journal::room_cue(&journal_path(), &room) else {
-        return result;
-    };
-    result["structuredContent"]["journalCue"] = cue;
-    if let Some(text) = result
-        .get_mut("content")
-        .and_then(Value::as_array_mut)
-        .and_then(|content| content.first_mut())
-        .and_then(|block| block.get_mut("text"))
-        && let Some(existing) = text.as_str()
-    {
-        *text = Value::String(format!("{existing}\n\n{cue_text}"));
-    }
-    result
+    describe_room_tool_for_profile(args, journey_file, true)
+}
+
+pub(super) fn describe_room_tool_for_profile(
+    args: &Value,
+    journey_file: &std::path::Path,
+    allow_journal_cue: bool,
+) -> Value {
+    let journey = load_journey(journey_file);
+    describe_room_with_cue(args, &journey, allow_journal_cue)
 }
 
 /// Find a room the way the terminal does: the catalog always, and the
@@ -75,6 +63,14 @@ pub(super) fn describe_room_tool_for_journey(
     args: &Value,
     journey: &numinous_core::Journey,
 ) -> Value {
+    describe_room_with_cue(args, journey, false)
+}
+
+fn describe_room_with_cue(
+    args: &Value,
+    journey: &numinous_core::Journey,
+    allow_journal_cue: bool,
+) -> Value {
     let Some(id) = args.get("id").and_then(Value::as_str) else {
         return tool_error("Missing required string argument 'id'.");
     };
@@ -88,7 +84,7 @@ pub(super) fn describe_room_tool_for_journey(
             let flash = numinous_core::flash_limit_line(m.id)
                 .map(|line| format!("{line}\n\n"))
                 .unwrap_or_default();
-            let text = format!(
+            let mut text = format!(
                 "{} ({})\nWing: {}\nAction: {}{goal_line}\n\n{}\n\n{flash}Play this room before asking reveal_room for its explanation.",
                 m.title,
                 m.id,
@@ -111,8 +107,15 @@ pub(super) fn describe_room_tool_for_journey(
             if let Some(line) = numinous_core::flash_limit_line(m.id) {
                 structured["flashLimit"] = Value::String(line);
             }
-            if m.id == "lissajous" {
+            if allow_journal_cue && m.id == "lissajous" {
                 structured["construction"] = returning_home_construction();
+            }
+            if allow_journal_cue
+                && let Some((cue, cue_text)) = journal::room_cue(&journal_path(), m.id)
+            {
+                structured["journalCue"] = cue;
+                text.push_str("\n\n");
+                text.push_str(cue_text);
             }
             tool_structured(&text, structured)
         }

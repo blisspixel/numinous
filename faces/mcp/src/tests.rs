@@ -168,12 +168,32 @@ fn initialize_returns_server_info() {
         .as_str()
         .expect("initialize ships agent instructions");
     assert!(
-        instructions.contains("place_wager")
-            && instructions.contains("number_wager")
-            && instructions.contains("policy_wager")
-            && instructions.contains("die_choice")
-            && instructions.contains("counter_wager"),
-        "instructions teach flagship aha args: {instructions}"
+        instructions.chars().count() <= 4096,
+        "instructions must fit the 4096-character host cut, got {}",
+        instructions.chars().count()
+    );
+    assert!(
+        instructions.contains("aha_summon") && instructions.contains("engineeredAha"),
+        "instructions point to engineered aha mechanics: {instructions}"
+    );
+    let list_tools = super::tools_catalog()["tools"]
+        .as_array()
+        .expect("tools array");
+    let play_room_desc = list_tools
+        .iter()
+        .find(|tool| tool["name"] == "play_room")
+        .and_then(|tool| tool["description"].as_str())
+        .expect("play_room description");
+    assert!(
+        play_room_desc.contains("place_wager")
+            && play_room_desc.contains("number_wager")
+            && play_room_desc.contains("bin_wager")
+            && play_room_desc.contains("ending_wager")
+            && play_room_desc.contains("speed_wager")
+            && play_room_desc.contains("policy_wager")
+            && play_room_desc.contains("die_choice")
+            && play_room_desc.contains("counter_wager"),
+        "play_room teaches flagship aha recipes moved from instructions: {play_room_desc}"
     );
     assert!(
         instructions.contains("describe_room is a safe doorway")
@@ -1993,7 +2013,7 @@ fn declared_tool_schemas_are_enforced_at_runtime() {
         (
             "play_room",
             json!({"id":"lorenz","t":1.0}),
-            "the loop endpoint is 0.0",
+            "0.0 through 0.999",
         ),
         (
             "play_room",
@@ -11501,4 +11521,389 @@ fn opt_in_image_png_is_off_by_default_and_attaches_valid_png_when_requested() {
         show_both["result"]["structuredContent"]["delivery"]["imageContentIndex"],
         2
     );
+}
+
+fn collect_next_calls(structured: &Value) -> Vec<(String, Value)> {
+    let mut out = Vec::new();
+    let mut push = |candidate: &Value| {
+        if let Some(tool) = candidate.get("tool").and_then(Value::as_str)
+            && let Some(args) = candidate.get("arguments").filter(|v| v.is_object())
+        {
+            out.push((tool.to_string(), args.clone()));
+        }
+    };
+    if let Some(next) = structured.get("next") {
+        push(next);
+    }
+    if let Some(doors) = structured
+        .get("threshold")
+        .and_then(|t| t.get("doors"))
+        .and_then(Value::as_array)
+    {
+        for door in doors {
+            if let Some(next) = door.get("next") {
+                push(next);
+            }
+        }
+    }
+    if let Some(next) = structured.get("preview").and_then(|p| p.get("next")) {
+        push(next);
+    }
+    if let Some(next) = structured.get("journalCue").and_then(|j| j.get("next")) {
+        push(next);
+    }
+    if let Some(next) = structured.get("creation").and_then(|c| c.get("next")) {
+        push(next);
+    }
+    if let Some(experiments) = structured.get("experiments").and_then(Value::as_array) {
+        for exp in experiments {
+            if let Some(next) = exp.get("next") {
+                push(next);
+            }
+        }
+    }
+    if let Some(cnext) = structured.get("construction").and_then(|c| c.get("next")) {
+        if let Some(items) = cnext.as_array() {
+            for item in items {
+                push(item);
+            }
+        } else {
+            push(cnext);
+        }
+    }
+    out
+}
+
+#[test]
+fn wave3_instruction_budget_keeps_moved_sentences_reachable() {
+    let init = super::catalog::initialize_result_for(None, super::catalog::ServerProfile::Full);
+    let instructions = init["instructions"].as_str().expect("instructions string");
+    assert!(
+        instructions.chars().count() <= 4096,
+        "full instructions exceed 4096 chars: {}",
+        instructions.chars().count()
+    );
+    for core_route in [
+        "list_rooms",
+        "watch_show",
+        "describe_room",
+        "from_t",
+        "dwell",
+        "receipt",
+        "record_journal",
+        "workspace",
+        "project",
+        "engineeredAha",
+        "reveal_room",
+        "study_room",
+        "multi-round-trip",
+        "broadcast_session",
+    ] {
+        assert!(
+            instructions.contains(core_route),
+            "instructions missing core route '{core_route}'"
+        );
+    }
+    let tools = super::tools_catalog()["tools"]
+        .as_array()
+        .expect("tools array");
+    let desc = |name: &str| -> &str {
+        tools
+            .iter()
+            .find(|t| t["name"] == name)
+            .and_then(|t| t["description"].as_str())
+            .expect("tool description")
+    };
+    let play_desc = desc("play_room");
+    for recipe in [
+        "place_wager",
+        "number_wager",
+        "bin_wager",
+        "ending_wager",
+        "speed_wager",
+        "policy_wager",
+        "die_choice",
+        "counter_wager",
+        "aha_summon",
+        "engineeredAha",
+    ] {
+        assert!(
+            play_desc.contains(recipe),
+            "play_room missing moved wager detail '{recipe}'"
+        );
+    }
+    assert!(desc("save_creation").contains("journalSubject"));
+    assert!(desc("save_creation").contains("record_journal"));
+    assert!(desc("listen_room").contains("audioOmission"));
+    assert!(desc("sing_expression").contains("audioOmission"));
+    assert!(desc("sing_expression").contains("midi"));
+    assert!(desc("watch_show").contains("WAV audio"));
+}
+
+#[test]
+fn wave3_every_tool_declares_complete_annotations() {
+    let tools = super::tools_catalog()["tools"]
+        .as_array()
+        .expect("tools array");
+    for tool in tools {
+        let name = tool["name"].as_str().expect("tool name");
+        let annotations = tool
+            .get("annotations")
+            .and_then(Value::as_object)
+            .unwrap_or_else(|| panic!("missing annotations on {name}"));
+        for key in [
+            "readOnlyHint",
+            "destructiveHint",
+            "idempotentHint",
+            "openWorldHint",
+        ] {
+            assert!(
+                annotations.get(key).and_then(Value::as_bool).is_some(),
+                "{name} annotation '{key}' must be boolean"
+            );
+        }
+        assert_eq!(
+            annotations["openWorldHint"], false,
+            "{name} must stay local-only (openWorldHint: false)"
+        );
+        match name {
+            "erase_journal" | "forget" => {
+                assert_eq!(annotations["destructiveHint"], true, "{name}");
+                assert_eq!(annotations["readOnlyHint"], false, "{name}");
+            }
+            "record_journal" | "correct_journal" | "cairn" | "project" | "workspace"
+            | "broadcast_session" => {
+                assert_eq!(annotations["destructiveHint"], false, "{name}");
+                assert_eq!(annotations["readOnlyHint"], false, "{name}");
+            }
+            _ => {
+                assert_eq!(annotations["readOnlyHint"], true, "{name}");
+                assert_eq!(annotations["destructiveHint"], false, "{name}");
+            }
+        }
+    }
+}
+
+#[test]
+fn wave3_structured_next_and_unique_text_stand_alone_per_channel() {
+    let saved = call("save_creation", json!({"expr": "sin(x)", "title": "Wave"}));
+    let link = saved["result"]["structuredContent"]["link"]
+        .as_str()
+        .expect("saved creation link")
+        .to_string();
+
+    let mut cases = vec![
+        ("list_rooms", json!({})),
+        ("list_rooms", json!({"response_mode": "compact"})),
+        ("describe_room", json!({"id": "times-tables"})),
+        (
+            "describe_room",
+            json!({"id": "times-tables", "response_mode": "compact"}),
+        ),
+        ("describe_room", json!({"id": "lissajous"})),
+        (
+            "watch_show",
+            json!({"show": "overture", "position": 0, "motion": "reduced"}),
+        ),
+        (
+            "watch_show",
+            json!({"show": "overture", "position": 0, "motion": "reduced", "response_mode": "compact"}),
+        ),
+        ("study_room", json!({"room": "lissajous"})),
+        ("route_lab", json!({})),
+        ("pleccative", json!({})),
+        ("plot_expression", json!({"expr": "sin(x)"})),
+        ("plot_expression", json!({"list_experiments": true})),
+        ("save_creation", json!({"expr": "cos(x)"})),
+        ("open_creation", json!({"capsule": link.clone()})),
+        ("fork_creation", json!({"parent": link})),
+        ("sing_expression", json!({"expr": "sin(x)"})),
+        (
+            "hackenbush",
+            json!({"mode": "balance", "moves": [[1, 1], [2, 1]]}),
+        ),
+    ];
+
+    for (tool, args) in cases.drain(..) {
+        let reply = call(tool, args.clone());
+        assert_eq!(reply["result"]["isError"], false, "{tool} {args}: {reply}");
+        let text = reply["result"]["content"][0]["text"]
+            .as_str()
+            .expect("text content");
+        let structured = &reply["result"]["structuredContent"];
+        let nexts = collect_next_calls(structured);
+        assert!(
+            !nexts.is_empty(),
+            "expected at least one next call for {tool} {args}"
+        );
+        for (next_tool, next_args) in nexts {
+            let encoded = serde_json::to_string(&next_args).expect("serialize next args");
+            let expected_line = format!("Next: {next_tool} {encoded}");
+            assert!(
+                text.lines().any(|line| line == expected_line),
+                "{tool} missing verbatim line '{expected_line}' in text:\n{text}"
+            );
+            let replayed = call(&next_tool, next_args);
+            assert_eq!(
+                replayed["result"]["isError"], false,
+                "replaying '{expected_line}' failed: {replayed}"
+            );
+        }
+    }
+
+    for (tool, args) in [
+        ("cairn", json!({"seed": 1})),
+        ("journey", json!({})),
+        ("forget", json!({})),
+    ] {
+        let reply = call(tool, args);
+        assert_eq!(reply["result"]["isError"], false, "{tool}: {reply}");
+        let text = reply["result"]["content"][0]["text"]
+            .as_str()
+            .expect("unique text");
+        let summary = reply["result"]["structuredContent"]["summary"]
+            .as_str()
+            .expect("structuredContent.summary present");
+        assert_eq!(text, summary, "{tool} summary must match text verbatim");
+    }
+}
+
+#[test]
+fn wave3_recoverable_errors_emit_working_retry_lines() {
+    let cases = [
+        ("play_room", json!({"id": "times-tables", "t": 1.0})),
+        (
+            "play_room",
+            json!({"id": "nontransitive", "die_choice": "a", "counter_wager": ""}),
+        ),
+        ("play_room", json!({"id": "lorenz", "widht": 60})),
+        ("quiz", json!({"seed": 7, "guess": "Z"})),
+        ("munch", json!({"seed": 7, "bites": [31]})),
+        (
+            "workspace",
+            json!({"op": "inspect", "snapshot": {"schema": "bad"}}),
+        ),
+    ];
+
+    for (tool, args) in cases {
+        let err_reply = call(tool, args.clone());
+        assert_eq!(
+            err_reply["result"]["isError"], true,
+            "{tool} {args} should fail: {err_reply}"
+        );
+        let text = err_reply["result"]["content"][0]["text"]
+            .as_str()
+            .expect("error text");
+        let retry_line = text
+            .lines()
+            .find(|line| line.starts_with("Retry: "))
+            .unwrap_or_else(|| panic!("{tool} {args} missing Retry line:\n{text}"));
+        let rest = retry_line.trim_start_matches("Retry: ");
+        let (retry_tool, raw_args) = rest.split_once(' ').expect("Retry: <tool> <json>");
+        assert_eq!(retry_tool, tool);
+        let parsed_args: Value = serde_json::from_str(raw_args).expect("valid Retry JSON");
+        let replayed = call(retry_tool, parsed_args);
+        assert_eq!(
+            replayed["result"]["isError"], false,
+            "replaying '{retry_line}' failed: {replayed}"
+        );
+    }
+}
+
+#[test]
+fn wave3_first_contact_profile_is_compact_private_and_dead_end_free() {
+    let journey = super::test_state_path("first_contact_journey");
+    let workspace = super::ProcessWorkspace::new();
+    let broadcast = super::ConnectionBroadcast::new();
+
+    let discover = super::handle_request_with_profile(
+        &json!({"jsonrpc": "2.0", "id": 1, "method": "server/discover", "params": {"_meta": modern_meta(json!({}))}}),
+        &journey,
+        &broadcast,
+        &workspace,
+        super::catalog::ServerProfile::FirstContact,
+    )
+    .expect("discover reply");
+    assert_eq!(discover["result"]["cacheScope"], "private");
+    let fc_instructions = discover["result"]["instructions"]
+        .as_str()
+        .expect("first-contact instructions");
+    assert!(
+        fc_instructions.chars().count() <= 1000,
+        "first-contact instructions exceed 1000 chars: {}",
+        fc_instructions.chars().count()
+    );
+
+    let list = super::handle_request_with_profile(
+        &json!({"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {"_meta": modern_meta(json!({}))}}),
+        &journey,
+        &broadcast,
+        &workspace,
+        super::catalog::ServerProfile::FirstContact,
+    )
+    .expect("tools/list reply");
+    assert_eq!(list["result"]["cacheScope"], "private");
+    let fc_tools = list["result"]["tools"].as_array().expect("tools array");
+    let fc_names: Vec<&str> = fc_tools
+        .iter()
+        .map(|t| t["name"].as_str().expect("name"))
+        .collect();
+    assert_eq!(fc_names, super::catalog::FIRST_CONTACT_TOOLS);
+    let surface_bytes = serde_json::to_string(&json!({
+        "instructions": fc_instructions,
+        "tools": fc_tools,
+    }))
+    .expect("serialize first-contact surface")
+    .len();
+    let est_tokens = surface_bytes.div_ceil(4);
+    assert!(
+        est_tokens <= 2500,
+        "first-contact surface too large: {surface_bytes} bytes (~{est_tokens} tokens)"
+    );
+
+    let fc_call = |id: u64, name: &str, args: Value| -> Value {
+        super::handle_request_with_profile(
+            &json!({"jsonrpc": "2.0", "id": id, "method": "tools/call", "params": {"name": name, "arguments": args}}),
+            &journey,
+            &broadcast,
+            &workspace,
+            super::catalog::ServerProfile::FirstContact,
+        )
+        .expect("tool reply")
+    };
+
+    let refused = fc_call(3, "workspace", json!({"op": "inspect"}));
+    assert_eq!(refused["result"]["isError"], true);
+    let refused_plot = fc_call(4, "plot_expression", json!({"expr": "sin(x)"}));
+    assert_eq!(refused_plot["result"]["isError"], true);
+
+    for (id, name, args) in [
+        (10, "list_rooms", json!({})),
+        (11, "describe_room", json!({"id": "times-tables"})),
+        (12, "describe_room", json!({"id": "lissajous"})),
+        (13, "study_room", json!({"room": "lissajous"})),
+        (
+            14,
+            "watch_show",
+            json!({"show": "overture", "position": 0, "motion": "reduced"}),
+        ),
+        (
+            15,
+            "watch_show",
+            json!({"show": "overture", "position": 3, "motion": "reduced"}),
+        ),
+        (16, "play_room", json!({"id": "times-tables", "t": 0.25})),
+        (17, "quiz", json!({"seed": 3})),
+    ] {
+        let reply = fc_call(id, name, args);
+        assert_eq!(reply["result"]["isError"], false, "{name}: {reply}");
+        let structured = &reply["result"]["structuredContent"];
+        for (next_tool, _) in collect_next_calls(structured) {
+            assert!(
+                super::catalog::FIRST_CONTACT_TOOLS.contains(&next_tool.as_str()),
+                "first-contact call {name} emitted out-of-profile next '{next_tool}': {structured}"
+            );
+        }
+    }
+    let _ = std::fs::remove_file(&journey);
 }

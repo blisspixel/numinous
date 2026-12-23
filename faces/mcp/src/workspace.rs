@@ -4,10 +4,11 @@ use std::sync::{Mutex, MutexGuard};
 
 use numinous_core::{
     MAX_WORKSPACE_RECENT, MAX_WORKSPACE_RETRIEVED, SESSION_WORKSPACE_SCHEMA,
-    SESSION_WORKSPACE_SCHEMA_VERSION, SessionWorkspace, WorkspaceClear, WorkspaceError,
-    WorkspaceField, WorkspaceObservation, WorkspaceObservationDraft, WorkspacePlace,
-    WorkspacePlaceDraft, WorkspaceRetrieval, WorkspaceRetrievalDraft, WorkspaceUnfinished,
-    WorkspaceUnfinishedDraft, WorkspaceUpdate,
+    SESSION_WORKSPACE_SCHEMA_VERSION, SESSION_WORKSPACE_SNAPSHOT_SCHEMA,
+    SESSION_WORKSPACE_SNAPSHOT_VERSION, SessionWorkspace, WorkspaceClear, WorkspaceDeferredDraft,
+    WorkspaceError, WorkspaceField, WorkspaceObservation, WorkspaceObservationDraft,
+    WorkspacePlace, WorkspacePlaceDraft, WorkspaceRetrieval, WorkspaceRetrievalDraft,
+    WorkspaceSnapshotDraft, WorkspaceUnfinished, WorkspaceUnfinishedDraft, WorkspaceUpdate,
 };
 use serde_json::{Value, json};
 
@@ -52,7 +53,31 @@ pub(super) fn workspace_tool(
     journal_path: &std::path::Path,
 ) -> Value {
     let op = args.get("op").and_then(Value::as_str).unwrap_or("inspect");
+    let mut restored_from_snapshot = false;
+    let restored = if let Some(raw_snapshot) = args.get("snapshot") {
+        match parse_snapshot_arg(raw_snapshot).and_then(SessionWorkspace::from_snapshot) {
+            Ok(ws) => {
+                restored_from_snapshot = true;
+                Some(ws)
+            }
+            Err(error) => {
+                return tool_error(&format!("{error}\nRetry: workspace {{\"op\":\"inspect\"}}"));
+            }
+        }
+    } else {
+        None
+    };
+
     let mut state = workspace.lock();
+    let prev_state = if restored.is_some() {
+        Some(state.clone())
+    } else {
+        None
+    };
+    if let Some(ws) = restored {
+        *state = ws;
+    }
+
     let mut journal = None;
     let mut retrieval = None;
     let outcome = match op {
@@ -60,7 +85,12 @@ pub(super) fn workspace_tool(
         "edit" => {
             let mut update = match parse_update(args) {
                 Ok(update) => update,
-                Err(error) => return tool_error(&error.to_string()),
+                Err(error) => {
+                    if let Some(prev) = prev_state {
+                        *state = prev;
+                    }
+                    return tool_error(&error.to_string());
+                }
             };
             if let Some(handles) = update.retrieved.as_mut()
                 && !handles.is_empty()
@@ -68,6 +98,9 @@ pub(super) fn workspace_tool(
                 let snapshot = match numinous_core::try_load_journal_file(journal_path) {
                     Ok(journal) => journal,
                     Err(error) => {
+                        if let Some(prev) = prev_state {
+                            *state = prev;
+                        }
                         return tool_error(&format!(
                             "Failed to select workspace journal handles: {error}"
                         ));
@@ -103,9 +136,17 @@ pub(super) fn workspace_tool(
                 }
                 result
             }
-            Err(message) => return tool_error(&message),
+            Err(message) => {
+                if let Some(prev) = prev_state {
+                    *state = prev;
+                }
+                return tool_error(&message);
+            }
         },
         _ => {
+            if let Some(prev) = prev_state {
+                *state = prev;
+            }
             return tool_error(
                 "Unknown workspace op. Use inspect, edit, retrieve, defer, or clear. Inspect is the default.",
             );
@@ -117,6 +158,9 @@ pub(super) fn workspace_tool(
                 journal = match numinous_core::try_load_journal_file(journal_path) {
                     Ok(journal) => Some(journal),
                     Err(error) => {
+                        if let Some(prev) = prev_state {
+                            *state = prev;
+                        }
                         return tool_error(&format!(
                             "Failed to resolve workspace journal handles: {error}"
                         ));
@@ -124,36 +168,48 @@ pub(super) fn workspace_tool(
                 };
             }
             let structured = workspace_json(&state, journal.as_ref(), retrieval.as_ref());
-            tool_structured(&workspace_prose(&state), structured)
+            tool_structured(
+                &workspace_prose(&state, restored_from_snapshot, &structured["snapshot"]),
+                structured,
+            )
         }
-        Err(error) => tool_error(&error.to_string()),
+        Err(error) => {
+            if let Some(prev) = prev_state {
+                *state = prev;
+            }
+            tool_error(&error.to_string())
+        }
     }
 }
 
 pub(super) fn compact_workspace_summary(structured: &Value) -> Option<String> {
+    let snapshot_line = structured
+        .get("snapshot")
+        .and_then(|snap| serde_json::to_string(snap).ok())
+        .map(|s| format!("\nSnapshot: {s}"))
+        .unwrap_or_default();
     if let Some(retrieval) = structured.get("retrieval") {
         let room = retrieval.get("room")?.as_str()?;
         let returned = retrieval.get("returned")?.as_u64()?;
         if retrieval.get("abstained")?.as_bool()? {
             return Some(format!(
-                "No current exact-subject journal evidence for {room}; retrieval abstained. Read structuredContent.retrieval."
+                "No current exact-subject journal evidence for {room}; retrieval abstained. Read structuredContent.retrieval.{snapshot_line}"
             ));
         }
         return Some(format!(
-            "Retrieved {returned} current journal entr{} for {room}, newest first. Read structuredContent.retrieved for provenance.",
+            "Retrieved {returned} current journal entr{} for {room}, newest first. Read structuredContent.retrieved for provenance.{snapshot_line}",
             if returned == 1 { "y" } else { "ies" }
         ));
     }
     let empty = structured.get("empty")?.as_bool()?;
     if empty {
-        return Some(
-            "Workspace is empty. It lives only in this process. Read structuredContent."
-                .to_string(),
-        );
+        return Some(format!(
+            "Workspace is empty. Pass snapshot to continue across processes, or read structuredContent.{snapshot_line}"
+        ));
     }
     let occupied = occupied_count(structured);
     Some(format!(
-        "Workspace holds {occupied} active slot(s). Process-local; journal handles include resolution and provenance. Read structuredContent."
+        "Workspace holds {occupied} active slot(s). Pass snapshot to continue across processes; journal handles include provenance. Read structuredContent.{snapshot_line}"
     ))
 }
 
@@ -385,6 +441,7 @@ fn workspace_json(
     journal: Option<&numinous_core::Journal>,
     retrieval: Option<&RetrievalOutcome>,
 ) -> Value {
+    let snap = workspace.to_snapshot();
     let mut structured = json!({
         "schema": SESSION_WORKSPACE_SCHEMA,
         "schemaVersion": SESSION_WORKSPACE_SCHEMA_VERSION,
@@ -403,6 +460,23 @@ fn workspace_json(
             "unfinished": unfinished_json(workspace.deferred().unfinished()),
             "recent": workspace.deferred().recent().iter().map(observation_json).collect::<Vec<_>>(),
             "retrieved": workspace.deferred().retrieved().iter().map(|handle| retrieval_json(handle, journal)).collect::<Vec<_>>(),
+        },
+        "snapshot": {
+            "schema": SESSION_WORKSPACE_SNAPSHOT_SCHEMA,
+            "schemaVersion": SESSION_WORKSPACE_SNAPSHOT_VERSION,
+            "digest": snap.digest,
+            "place": place_json(snap.place.as_ref()),
+            "intention": snap.intention,
+            "pending_prediction": snap.pending_prediction,
+            "unfinished": unfinished_json(snap.unfinished.as_ref()),
+            "recent": snap.recent.iter().map(observation_json).collect::<Vec<_>>(),
+            "deferred": {
+                "place": place_json(snap.deferred.place()),
+                "intention": snap.deferred.intention(),
+                "pending_prediction": snap.deferred.pending_prediction(),
+                "unfinished": unfinished_json(snap.deferred.unfinished()),
+                "recent": snap.deferred.recent().iter().map(observation_json).collect::<Vec<_>>(),
+            }
         }
     });
     if let Some(retrieval) = retrieval {
@@ -420,6 +494,214 @@ fn workspace_json(
         });
     }
     structured
+}
+
+fn check_allowed_keys(
+    object: &serde_json::Map<String, Value>,
+    allowed: &[&str],
+) -> Result<(), WorkspaceError> {
+    if object.keys().any(|k| !allowed.contains(&k.as_str())) {
+        return Err(WorkspaceError::InvalidSnapshot("unexpected snapshot field"));
+    }
+    Ok(())
+}
+
+fn parse_opt_place_field(
+    object: &serde_json::Map<String, Value>,
+    key: &str,
+) -> Result<Option<WorkspacePlaceDraft>, WorkspaceError> {
+    let Some(val) = object.get(key) else {
+        return Err(WorkspaceError::InvalidSnapshot("missing place field"));
+    };
+    if val.is_null() {
+        return Ok(None);
+    }
+    let place = val.as_object().ok_or(WorkspaceError::InvalidSnapshot(
+        "place must be object or null",
+    ))?;
+    check_allowed_keys(place, &["room", "t", "variation"])?;
+    let room = place
+        .get("room")
+        .and_then(Value::as_str)
+        .ok_or(WorkspaceError::InvalidSnapshot(
+            "place.room must be a string",
+        ))?
+        .to_string();
+    let t = match place.get("t") {
+        None => return Err(WorkspaceError::InvalidSnapshot("place.t missing")),
+        Some(Value::Null) => None,
+        Some(v) => Some(v.as_f64().ok_or(WorkspaceError::InvalidSnapshot(
+            "place.t must be finite number or null",
+        ))?),
+    };
+    let variation = match place.get("variation") {
+        None => return Err(WorkspaceError::InvalidSnapshot("place.variation missing")),
+        Some(Value::Null) => None,
+        Some(v) => Some(v.as_u64().ok_or(WorkspaceError::InvalidSnapshot(
+            "place.variation must be integer or null",
+        ))?),
+    };
+    Ok(Some(WorkspacePlaceDraft { room, t, variation }))
+}
+
+fn parse_opt_text_field(
+    object: &serde_json::Map<String, Value>,
+    key: &str,
+) -> Result<Option<String>, WorkspaceError> {
+    let Some(val) = object.get(key) else {
+        return Err(WorkspaceError::InvalidSnapshot("missing text field"));
+    };
+    if val.is_null() {
+        return Ok(None);
+    }
+    val.as_str()
+        .map(str::to_string)
+        .map(Some)
+        .ok_or(WorkspaceError::InvalidSnapshot(
+            "text field must be string or null",
+        ))
+}
+
+fn parse_opt_unfinished_field(
+    object: &serde_json::Map<String, Value>,
+    key: &str,
+) -> Result<Option<WorkspaceUnfinishedDraft>, WorkspaceError> {
+    let Some(val) = object.get(key) else {
+        return Err(WorkspaceError::InvalidSnapshot("missing unfinished field"));
+    };
+    if val.is_null() {
+        return Ok(None);
+    }
+    let unf = val.as_object().ok_or(WorkspaceError::InvalidSnapshot(
+        "unfinished must be object or null",
+    ))?;
+    let kind = unf
+        .get("kind")
+        .and_then(Value::as_str)
+        .ok_or(WorkspaceError::InvalidSnapshot("unfinished.kind missing"))?;
+    let note = unf
+        .get("note")
+        .and_then(Value::as_str)
+        .ok_or(WorkspaceError::InvalidSnapshot("unfinished.note missing"))?
+        .to_string();
+    match kind {
+        "action" => {
+            check_allowed_keys(unf, &["kind", "room", "note"])?;
+            let room = unf.get("room").and_then(Value::as_str).map(str::to_string);
+            Ok(Some(WorkspaceUnfinishedDraft::Action { room, note }))
+        }
+        "creation" => {
+            check_allowed_keys(unf, &["kind", "title", "note"])?;
+            let title = match unf.get("title") {
+                None | Some(Value::Null) => None,
+                Some(v) => Some(
+                    v.as_str()
+                        .ok_or(WorkspaceError::InvalidSnapshot(
+                            "unfinished.title must be string",
+                        ))?
+                        .to_string(),
+                ),
+            };
+            Ok(Some(WorkspaceUnfinishedDraft::Creation { title, note }))
+        }
+        _ => Err(WorkspaceError::InvalidSnapshot("unknown unfinished.kind")),
+    }
+}
+
+fn parse_recent_field(
+    object: &serde_json::Map<String, Value>,
+) -> Result<Vec<WorkspaceObservationDraft>, WorkspaceError> {
+    let arr = object
+        .get("recent")
+        .and_then(Value::as_array)
+        .ok_or(WorkspaceError::InvalidSnapshot("recent must be an array"))?;
+    arr.iter()
+        .map(|item| {
+            let obj = item.as_object().ok_or(WorkspaceError::InvalidSnapshot(
+                "recent entry must be object",
+            ))?;
+            check_allowed_keys(obj, &["room", "note"])?;
+            Ok(WorkspaceObservationDraft {
+                room: obj
+                    .get("room")
+                    .and_then(Value::as_str)
+                    .ok_or(WorkspaceError::InvalidSnapshot("recent.room missing"))?
+                    .to_string(),
+                note: obj
+                    .get("note")
+                    .and_then(Value::as_str)
+                    .ok_or(WorkspaceError::InvalidSnapshot("recent.note missing"))?
+                    .to_string(),
+            })
+        })
+        .collect()
+}
+
+fn parse_snapshot_arg(value: &Value) -> Result<WorkspaceSnapshotDraft, WorkspaceError> {
+    let obj = value.as_object().ok_or(WorkspaceError::InvalidSnapshot(
+        "snapshot must be an object",
+    ))?;
+    check_allowed_keys(
+        obj,
+        &[
+            "schema",
+            "schemaVersion",
+            "digest",
+            "place",
+            "intention",
+            "pending_prediction",
+            "unfinished",
+            "recent",
+            "deferred",
+        ],
+    )?;
+    let schema = obj
+        .get("schema")
+        .and_then(Value::as_str)
+        .ok_or(WorkspaceError::InvalidSnapshot("missing schema"))?
+        .to_string();
+    let schema_version = obj
+        .get("schemaVersion")
+        .and_then(Value::as_u64)
+        .ok_or(WorkspaceError::InvalidSnapshot("missing schemaVersion"))?;
+    let digest = obj
+        .get("digest")
+        .and_then(Value::as_str)
+        .ok_or(WorkspaceError::InvalidSnapshot("missing digest"))?
+        .to_string();
+    let def_obj =
+        obj.get("deferred")
+            .and_then(Value::as_object)
+            .ok_or(WorkspaceError::InvalidSnapshot(
+                "deferred must be an object",
+            ))?;
+    check_allowed_keys(
+        def_obj,
+        &[
+            "place",
+            "intention",
+            "pending_prediction",
+            "unfinished",
+            "recent",
+        ],
+    )?;
+    Ok(WorkspaceSnapshotDraft {
+        schema,
+        schema_version,
+        digest,
+        place: parse_opt_place_field(obj, "place")?,
+        intention: parse_opt_text_field(obj, "intention")?,
+        pending_prediction: parse_opt_text_field(obj, "pending_prediction")?,
+        unfinished: parse_opt_unfinished_field(obj, "unfinished")?,
+        recent: parse_recent_field(obj)?,
+        deferred: WorkspaceDeferredDraft {
+            place: parse_opt_place_field(def_obj, "place")?,
+            intention: parse_opt_text_field(def_obj, "intention")?,
+            pending_prediction: parse_opt_text_field(def_obj, "pending_prediction")?,
+            unfinished: parse_opt_unfinished_field(def_obj, "unfinished")?,
+            recent: parse_recent_field(def_obj)?,
+        },
+    })
 }
 
 fn place_json(place: Option<&WorkspacePlace>) -> Value {
@@ -513,11 +795,25 @@ fn source_explanation(entry: &numinous_core::JournalEntry) -> &'static str {
     }
 }
 
-fn workspace_prose(workspace: &SessionWorkspace) -> String {
+fn workspace_prose(
+    workspace: &SessionWorkspace,
+    restored_from_snapshot: bool,
+    snapshot_json: &Value,
+) -> String {
+    let snapshot_line = serde_json::to_string(snapshot_json).unwrap_or_default();
+    let prefix = if restored_from_snapshot {
+        "Restored from the snapshot you passed.\n"
+    } else {
+        ""
+    };
     if workspace.is_empty() {
-        return "Workspace is empty. It lives only in this MCP process: inspect, edit, retrieve, defer, or clear it here. It is not a memory, and it does not record plays unless you put them here. Exit or clear all to drop it. The journal is how a visit is kept.".to_string();
+        return format!(
+            "{prefix}Workspace is empty. The server keeps nothing across process exits: pass snapshot back to continue, or leave it out to start fresh. It is not a memory, and it does not record plays unless you put them here.\nSnapshot: {snapshot_line}"
+        );
     }
-    let mut lines = vec!["Workspace (this process only, not a memory):".to_string()];
+    let mut lines = vec![format!(
+        "{prefix}Workspace (caller-carried snapshot; not a memory):"
+    )];
     push_place(&mut lines, "place", workspace.place());
     push_text(&mut lines, "intention", workspace.intention());
     push_text(
@@ -541,6 +837,7 @@ fn workspace_prose(workspace: &SessionWorkspace) -> String {
     if !workspace.deferred().is_empty() {
         lines.push("deferred: parked fields remain inspectable.".to_string());
     }
+    lines.push(format!("Snapshot: {snapshot_line}"));
     lines.join("\n")
 }
 

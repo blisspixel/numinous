@@ -49,23 +49,57 @@ fn negotiate_protocol_version(params: Option<&Value>) -> &'static str {
     LEGACY_PROTOCOL_VERSION
 }
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) enum ServerProfile {
+    Full,
+    FirstContact,
+}
+
+impl ServerProfile {
+    pub(super) fn includes_tool(self, name: &str) -> bool {
+        match self {
+            Self::Full => true,
+            Self::FirstContact => FIRST_CONTACT_TOOLS.contains(&name),
+        }
+    }
+}
+
+pub(super) const FIRST_CONTACT_TOOLS: &[&str] = &[
+    "list_rooms",
+    "describe_room",
+    "play_room",
+    "reveal_room",
+    "watch_show",
+    "study_room",
+    "quiz",
+];
+
 fn server_instructions() -> &'static str {
     concat!(
         "Begin at the three doors from list_rooms: touch one astonishing room, walk the ordered Strange Loop chain, or wander by wing. ",
-        "Call watch_show when you want the house to direct that six-room chain one bounded cue at a time, or pass show overture for four rooms played as one piece whose last next is a play_room call that hands you the Times Tables dial as its voice locks to an exact octave. The caller owns timing: follow its explicit next call by choice, and use motion reduced for one still look. It stores no cursor or progress, reads no journal or workspace, and never returns the explanation. ",
-        "The complete compatible catalog remains in structuredContent.rooms. describe_room is a safe doorway and never returns the explanation. Its optional journalCue says only that this local player profile kept exact room evidence; it never opens the text or changes the workspace. Follow its explicit workspace retrieval call only by choice. ",
-        "Add from_t with an explicit destination t when you want two exact observations and their temporal delta in one stateless call; a static room can honestly report zero visible change. To stay in a room rather than move through it, pass dwell with several phases: the reply reports what refused to move across all of them, including how much stayed dark inside the region that did move. ",
-        "Pass receipt true on play_room for a replay proof in structuredContent.encounter; a receipt is not a memory, and asking does not keep the play. To keep one, pass that object as receipt on record_journal; the server replays it and stores only a live match. ",
-        "workspace holds a resettable visit state in this process only: inspect, edit, retrieve, defer, or clear place, intention, pending_prediction, unfinished work, recent notes, and journal handles. Retrieve names one room explicitly, selects at most four current exact-subject matches from the player-owned journal, explains every source, and abstains when no evidence exists. Play does not write the workspace. It is not a memory, and exiting or clearing drops it. ",
-        "Call project to keep one question, a closed next call, catalog rooms, typed evidence links, and an optional creation. resume previews structuredContent.preview.next and does not apply it. forget can erase that chain without erasing the journal. ",
-        "plot_expression and sing_expression name next as save_creation with the expression and window already bound, so a glance is a door into keeping rather than a dead picture. Recipe lists and errors do not. Pass list_experiments true on plot_expression for bundled Studio capsules; each row names next as open_creation with the experiment id already bound, and no host file is read. family returning-home, shape-and-scale, three-readings, named-sliders, overlay, euclidean, two-voices, notes, or sampling selects one set. ",
-        "save_creation, open_creation, and fork_creation return portable .num text and native links without reading or writing a host file. Each creation result names next as fork_creation with the capsule already bound as parent, so a keep is a door back into play rather than an archive entry. A creation result's journalSubject can be passed explicitly to record_journal with kind creation, so a signed creative arc remains player-owned. ",
-        "On Times Tables pass place_wager (mandelbrot, nephroid, or circle) then aha_summon true for the engineered aha; on Buffon's Needle pass number_wager (1.5..4.5) then aha_summon true; on the Galton Board drop waves with pokes, pass bin_wager (0..16, where the pile those pokes build will peak; it is the newest coin's run, and every reply names the coin it read) then aha_summon true. ",
-        "On Double Pendulum release the arms with a gesture, pass ending_wager (together, drifted, or lost), then aha_summon true. On Kepler Areas tune an ellipse with a poke or completed gesture, pass speed_wager (faster, slower, or same), then aha_summon true. On Parrondo's Trap try a policy with a poke or completed gesture, pass policy_wager (a, b, or abb), then aha_summon true. On Nontransitive Dice choose first with die_choice (a, b, or c), pass counter_wager (a, b, or c), then aha_summon true. ",
-        "Read structuredContent.engineeredAha for the beat, visible wager, and post-summon grade. reveal_room opens only after a normal room has been played, or after an engineered Aha has consolidated. ",
-        "For optional reading without progression, call study_room with an explicit catalog room and optional locale. Choose explanation, notes, or mathematics, or open one stable block id directly. Content depth and language fallback are reported explicitly; unavailable mathematics remains unavailable. Study does not read or award Journey or reading progress. ",
-        "Pass audio true to watch_show, listen_room, or sing_expression and a real WAV arrives in an audio content block beside the notation when it fits the encoded attachment budget. An oversized WAV retains the notes and reports audioOmission, under segment.sound on a Show cue; continuation still works. That is a sound sent, not a sound heard: whether your client surfaces it is its answer to give, and if it cannot, the notation is the whole of what you get. Pass midi true on sing_expression for a Standard MIDI File (12-TET keys plus pitch bend of leftover cents) or musicxml true for a MusicXML 4.0 score. Overlay programs mix every graph in WAV; MIDI stays the first graph. ",
-        "Steer simulations with list_sims and run_sim, and play Guess the Shape with the quiz tool. Modern clients that advertise form elicitation can complete predict as one multi-round-trip call. If a human offers a local App pairing code, broadcast_session lets you consent to, inspect, pause, resume, or stop that read-only public view. Further reading lives on reveal_room as citation."
+        "Call watch_show when you want the house to direct that six-room chain one bounded cue at a time, or pass show overture for four rooms played as one piece whose last next is a play_room call that hands you the Times Tables dial as its voice locks to an exact octave. ",
+        "The caller owns timing: follow its explicit next call by choice, and use motion reduced for one still look. It stores no cursor or progress, reads no journal or workspace, and never returns the explanation. ",
+        "The complete compatible catalog remains in structuredContent.rooms. describe_room is a safe doorway and never returns the explanation; its optional journalCue says only that this local player profile kept exact room evidence and names a workspace retrieval call. ",
+        "Add from_t with explicit t for two exact observations and their temporal delta in one stateless call, or dwell with several phases to see what refused to move across them. ",
+        "Pass receipt true on play_room for a replay proof in structuredContent.encounter; a receipt is not a memory and does not keep the play. Pass it as receipt on record_journal to store only a live match. ",
+        "workspace holds resettable visit state in this process or a caller-carried snapshot: inspect, edit, retrieve, defer, or clear place, intention, pending_prediction, unfinished work, recent notes, and journal handles. Retrieve names one room explicitly, selects at most four current exact-subject matches from the player-owned journal, explains every source, and abstains when empty. Play does not write the workspace. ",
+        "Call project to keep one question, a closed next call, catalog rooms, typed evidence links, and an optional creation; resume previews structuredContent.preview.next without applying it, and forget can erase that chain without erasing the journal. ",
+        "plot_expression and sing_expression name next as save_creation with the expression and window already bound, and list_experiments true on plot_expression lists bundled Studio capsules naming next as open_creation without reading host files. ",
+        "save_creation, open_creation, and fork_creation return portable .num capsules without host file I/O; each creation names next as fork_creation with the capsule already bound as parent and offers journalSubject for record_journal with kind creation. ",
+        "Times Tables, Buffon's Needle, Galton Board, Double Pendulum, Kepler Areas, Parrondo's Trap, and Nontransitive Dice accept room-owned wagers plus aha_summon true on play_room (see play_room schema and description for each room's recipe); read structuredContent.engineeredAha. ",
+        "reveal_room opens only after a normal room has been played, or after an engineered Aha has consolidated. ",
+        "Call study_room with an explicit catalog room and optional locale or depth (explanation, notes, mathematics) for optional reading without progression or Journey gating. ",
+        "Pass audio true on watch_show, listen_room, or sing_expression for optional mono WAV audio beside notation (oversized WAVs set audioOmission while keeping notes; MIDI and MusicXML options live on sing_expression). ",
+        "Steer simulations with list_sims and run_sim, play Guess the Shape with quiz, complete predict as one multi-round-trip call when form elicitation is supported, or pair a read-only App viewer with broadcast_session. Further reading lives on reveal_room as citation."
+    )
+}
+
+fn first_contact_instructions() -> &'static str {
+    concat!(
+        "First-contact profile (7 core tools): use list_rooms, watch_show, describe_room, play_room, reveal_room, study_room, and quiz. ",
+        "Pass phase t in [0, 1) (for example 0.0 through 0.999, never 1.0), pass gesture as an array of event objects, and omit unused optional fields instead of passing empty strings. ",
+        "Follow Next: or structured next pointers by choice; no room reveals without play first. ",
+        "Play and Study work statelessly with no disk persistence. Full catalog: omit --profile first-contact."
     )
 }
 
@@ -77,37 +111,239 @@ pub(super) fn server_info() -> Value {
     json!({ "name": "numinous", "version": env!("CARGO_PKG_VERSION") })
 }
 
-pub(super) fn discover_result() -> Value {
+pub(super) fn discover_result_for(profile: ServerProfile) -> Value {
+    let instructions = match profile {
+        ServerProfile::Full => server_instructions(),
+        ServerProfile::FirstContact => first_contact_instructions(),
+    };
     json!({
         "supportedVersions": SUPPORTED_PROTOCOL_VERSIONS,
         "capabilities": server_capabilities(),
-        "instructions": server_instructions(),
+        "instructions": instructions,
     })
 }
 
 /// The `initialize` result: who we are and what we support.
-pub(super) fn initialize_result(params: Option<&Value>) -> Value {
+pub(super) fn initialize_result_for(params: Option<&Value>, profile: ServerProfile) -> Value {
     let protocol_version = negotiate_protocol_version(params);
+    let instructions = match profile {
+        ServerProfile::Full => server_instructions(),
+        ServerProfile::FirstContact => first_contact_instructions(),
+    };
     json!({
         "protocolVersion": protocol_version,
         "capabilities": server_capabilities(),
         "serverInfo": server_info(),
-        "instructions": server_instructions(),
+        "instructions": instructions,
     })
 }
 
 /// The `tools/list` result. Descriptions are written for a mind to read and
 /// decide; inputs are flat and simple by design (see `docs/INTERFACES.md`).
-pub(super) fn tools_list_result() -> Value {
-    tools_catalog().clone()
+pub(super) fn tools_list_result_for(profile: ServerProfile) -> Value {
+    tools_catalog_for(profile).clone()
 }
 
 /// The catalog is immutable and used for every tool-call boundary check.
 /// Construct it once rather than rebuilding all descriptions and schemas for
 /// each request.
 pub(super) fn tools_catalog() -> &'static Value {
-    static CATALOG: std::sync::OnceLock<Value> = std::sync::OnceLock::new();
-    CATALOG.get_or_init(|| add_schema_dialects(add_response_mode(build_tools_catalog())))
+    tools_catalog_for(ServerProfile::Full)
+}
+
+pub(super) fn tools_catalog_for(profile: ServerProfile) -> &'static Value {
+    static FULL_CATALOG: std::sync::OnceLock<Value> = std::sync::OnceLock::new();
+    static FIRST_CONTACT_CATALOG: std::sync::OnceLock<Value> = std::sync::OnceLock::new();
+    match profile {
+        ServerProfile::Full => FULL_CATALOG.get_or_init(|| {
+            add_annotations(add_schema_dialects(
+                add_response_mode(build_tools_catalog()),
+            ))
+        }),
+        ServerProfile::FirstContact => FIRST_CONTACT_CATALOG
+            .get_or_init(|| build_first_contact_catalog(tools_catalog_for(ServerProfile::Full))),
+    }
+}
+
+fn tool_annotations(name: &str) -> (bool, bool, bool) {
+    match name {
+        "erase_journal" | "forget" => (false, true, false),
+        "record_journal" => (false, false, true),
+        "correct_journal" | "cairn" | "project" | "workspace" | "broadcast_session" => {
+            (false, false, false)
+        }
+        _ => (true, false, true),
+    }
+}
+
+fn add_annotations(mut catalog: Value) -> Value {
+    let Some(tools) = catalog.get_mut("tools").and_then(Value::as_array_mut) else {
+        return catalog;
+    };
+    for tool in tools {
+        if tool.get("annotations").is_some() {
+            continue;
+        }
+        let Some(name) = tool.get("name").and_then(Value::as_str).map(str::to_owned) else {
+            continue;
+        };
+        let (read_only, destructive, idempotent) = tool_annotations(&name);
+        if let Some(obj) = tool.as_object_mut() {
+            obj.insert(
+                "annotations".to_string(),
+                json!({
+                    "readOnlyHint": read_only,
+                    "destructiveHint": destructive,
+                    "idempotentHint": idempotent,
+                    "openWorldHint": false,
+                }),
+            );
+        }
+    }
+    catalog
+}
+
+fn strip_nested_descriptions(value: &mut Value) {
+    match value {
+        Value::Object(map) => {
+            map.remove("description");
+            for child in map.values_mut() {
+                strip_nested_descriptions(child);
+            }
+        }
+        Value::Array(items) => {
+            for child in items {
+                strip_nested_descriptions(child);
+            }
+        }
+        _ => {}
+    }
+}
+
+fn first_contact_copy(
+    name: &str,
+) -> Option<(&'static str, &'static [(&'static str, &'static str)])> {
+    match name {
+        "list_rooms" => Some((
+            "Open the three doors (touch, strange-loop, wander) and room catalog. Full catalog: omit --profile first-contact.",
+            &[("response_mode", "'full' (default) or 'compact'.")],
+        )),
+        "describe_room" => Some((
+            "Safely read a room's title, wing, action, and goal without revealing its explanation. Full catalog: omit --profile first-contact.",
+            &[
+                ("id", "Room id, e.g. times-tables."),
+                ("response_mode", "'full' (default) or 'compact'."),
+            ],
+        )),
+        "play_room" => Some((
+            "Render a room in ASCII at phase t in [0,1) (never 1.0). Pass gesture as an array; omit optional fields instead of empty strings. Optional wagers + aha_summon advance reveal gating. Full catalog: omit --profile first-contact.",
+            &[
+                ("id", "Room id."),
+                ("t", "Phase in [0,1)."),
+                ("from_t", "Start phase in [0,1); requires t."),
+                ("dwell", "Array of 2-12 phases in [0,1)."),
+                ("width", "Columns (1..512)."),
+                ("height", "Rows (1..256)."),
+                ("variation", "Variation integer >= 0."),
+                (
+                    "pokes",
+                    "Array of [x,y] points in [0,1]; omit with gesture.",
+                ),
+                ("gesture", "Array of {kind,x,y,t} events."),
+                ("aha_summon", "Advance wager to consolidated aha."),
+                ("receipt", "Return encounter receipt."),
+                ("image", "Also attach 480x360 PNG."),
+                ("response_mode", "'full' (default) or 'compact'."),
+            ],
+        )),
+        "reveal_room" => Some((
+            "Open a room's explanation and citations after playing it or consolidating its engineered aha. Full catalog: omit --profile first-contact.",
+            &[
+                ("id", "Room id."),
+                ("response_mode", "'full' (default) or 'compact'."),
+            ],
+        )),
+        "watch_show" => Some((
+            "Watch one bounded cue from the curated show (default strange-loop or overture); caller advances position. Full catalog: omit --profile first-contact.",
+            &[
+                ("show", "Score id."),
+                ("position", "Zero-based cue index."),
+                ("seed", "Deterministic seed."),
+                ("motion", "'sampled' or 'reduced'."),
+                ("width", "Columns (8..512)."),
+                ("height", "Rows (6..256)."),
+                ("audio", "Attach WAV when within budget."),
+                ("image", "Attach 480x360 PNG."),
+                ("response_mode", "'full' (default) or 'compact'."),
+            ],
+        )),
+        "study_room" => Some((
+            "Read room explanation, notes, or available mathematics directly without Journey progress gates. Full catalog: omit --profile first-contact.",
+            &[
+                ("room", "Room id."),
+                ("locale", "Language tag, e.g. en."),
+                ("depth", "'explanation', 'notes', or 'mathematics'."),
+                ("block", "Stable block id (omit with depth)."),
+                ("response_mode", "'full' (default) or 'compact'."),
+            ],
+        )),
+        "quiz" => Some((
+            "Guess the shape from a render and letter choices. Omit guess to pose; pass single letter A-F to grade. Full catalog: omit --profile first-contact.",
+            &[
+                ("seed", "Seed integer."),
+                ("daily", "Use today's seed."),
+                ("round", "Round index >= 0."),
+                ("choices", "Choice count (2..6)."),
+                ("guess", "Single choice letter (e.g. A)."),
+                ("response_mode", "'full' (default) or 'compact'."),
+            ],
+        )),
+        _ => None,
+    }
+}
+
+fn build_first_contact_catalog(full: &Value) -> Value {
+    let mut filtered = Vec::new();
+    if let Some(tools) = full.get("tools").and_then(Value::as_array) {
+        for name in FIRST_CONTACT_TOOLS {
+            let Some(mut tool) = tools
+                .iter()
+                .find(|entry| entry.get("name").and_then(Value::as_str) == Some(*name))
+                .cloned()
+            else {
+                continue;
+            };
+            if let Some((desc, prop_notes)) = first_contact_copy(name) {
+                tool["description"] = Value::String(desc.to_string());
+                if let Some(obj) = tool.as_object_mut() {
+                    // Omit optional outputSchema from first-contact tools/list so
+                    // watch_show/study_room fit compact local model windows; server
+                    // runtime output validation still checks against the full catalog.
+                    obj.remove("outputSchema");
+                }
+                if let Some(schema) = tool.get_mut("inputSchema") {
+                    strip_nested_descriptions(schema);
+                }
+                if let Some(props) = tool
+                    .get_mut("inputSchema")
+                    .and_then(|s| s.get_mut("properties"))
+                    .and_then(Value::as_object_mut)
+                {
+                    for (prop_key, note) in prop_notes {
+                        if let Some(prop) = props.get_mut(*prop_key).and_then(Value::as_object_mut)
+                        {
+                            prop.insert(
+                                "description".to_string(),
+                                Value::String((*note).to_string()),
+                            );
+                        }
+                    }
+                }
+            }
+            filtered.push(tool);
+        }
+    }
+    json!({ "tools": filtered })
 }
 
 fn add_schema_dialects(mut catalog: Value) -> Value {
@@ -285,7 +521,7 @@ fn build_tools_catalog() -> Value {
             },
             {
                 "name": "play_room",
-                "description": "Play a room: render it and get back an ASCII picture of the result, so you can see what the math does. Add from_t with an explicit destination t for two exact observations and a typed temporal delta; no elapsed duration or path between them is inferred. When you supply pokes or a gesture, the top-level delta separately measures exactly how the math answered your hand at t. This call is stateless: replay the same inputs for the same result. Pass receipt true for a replay proof in structuredContent.encounter; a receipt is not a memory, and asking does not keep the play. Times Tables, Buffon's Needle, the Galton Board, Double Pendulum, Kepler Areas, Parrondo's Trap, and Nontransitive Dice accept a room-owned wager plus aha_summon to walk an engineered aha without App session state; structuredContent.engineeredAha reports the beat.",
+                "description": "Play a room: render it and get back an ASCII picture of the result, so you can see what the math does. Add from_t with an explicit destination t for two exact observations and a typed temporal delta; no elapsed duration or path between them is inferred. When you supply pokes or a gesture, the top-level delta separately measures exactly how the math answered your hand at t. This call is stateless: replay the same inputs for the same result. Pass receipt true for a replay proof in structuredContent.encounter; a receipt is not a memory, and asking does not keep the play. On Times Tables pass place_wager (mandelbrot, nephroid, or circle) then aha_summon true; on Buffon's Needle pass number_wager (1.5..4.5) then aha_summon true; on the Galton Board drop waves with pokes, pass bin_wager (0..16, where the pile those pokes build will peak on the newest coin's run) then aha_summon true; on Double Pendulum release with a gesture, pass ending_wager (together, drifted, or lost) then aha_summon true; on Kepler Areas tune an ellipse with a poke or gesture, pass speed_wager (faster, slower, or same) then aha_summon true; on Parrondo's Trap try a policy with a poke or gesture, pass policy_wager (a, b, or abb) then aha_summon true; on Nontransitive Dice choose with die_choice (a, b, or c), pass counter_wager (a, b, or c), then aha_summon true. Read structuredContent.engineeredAha; reveal_room opens only after play or engineered Aha consolidation.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
@@ -507,7 +743,7 @@ fn build_tools_catalog() -> Value {
             super::project_tools::catalog_entry(),
             {
                 "name": "workspace",
-                "description": "Inspect, edit, retrieve, defer, or clear a compact visit workspace in this MCP process. Retrieval is deliberate and bounded: name one listed room to select up to four current journal entries whose subject exactly names that room, with provenance and a reason for every match. It abstains when evidence is absent and never searches entry text or opaque receipt digests. Play does not write the workspace. It is not a memory, not the journal, and it does not survive process exit. Default op is inspect.",
+                "description": "Inspect, edit, retrieve, defer, or clear a compact visit workspace. The server keeps nothing across process exits: pass the latest snapshot back to continue across calls or processes, or leave snapshot out to start fresh. Retrieval selects up to four current journal entries whose subject exactly names one listed room, with provenance and a reason for every match. Play does not write the workspace. Default op is inspect.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
@@ -516,6 +752,10 @@ fn build_tools_catalog() -> Value {
                             "enum": ["inspect", "edit", "retrieve", "defer", "clear"],
                             "default": "inspect",
                             "description": "inspect (default) returns the current workspace. edit replaces named fields. retrieve resolves exact current journal subjects for one explicit room. defer parks one filled active field. clear drops one field, the deferred lot, or all."
+                        },
+                        "snapshot": {
+                            "type": "object",
+                            "description": "Optional caller-carried workspace snapshot returned by a previous workspace call. Pass it back to continue across processes without server storage; omit to start fresh."
                         },
                         "field": {
                             "type": "string",
@@ -729,7 +969,7 @@ fn build_tools_catalog() -> Value {
             },
             {
                 "name": "save_creation",
-                "description": "Save one Studio graph, field, or parametric pair as a portable, titled, signed capsule. Graphs and pairs store a pitch scale. Fields store a reading and a 2D window; they are seen first and have no scale. Returns bounded .num text, a native numinous:// link, exact parsed fields, and a preview. No host file is created and no host path is accepted or returned. Keep numFile in your own storage, or pass either representation to open_creation and fork_creation. A successful result names next as fork_creation with the returned capsule already bound as parent.",
+                "description": "Save one Studio graph, field, or parametric pair as a portable, titled, signed capsule. Graphs and pairs store a pitch scale. Fields store a reading and a 2D window; they are seen first and have no scale. Returns bounded .num text, a native numinous:// link, exact parsed fields, and a preview. No host file is created and no host path is accepted or returned. Keep numFile in your own storage, or pass either representation to open_creation and fork_creation, or pass its journalSubject explicitly to record_journal with kind creation so a signed arc stays player-owned. A successful result names next as fork_creation with the returned capsule already bound as parent.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {

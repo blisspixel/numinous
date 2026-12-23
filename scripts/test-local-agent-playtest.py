@@ -318,6 +318,9 @@ class BoundaryTests(unittest.TestCase):
             HARNESS.choose_local_model(InventoryClient(), "local:1b")
 
     def test_tool_palettes_are_closed_and_destructive_controls_stay_absent(self) -> None:
+        self.assertIn("watch_show", HARNESS.FIRST_CONTACT_TOOLS)
+        self.assertIn("study_room", HARNESS.FIRST_CONTACT_TOOLS)
+        self.assertEqual(len(HARNESS.FIRST_CONTACT_TOOLS), 7)
         profile = FakeProfile()
         first = HARNESS.select_tools(profile.definitions, "first-contact")
         first_names = {item["function"]["name"] for item in first}
@@ -409,6 +412,10 @@ class LoopTests(unittest.TestCase):
         profile = FakeProfile()
         report = self.execute_playtest(client, profile)
         self.assertEqual(report["result"]["exitReason"], "model_finished")
+        self.assertEqual(
+            report["bounds"]["sentTools"],
+            sorted(HARNESS.FIRST_CONTACT_TOOLS),
+        )
         self.assertEqual(report["result"]["toolCalls"], 2)
         self.assertEqual(report["result"]["successfulToolCalls"], 2)
         self.assertEqual(

@@ -55,9 +55,8 @@ FIRST_CONTACT_TOOLS = frozenset(
         "describe_room",
         "play_room",
         "reveal_room",
-        "predict",
-        "listen_room",
-        "plot_expression",
+        "watch_show",
+        "study_room",
         "quiz",
     }
 )
@@ -853,6 +852,7 @@ def run_playtest(
         "bounds": {
             "palette": palette,
             "availableTools": len(tools),
+            "sentTools": sorted(allowed),
             "maxTurns": max_turns,
             "maxToolCalls": max_tool_calls,
             "contextTokens": context_tokens,

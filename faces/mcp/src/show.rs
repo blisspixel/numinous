@@ -937,15 +937,10 @@ pub(super) fn compact_summary(structured: &Value) -> Option<String> {
     }
     if next_tool == Some("play_room") {
         summary.push_str(&format!(
-            " The score ends by handing you {}: call play_room with the returned next arguments and turn the dial yourself.",
+            " Follow next to call play_room on {}.",
             next?.get("arguments")?.get("id")?.as_str()?
         ));
-    } else if let Some(arguments) = next.and_then(|value| value.get("arguments")) {
-        summary.push_str(&format!(
-            " To continue, call watch_show with position {} and the returned replay arguments.",
-            arguments.get("position")?.as_u64()?
-        ));
-    } else {
+    } else if next.is_none() {
         summary
             .push_str(" The score is complete; restart and leave calls are in structuredContent.");
     }

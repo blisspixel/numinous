@@ -304,7 +304,12 @@ pub(super) fn success_response(id: Value, result: Value) -> Value {
     json!({ "jsonrpc": "2.0", "id": id, "result": result })
 }
 
-pub(super) fn result_for_era(mut result: Value, method: &str, era: RequestEra) -> Value {
+pub(super) fn result_for_era_with_profile(
+    mut result: Value,
+    method: &str,
+    era: RequestEra,
+    profile: crate::catalog::ServerProfile,
+) -> Value {
     if era != RequestEra::Modern {
         return result;
     }
@@ -323,15 +328,19 @@ pub(super) fn result_for_era(mut result: Value, method: &str, era: RequestEra) -
     if let Some(meta) = meta.as_object_mut() {
         meta.insert(SERVER_INFO_META_KEY.to_string(), server_info());
     }
+    let cache_scope = match profile {
+        crate::catalog::ServerProfile::Full => "public",
+        crate::catalog::ServerProfile::FirstContact => "private",
+    };
     if object.get("resultType").and_then(Value::as_str) == Some("complete") {
         match method {
             "server/discover" => {
                 object.insert("ttlMs".to_string(), json!(DISCOVERY_CACHE_TTL_MS));
-                object.insert("cacheScope".to_string(), json!("public"));
+                object.insert("cacheScope".to_string(), json!(cache_scope));
             }
             "tools/list" => {
                 object.insert("ttlMs".to_string(), json!(TOOLS_CACHE_TTL_MS));
-                object.insert("cacheScope".to_string(), json!("public"));
+                object.insert("cacheScope".to_string(), json!(cache_scope));
             }
             _ => {}
         }

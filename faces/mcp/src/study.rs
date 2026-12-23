@@ -257,7 +257,7 @@ fn optional_string<'a>(args: &'a Value, key: &str) -> Result<Option<&'a str>, St
         .transpose()
 }
 
-fn response(args: &Value) -> Result<(String, Value), String> {
+fn response_for_profile(args: &Value, allow_construction: bool) -> Result<(String, Value), String> {
     let room_id = args
         .get("room")
         .and_then(Value::as_str)
@@ -274,6 +274,9 @@ fn response(args: &Value) -> Result<(String, Value), String> {
         .map_err(|error| error.to_string())?;
     let mut text = selected.plain_text();
     let mut structured = study_json::response_json(&selected)?;
+    if !allow_construction && let Some(obj) = structured.as_object_mut() {
+        obj.remove("construction");
+    }
     if let Some(line) = numinous_core::flash_limit_line(room.meta().id) {
         text.push_str(&format!("{line}\n"));
         structured["flashLimit"] = serde_json::Value::String(line);
@@ -281,8 +284,8 @@ fn response(args: &Value) -> Result<(String, Value), String> {
     Ok((text, structured))
 }
 
-pub(super) fn tool(args: &Value) -> Value {
-    match response(args) {
+pub(super) fn tool_for_profile(args: &Value, allow_construction: bool) -> Value {
+    match response_for_profile(args, allow_construction) {
         Ok((text, structured)) => tool_structured(&text, structured),
         Err(message) => tool_error(&message),
     }
