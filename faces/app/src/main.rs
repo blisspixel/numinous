@@ -288,6 +288,21 @@ fn bounded_tick_seconds(elapsed: Duration) -> f64 {
     elapsed.as_secs_f64().clamp(0.0, MAX_TICK_SECONDS)
 }
 
+/// Advance a periodic presentation deadline without drifting or bursting.
+///
+/// When a frame finishes on time or only slightly late, step from `previous`
+/// so the cadence stays locked to `interval`. When the loop fell behind by a
+/// full interval or more (a heavy CPU frame or a long pause), anchor to `now`
+/// so the event loop never emits a catch-up storm.
+fn next_frame_deadline(previous: Instant, now: Instant, interval: Duration) -> Instant {
+    let stepped = previous + interval;
+    if stepped > now {
+        stepped
+    } else {
+        now + interval
+    }
+}
+
 fn fullscreen_toggle_target(is_fullscreen: bool) -> Option<winit::window::Fullscreen> {
     if is_fullscreen {
         None
@@ -529,6 +544,8 @@ struct App {
     frame: u64,
     /// Elapsed-time anchor, so motion does not depend on event-loop load.
     last_tick: Instant,
+    /// Earliest instant for the next periodic presentation tick and redraw.
+    next_frame_at: Instant,
     /// Focused windows animate and speak; background windows hold their state.
     window_active: bool,
     /// Wall-clock anchor used to reconcile presentation-only transitions.
@@ -795,6 +812,7 @@ impl App {
             frame: 0,
             motion: numinous_core::Motion::from_env(),
             last_tick: Instant::now(),
+            next_frame_at: Instant::now(),
             window_active: true,
             inactive_since: None,
             time_scale: 1.0,
@@ -1780,6 +1798,13 @@ impl App {
         }
         self.window_active = true;
         self.last_tick = now;
+        self.next_frame_at = now;
+    }
+
+    fn request_redraw(&self) {
+        if let Some(window) = &self.window {
+            window.request_redraw();
+        }
     }
 
     fn exit_studio(&mut self) {
@@ -2851,6 +2876,9 @@ impl ApplicationHandler for App {
             WindowEvent::CloseRequested => {
                 self.exit_app(event_loop);
             }
+            WindowEvent::Resized(_) | WindowEvent::ScaleFactorChanged { .. } => {
+                self.request_redraw();
+            }
             WindowEvent::RedrawRequested => self.draw(),
             WindowEvent::KeyboardInput {
                 event:
@@ -2860,7 +2888,12 @@ impl ApplicationHandler for App {
                         ..
                     },
                 ..
-            } => self.release_study_key(&logical_key),
+            } => {
+                self.release_study_key(&logical_key);
+                if self.study.is_some() {
+                    self.request_redraw();
+                }
+            }
             WindowEvent::KeyboardInput {
                 event:
                     KeyEvent {
@@ -2871,6 +2904,7 @@ impl ApplicationHandler for App {
                     },
                 ..
             } => {
+                self.request_redraw();
                 if self.handle_study_key(&logical_key, repeat) {
                     return;
                 }
@@ -3426,6 +3460,7 @@ impl ApplicationHandler for App {
                 ..
             } => {
                 if self.handle_study_window_pointer(state) {
+                    self.request_redraw();
                     return;
                 }
                 let point = self.normalized_mouse_point();
@@ -3441,9 +3476,7 @@ impl ApplicationHandler for App {
                             self.apply_menu_intent(intent);
                         }
                     }
-                    if let Some(window) = &self.window {
-                        window.request_redraw();
-                    }
+                    self.request_redraw();
                     return;
                 }
                 if self.paused {
@@ -3463,6 +3496,7 @@ impl ApplicationHandler for App {
                         self.set_pointer_state(mouse_input::pointer_state_after_left_release());
                     }
                 }
+                self.request_redraw();
             }
             WindowEvent::DroppedFile(path) => {
                 if let Some(study) = &mut self.study {
@@ -3470,6 +3504,7 @@ impl ApplicationHandler for App {
                 } else {
                     self.open_dropped_file(&path);
                 }
+                self.request_redraw();
             }
             WindowEvent::Focused(false) => {
                 self.suspend_presentation_clock(Instant::now());
@@ -3483,9 +3518,7 @@ impl ApplicationHandler for App {
                 if let Some(player) = &self.player {
                     player.set_active(false);
                 }
-                if let Some(window) = &self.window {
-                    window.request_redraw();
-                }
+                self.request_redraw();
             }
             WindowEvent::Focused(true) => {
                 self.resume_presentation_clock(Instant::now());
@@ -3496,13 +3529,16 @@ impl ApplicationHandler for App {
                 if let Some(player) = &self.player {
                     player.set_active(true);
                 }
+                self.request_redraw();
             }
             WindowEvent::MouseWheel { delta, .. } => {
                 let lines = match delta {
                     winit::event::MouseScrollDelta::LineDelta(_, y) => f64::from(y),
                     winit::event::MouseScrollDelta::PixelDelta(p) => p.y / 40.0,
                 };
-                let _ = self.apply_wheel_delta(lines);
+                if self.apply_wheel_delta(lines) {
+                    self.request_redraw();
+                }
             }
             WindowEvent::CursorMoved { position, .. } => {
                 self.mouse = (position.x, position.y);
@@ -3515,8 +3551,8 @@ impl ApplicationHandler for App {
                         .normalized_mouse_point()
                         .and_then(|point| layout.item_at(point));
                     let changed = self.menu.pointer_move(hovered);
-                    if changed && let Some(window) = &self.window {
-                        window.request_redraw();
+                    if changed {
+                        self.request_redraw();
                     }
                     return;
                 }
@@ -3552,9 +3588,7 @@ impl ApplicationHandler for App {
                 if !self.clear_study_pointer() {
                     self.clear_pointer_state();
                 }
-                if let Some(window) = &self.window {
-                    window.request_redraw();
-                }
+                self.request_redraw();
             }
             _ => {}
         }
@@ -3566,7 +3600,12 @@ impl ApplicationHandler for App {
             return;
         }
         let now = Instant::now();
-        event_loop.set_control_flow(ControlFlow::WaitUntil(now + FRAME_INTERVAL));
+        if now < self.next_frame_at {
+            event_loop.set_control_flow(ControlFlow::WaitUntil(self.next_frame_at));
+            return;
+        }
+        self.next_frame_at = next_frame_deadline(self.next_frame_at, now, FRAME_INTERVAL);
+        event_loop.set_control_flow(ControlFlow::WaitUntil(self.next_frame_at));
         let since_last_tick = now.saturating_duration_since(self.last_tick);
         let elapsed = bounded_tick_seconds(since_last_tick);
         self.last_tick = now;
@@ -3578,6 +3617,7 @@ impl ApplicationHandler for App {
             return;
         }
         let commands = self.gamepad.poll(now);
+        let gamepad_had_commands = !commands.is_empty();
         let study_captured = self.handle_gamepad_batch(commands);
         self.advance_room_tick(elapsed, since_last_tick.as_secs_f64(), study_captured);
         // A station is a wall-clock broadcast, independent of room pause or a
@@ -3591,8 +3631,10 @@ impl ApplicationHandler for App {
             let _ = self.sync_radio_to_wall_clock();
         }
         self.sync_window_title();
-        if let Some(window) = &self.window {
-            window.request_redraw();
+        // The study reader is static between input events; avoid re-shaping
+        // and re-rasterizing the page at 60 Hz while the player is reading.
+        if self.study.is_none() || gamepad_had_commands {
+            self.request_redraw();
         }
     }
 }
@@ -3721,7 +3763,96 @@ fn no_display_message(cause: &dyn std::fmt::Display) -> String {
     )
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum LaunchAction {
+    Help,
+    Version,
+    Run {
+        fullscreen: bool,
+        start_open: Option<String>,
+    },
+}
+
+fn is_start_open_argument(argument: &str) -> bool {
+    let lower = argument.to_ascii_lowercase();
+    argument.starts_with("numinous://")
+        || lower.ends_with(".num")
+        || lower.ends_with(".project")
+        || numinous_core::studio_experiment(argument).is_some()
+}
+
+fn parse_launch_args(args: &[String], env_fullscreen: bool) -> LaunchAction {
+    let mut fullscreen = env_fullscreen;
+    let mut start_open = None;
+    let mut literal_only = false;
+    for argument in args.iter().skip(1) {
+        if !literal_only {
+            match argument.as_str() {
+                "--" => {
+                    literal_only = true;
+                    continue;
+                }
+                "--help" | "-h" => return LaunchAction::Help,
+                "--version" | "-V" => return LaunchAction::Version,
+                "--fullscreen" | "-f" | "-F" => {
+                    fullscreen = true;
+                    continue;
+                }
+                _ => {}
+            }
+        }
+        if start_open.is_none() && is_start_open_argument(argument) {
+            start_open = Some(argument.clone());
+        }
+    }
+    LaunchAction::Run {
+        fullscreen,
+        start_open,
+    }
+}
+
+fn app_help_text() -> &'static str {
+    concat!(
+        "Numinous windowed app (",
+        env!("CARGO_PKG_VERSION"),
+        ")\n\n",
+        "Usage:\n",
+        "  numinous-app [OPTIONS] [FILE_OR_LINK]\n\n",
+        "Arguments:\n",
+        "  FILE_OR_LINK        Open a .num Studio creation, .project route question,\n",
+        "                      numinous:// link, or bundled Studio experiment id\n\n",
+        "Options:\n",
+        "  -f, -F, --fullscreen  Launch in borderless fullscreen\n",
+        "  -h, --help            Print this help and exit\n",
+        "  -V, --version         Print version and exit\n\n",
+        "Environment:\n",
+        "  NUMINOUS_FULLSCREEN=1     Launch in borderless fullscreen\n",
+        "  NUMINOUS_MUTE=1           Start muted for this launch\n",
+        "  NUMINOUS_REDUCED_MOTION=1 Hold ambient motion still\n",
+        "  NUMINOUS_MONO_AUDIO=1     Mix both audio channels to mono\n",
+    )
+}
+
 fn main() {
+    let args: Vec<String> = std::env::args().collect();
+    let env_full = std::env::var("NUMINOUS_FULLSCREEN")
+        .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
+        .unwrap_or(false);
+    let (start_fullscreen, start_open) = match parse_launch_args(&args, env_full) {
+        LaunchAction::Help => {
+            print!("{}", app_help_text());
+            return;
+        }
+        LaunchAction::Version => {
+            println!("numinous-app {}", env!("CARGO_PKG_VERSION"));
+            return;
+        }
+        LaunchAction::Run {
+            fullscreen,
+            start_open,
+        } => (fullscreen, start_open),
+    };
+
     // The GUI subsystem has no console: a panic would vanish. Every panic
     // writes its message and location to a crash log next to the save files,
     // so any crash report can be triaged from one file. Launched from a
@@ -3749,26 +3880,8 @@ fn main() {
     };
     event_loop.set_control_flow(ControlFlow::Wait);
     let mut app = App::new();
-    // Support --fullscreen / -f / -F and NUMINOUS_FULLSCREEN=1 for launch full screen view.
-    // Gives user-requested video options at entry without adding deps.
-    let args: Vec<String> = std::env::args().collect();
-    let env_full = std::env::var("NUMINOUS_FULLSCREEN")
-        .map(|v| v == "1" || v.to_lowercase() == "true")
-        .unwrap_or(false);
-    app.start_fullscreen = args
-        .iter()
-        .any(|a| a == "--fullscreen" || a == "-f" || a == "-F")
-        || env_full;
-    // A `.num` path or `numinous://` link opens straight into the Studio,
-    // reopened exactly and paused. The capsule file is a front door: opening
-    // it should feel like inserting a cart, not importing a document.
-    app.start_open = args
-        .iter()
-        .skip(1)
-        .find(|argument| {
-            argument.starts_with("numinous://") || argument.to_ascii_lowercase().ends_with(".num")
-        })
-        .cloned();
+    app.start_fullscreen = start_fullscreen;
+    app.start_open = start_open;
     event_loop.run_app(&mut app).expect("run the app");
 }
 

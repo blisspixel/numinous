@@ -7,6 +7,7 @@ project uses evidence-labeled milestones (see [ROADMAP.md](docs/ROADMAP.md)), no
 
 ### Fixed
 - **Scripted input flashing:** `v0.5.0-alpha.28` left Menagerie, Pickover and Pursuit Curves above their recorded flash peaks, and the nightly report failed. A held hand in Menagerie now keeps `c` and `d` still, so beat nudges no longer redraw the figure; its drag peak falls from 10 to 4 and both beat traces are inside the budget. Pursuit Curves no longer swaps between two equally near bugs when the hand is on the centerline. Pickover's hand band for `b` sits 0.05 lower, clear of thin windows on the measured line. Pickover and Pursuit Curves leave the scripted input list, along with Clifford, which alpha.28 had already brought inside the budget. The list falls from 77 rooms to 74.
+- **App frame pacing, idle Study rendering, and CLI launch arguments (`faces/app/src/main.rs`, `faces/app/src/tests.rs`):** paced `about_to_wait` to `FRAME_INTERVAL` with `next_frame_deadline` so software presentation on Wayland sleeps between 60 Hz frames instead of busy-spinning and accelerating frame-counted timers; requested immediate redraws on `Resized` and `ScaleFactorChanged`; avoided 60 Hz `cosmic-text` re-rasterization while the static Study Reader is idle and removed high-frequency `CursorMoved` drag redraw storms; accepted `.project` route files and bundled Studio experiment IDs alongside `.num` and `numinous://` on launch; and handled `--help`/`-h` and `--version`/`-V` before display initialization.
 
 ## [0.5.0-alpha.29] - 2026-12-23
 
