@@ -6244,6 +6244,89 @@ fn controller_can_read_a_collection_and_enter_its_last_room() {
     );
 }
 
+#[test]
+fn next_frame_deadline_holds_phase_and_prevents_catch_up_storms() {
+    use std::time::{Duration, Instant};
+
+    let interval = super::FRAME_INTERVAL;
+    let start = Instant::now();
+
+    // On-time wakeup steps cleanly from the previous deadline.
+    let first = super::next_frame_deadline(start, start, interval);
+    assert_eq!(first, start + interval);
+
+    // Slightly late wakeup preserves phase without drifting forward.
+    let slightly_late = first + Duration::from_millis(2);
+    let second = super::next_frame_deadline(first, slightly_late, interval);
+    assert_eq!(second, first + interval);
+
+    // Falling behind by a full interval or more anchors to now + interval
+    // instead of returning a past deadline that would busy-spin.
+    let stalled = second + interval * 3;
+    let recovered = super::next_frame_deadline(second, stalled, interval);
+    assert_eq!(recovered, stalled + interval);
+    assert!(recovered > stalled);
+}
+
+#[test]
+fn launch_args_handle_help_version_fullscreen_and_all_front_door_inputs() {
+    use super::{LaunchAction, app_help_text, parse_launch_args};
+
+    let argv = |items: &[&str]| items.iter().map(|s| (*s).to_string()).collect::<Vec<_>>();
+
+    assert_eq!(
+        parse_launch_args(&argv(&["numinous-app", "--help"]), false),
+        LaunchAction::Help
+    );
+    assert_eq!(
+        parse_launch_args(&argv(&["numinous-app", "-h"]), true),
+        LaunchAction::Help
+    );
+    assert_eq!(
+        parse_launch_args(&argv(&["numinous-app", "--version"]), false),
+        LaunchAction::Version
+    );
+    assert_eq!(
+        parse_launch_args(&argv(&["numinous-app", "-V"]), false),
+        LaunchAction::Version
+    );
+    assert!(app_help_text().contains(".project"));
+    assert!(app_help_text().contains("--fullscreen"));
+
+    assert_eq!(
+        parse_launch_args(&argv(&["numinous-app", "-f", "route.PROJECT"]), false),
+        LaunchAction::Run {
+            fullscreen: true,
+            start_open: Some("route.PROJECT".to_string()),
+        }
+    );
+    assert_eq!(
+        parse_launch_args(&argv(&["numinous-app", "--", "-weird.num"]), true),
+        LaunchAction::Run {
+            fullscreen: true,
+            start_open: Some("-weird.num".to_string()),
+        }
+    );
+    assert_eq!(
+        parse_launch_args(
+            &argv(&["numinous-app", "numinous://studio?formula=sin(x)"]),
+            false
+        ),
+        LaunchAction::Run {
+            fullscreen: false,
+            start_open: Some("numinous://studio?formula=sin(x)".to_string()),
+        }
+    );
+    let experiment = numinous_core::STUDIO_EXPERIMENTS[0].id;
+    assert_eq!(
+        parse_launch_args(&argv(&["numinous-app", experiment]), false),
+        LaunchAction::Run {
+            fullscreen: false,
+            start_open: Some(experiment.to_string()),
+        }
+    );
+}
+
 #[path = "composition_flash_report.rs"]
 mod composition_flash_report;
 
