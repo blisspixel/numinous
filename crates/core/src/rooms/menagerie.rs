@@ -1,7 +1,7 @@
 //! The Menagerie: a zoo of 2D strange attractors (Clifford / de Jong).
 //!
 //! Four constants drive a million iterations into a luminous creature.
-//! DRAG THE FOUR CONSTANTS (plate x/y sets a pair; phase the rest). See
+//! DRAG TUNES A AND B (plate x/y); c and d hold still under the hand. See
 //! `docs/ROOMS.md`.
 
 use crate::room::{MAX_ROOM_POKES, Room, RoomInput};
@@ -40,8 +40,10 @@ fn params(t: f64, hand: Option<(f64, f64)>, seed: u64) -> (f64, f64, f64, f64) {
         (
             (-1.8 + x * 0.7 + s).clamp(-1.85, -1.05),
             (1.2 + y * 0.7).clamp(1.1, 1.95),
-            (0.7 + u * 0.5).clamp(0.55, 1.35),
-            (0.5 + (1.0 - u) * 0.4).clamp(0.4, 1.0),
+            // Phase must not move the figure under a held hand: every nudge
+            // from a beat would then redraw it at another c and d.
+            0.95,
+            0.7,
         )
     } else {
         (

@@ -69,6 +69,24 @@ fn simulate(mut pos: [(f64, f64); BUGS], speed: f64) -> Vec<[(f64, f64); BUGS]> 
     path
 }
 
+/// The bug whose home corner is nearest the hand.
+///
+/// Phase only scales the square about its center, so the nearest corner is
+/// the same at every phase. Measuring at phase zero keeps a hand on the
+/// centerline, where two corners tie, from swapping bugs by rounding.
+fn nearest_bug(seed: u64, x: f64, y: f64) -> usize {
+    let mut best = 0;
+    let mut best_d = f64::MAX;
+    for (i, c) in start_corners(0.0, seed).iter().enumerate() {
+        let d = crate::fmath::hypot(c.0 - x, c.1 - y);
+        if d < best_d {
+            best_d = d;
+            best = i;
+        }
+    }
+    best
+}
+
 fn path_length(path: &[[(f64, f64); BUGS]], bug: usize) -> f64 {
     let mut len = 0.0;
     for w in path.windows(2) {
@@ -165,16 +183,7 @@ impl Room for Pursuit {
         let hands = finite_pokes(pokes);
         let mut corners = start_corners(phase_unit(t), self.seed);
         if let Some(&(x, y)) = hands.last() {
-            // Nearest bug rehomed to hand.
-            let mut best = 0usize;
-            let mut best_d = f64::MAX;
-            for (i, c) in corners.iter().enumerate() {
-                let d = crate::fmath::hypot(c.0 - x, c.1 - y);
-                if d < best_d {
-                    best_d = d;
-                    best = i;
-                }
-            }
+            let best = nearest_bug(self.seed, x, y);
             corners[best] = (x, y);
         }
         let speed = 0.01;
@@ -190,15 +199,7 @@ impl Room for Pursuit {
         }
         let mut corners = start_corners(phase_unit(t), self.seed);
         if let Some(&(x, y)) = hands.last() {
-            let mut best = 0usize;
-            let mut best_d = f64::MAX;
-            for (i, c) in corners.iter().enumerate() {
-                let d = crate::fmath::hypot(c.0 - x, c.1 - y);
-                if d < best_d {
-                    best_d = d;
-                    best = i;
-                }
-            }
+            let best = nearest_bug(self.seed, x, y);
             corners[best] = (x, y);
             let path = simulate(corners, 0.01);
             let len = path_length(&path, best);
