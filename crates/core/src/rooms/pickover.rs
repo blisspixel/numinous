@@ -43,8 +43,10 @@ fn params(t: f64, hand: Option<(f64, f64)>, seed: u64) -> (f64, f64, f64, f64) {
         (seed % 5) as f64 * 0.015
     };
     let _ = phase_unit(t);
+    // The hand's b band sits lower than the tour's. Around b = 2.45 a sideways
+    // drag crosses thin windows where the figure drops out and comes back.
     let (da, db) = if let Some((x, y)) = hand {
-        ((x - 0.5) * 0.18, (y - 0.5) * 0.22)
+        ((x - 0.5) * 0.18, (y - 0.5) * 0.22 - 0.05)
     } else {
         (0.0, 0.0)
     };

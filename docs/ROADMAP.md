@@ -272,7 +272,7 @@ measures 6 in Phosphor and 13 to 14 in the other listed eras at normal
 speed. The sole remaining faster-tour-only entry is `times-tables` (Vector
 only, general rate 6 at 8x), left untouched to preserve its flagship golden
 sweep from the two-times table through the four-lobe target at k = 5. The
-scripted input lookup is a separate list of 77 rooms. An
+scripted input lookup is a separate list of 74 rooms. An
 automatic-tour change leaves those drag and beat warnings where they are.
 The [regional red room review](https://github.com/blisspixel/numinous/issues/487)
 records the earlier rates and the changes to each tour or palette.
@@ -552,7 +552,7 @@ and the owner doc carries the standing description.
   fourth sample, where the signs are opposite. The ordinary 32-note melody
   already differs. The roadmap names which remaining regional rooms flash
   in the picture at normal speed, and which flash only on a faster tour.
-  The scripted input lookup stays a separate list of 77 rooms. Sensory
+  The scripted input lookup stays a separate list of 74 rooms. Sensory
   Alpha's physical exit and Understanding's qualifying study stay open.
   See [release notes](releases/v0.5.0-alpha.26.md).
 
