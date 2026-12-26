@@ -10,6 +10,10 @@ use std::f64::consts::{FRAC_PI_2, PI, TAU};
 
 use crate::surface::Surface;
 
+#[path = "times_tables_chord.rs"]
+mod chord;
+pub use chord::ChordAction;
+
 /// Hand band for the place wager (bottom of the plate). Dial control stays above.
 pub const WAGER_BAND_Y: f64 = 0.88;
 /// Morph progress at or above this value completes the restructure beat.
@@ -130,6 +134,8 @@ pub struct TimesTablesAha {
     earn: Option<EarnPath>,
     hover: Option<CardioidHome>,
     morph_progress: f64,
+    trial: Option<chord::Trial>,
+    trial_round: u64,
 }
 
 impl Default for TimesTablesAha {
@@ -148,7 +154,37 @@ impl TimesTablesAha {
             earn: None,
             hover: None,
             morph_progress: 0.0,
+            trial: None,
+            trial_round: 0,
         }
+    }
+
+    /// The optional chord comparison never changes the earned beat or wager.
+    pub fn chord_action(&mut self, action: ChordAction, seed: u64) -> bool {
+        if !self.allow_reveal_text() {
+            return false;
+        }
+        if action == ChordAction::Toggle {
+            if self.trial.take().is_none() {
+                self.trial = Some(chord::Trial::new(seed.wrapping_add(self.trial_round)));
+                self.trial_round = self.trial_round.wrapping_add(1);
+            }
+            return true;
+        }
+        if let Some(trial) = self.trial.as_mut() {
+            trial.act(action);
+            return true;
+        }
+        false
+    }
+
+    /// Draw the paused chord comparison, returning false when the dial owns the plate.
+    pub fn draw_chord_trial(&self, canvas: &mut dyn Surface) -> bool {
+        if let Some(trial) = self.trial {
+            trial.draw(canvas);
+            return true;
+        }
+        false
     }
 
     /// Current beat.
@@ -322,6 +358,9 @@ impl TimesTablesAha {
     /// Compact status for the footer. Stays short for narrow windows.
     #[must_use]
     pub fn status(&self, dial: Option<&str>) -> String {
+        if let Some(trial) = self.trial {
+            return trial.status();
+        }
         match self.beat {
             AhaBeat::Explore => dial.unwrap_or("DRAG THE DIAL").to_string(),
             // Language-light place invite: where does this heart also live?
@@ -350,7 +389,7 @@ impl TimesTablesAha {
                 None => "BOTH  PRESS E".to_string(),
             },
             AhaBeat::Consolidated => match dial {
-                Some(d) => format!("ONE HEART  {d}"),
+                Some(d) => format!("3 CHORD  {d}"),
                 None => "ONE HEART  E:WHY".to_string(),
             },
         }
@@ -425,7 +464,7 @@ impl TimesTablesAha {
     }
 }
 
-/// Times-table chord envelope at K=2 (unit cardioid, cusp at the right).
+/// Times-table chord envelope at K=2 (unit circle, cusp at t = pi).
 #[must_use]
 pub fn times_table_envelope(t: f64) -> (f64, f64) {
     let t = if t.is_finite() { t } else { 0.0 };

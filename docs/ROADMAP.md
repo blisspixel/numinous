@@ -15,7 +15,7 @@ in [history/ROADMAP_LEDGER.md](history/ROADMAP_LEDGER.md).
 
 Reviewed 2026-12-23.
 
-**Current release state: 0.5.0-alpha.29, Sensory Alpha active with its exit
+**Current release state: 0.5.0-alpha.30, Sensory Alpha active with its exit
 open.** The 0.1 Public Foundation, 0.2 Flagship Proof, and 0.3 Tactile Alpha
 agent-and-machine exits are met and stay CI-locked. The package minor names
 the active milestone, not the oldest open gate. Understanding Alpha's external
@@ -498,6 +498,10 @@ above without adding release gates or reordering **Next, in order**.
 One line per release; the release notes in `../CHANGELOG.md` carry the detail,
 and the owner doc carries the standing description.
 
+- **`v0.5.0-alpha.30` (2026-12-26)** adds the optional Times Tables
+  chord comparison, carries the three scripted flash fixes and includes the
+  Wayland pacing, idle Study and launch argument changes. See the
+  [release notes](releases/v0.5.0-alpha.30.md).
 - **`v0.5.0-alpha.29` (2026-12-23):** Engineering quality and maintainability
   pass on Roadmap Row 7 (`Structural debts`): extracts `maintenance.rs`,
   `radio.rs`, `workbenches.rs`, and `media_export.rs` from `faces/cli/src/main.rs`
@@ -880,6 +884,13 @@ part of this exit; it is deferred to 0.8 / 1.0.
 **Goal:** Build **one** flagship room (and a second on the same pattern) to
 high quality, plus enough shell to frame it, proved on all three faces without
 waiting for recruited humans.
+
+**Optional follow-up (#567, Built).** After the Times Tables reveal the
+App can freeze one K=2 chord, step either way and compare two marks. The core
+uses the same unshifted contact for graphics and coordinate feedback. The
+original wager and progression stay independent. No new public tool or
+learning outcome is claimed. An unseen-offset human transfer check remains
+a hypothesis.
 
 **The room:** **Times Tables** (modular multiplication circles), with **Buffon**
 as the second generation-before-reveal check (see `ROOMS.md`, `PEDAGOGY.md`).

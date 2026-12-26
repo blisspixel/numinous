@@ -92,7 +92,7 @@ first. The [player's manual](https://github.com/blisspixel/numinous/blob/main/do
 
 ## Current state
 
-**0.5.0-alpha.29** is a playable alpha with 365 catalog rooms, 47 MCP tools,
+**0.5.0-alpha.30** is a playable alpha with 365 catalog rooms, 47 MCP tools,
 and 24 verified core mathematical oracles. Sensory Alpha is
 active. Understanding Alpha's qualifying study remains open.
 [Roadmap](https://github.com/blisspixel/numinous/blob/main/docs/ROADMAP.md#now) · [Changelog](https://github.com/blisspixel/numinous/blob/main/CHANGELOG.md) · [Verification](VERIFY.md)
