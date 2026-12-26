@@ -133,6 +133,20 @@ with **U** or **Cabinet > Experiment** to leave the score with the current dial.
 Check [motion, sound, and flashing](#motion-sound-and-flashing) before play if
 those affect you.
 
+**Try one chord.** In the App, finish the Times Tables experiment and confirm
+the reveal. When the dial says **3 CHORD**, press **3**. The plate holds the
+two-times table still. Press comma or period to step one chord back or
+forward. Which mark stays on the chord through the whole turn? Try several
+positions before choosing **1** for the cross or **2** for the open square.
+Press **3** to go back at any time. This never changes your wager or progress.
+
+After a choice the footer names the true mark. It lies one third of the
+way from the starting point P to its double-angle partner Q. The pair after
+**C** gives the real and imaginary coordinates on the Mandelbrot cardioid,
+before any screen rotation or shift. Keep stepping. **P=Q** means the chord
+has shrunk to a point. At **CUSP** the curve stops and turns. Neither is an
+ordinary tangent check. A single crossing proves nothing.
+
 Use `numinous update` for an installer-created installation. It prints
 `update=installed`, `update=current`, or `update=refused`. A refusal exits
 nonzero and leaves the installation unchanged. Use

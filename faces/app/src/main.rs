@@ -3263,6 +3263,9 @@ impl ApplicationHandler for App {
                                 (self.time_scale / 2.0).max(numinous_core::MIN_TIME_SCALE);
                         }
                         Key::Named(NamedKey::Space) => self.toggle_pause(),
+                        Key::Character(c)
+                            if (!repeat || matches!(c.as_str(), "," | "."))
+                                && self.chord_key(c.as_str()) => {}
                         // Times Tables place wager: 1 Mandelbrot, 2 Nephroid, 3 Circle.
                         Key::Character(c)
                             if matches!(c.as_str(), "1" | "2" | "3")

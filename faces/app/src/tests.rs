@@ -682,6 +682,23 @@ fn times_tables_chosen_experiment_requires_observation_and_confirmation() {
     assert!(app.times_tables_aha.allow_reveal_text());
     assert!(app.journey.has_consolidated("times-tables"));
     let persisted_once = std::fs::read(&app.journey_file).expect("persisted consolidation");
+
+    // The optional comparison is paced by keys and has no journey side effects.
+    assert!(!app.chord_key("."));
+    assert!(app.chord_key("3"));
+    assert!(app.current_status_override(900).unwrap().contains("STAYS?"));
+    let mut initial = numinous_core::Canvas::new(100, 50);
+    assert!(app.draw_chosen_experiment(&mut initial));
+    assert!(app.chord_key("."));
+    assert!(app.chord_key(","));
+    let mut restored = numinous_core::Canvas::new(100, 50);
+    assert!(app.draw_chosen_experiment(&mut restored));
+    assert_eq!(initial.to_text(), restored.to_text());
+    assert!(app.chord_key("2"));
+    assert!(app.current_status_override(900).unwrap().contains("C="));
+    assert!(app.chord_key("3"));
+    assert_eq!(app.times_tables_aha.beat(), AhaBeat::Consolidated);
+    assert_eq!(app.times_tables_aha.wager(), Some(CardioidHome::Circle));
     app.record_current_aha_consolidation();
     app.record_current_aha_consolidation();
     assert_eq!(app.journey.consolidated.len(), 1);

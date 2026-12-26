@@ -297,6 +297,9 @@ impl App {
         let room = &self.rooms[self.current];
         let room_inputs = &self.inputs;
         if room.meta().id == "times-tables" && self.times_tables_aha.uses_aha_plate() {
+            if self.times_tables_aha.draw_chord_trial(surface) {
+                return true;
+            }
             let phase = effective_room_phase(room.meta().id, self.t, &self.inputs, self.the_show);
             let k = numinous_core::rooms::times_tables::TimesTables::new_with(self.variation)
                 .live_multiplier(phase, room_inputs);
@@ -720,6 +723,22 @@ impl App {
             self.record_current_aha_consolidation();
         }
         advanced
+    }
+
+    pub(super) fn chord_key(&mut self, key: &str) -> bool {
+        use numinous_core::rooms::times_tables_aha::ChordAction;
+        if !self.current_room_is_times_tables() || !self.chosen_experiment_active() {
+            return false;
+        }
+        let action = match key {
+            "3" => ChordAction::Toggle,
+            "," => ChordAction::Back,
+            "." => ChordAction::Forward,
+            "1" => ChordAction::Cross,
+            "2" => ChordAction::Square,
+            _ => return false,
+        };
+        self.times_tables_aha.chord_action(action, self.variation)
     }
 
     pub(super) fn commit_times_tables_wager(
