@@ -166,6 +166,8 @@ class SavedWindowsRegistration:
 
 def _registry_snapshot(key: str) -> RegistryTree | None:
     """Read typed data; only a missing root key means absence, in any locale."""
+    if sys.platform != "win32":
+        raise RoundtripError("Windows registry inspection requires Windows")
     import winreg
 
     def read(handle: Any) -> RegistryTree:
@@ -198,6 +200,8 @@ def _registry_snapshot(key: str) -> RegistryTree | None:
 
 def _prune_registry_additions(key: str, original: RegistryTree) -> None:
     """Remove added data after import, without deleting a captured original key."""
+    if sys.platform != "win32":
+        raise RoundtripError("Windows registry cleanup requires Windows")
     import winreg
 
     def prune(path: str, expected: RegistryTree) -> None:

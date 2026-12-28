@@ -1325,6 +1325,8 @@ def process_is_alive(pid: int) -> bool:
 
 def windows_process_is_alive(pid: int) -> bool:
     """Query a Windows process handle without delivering a signal."""
+    if sys.platform != "win32":
+        return False
     import ctypes
     from ctypes import wintypes
 

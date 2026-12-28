@@ -875,7 +875,7 @@ def reject_link_like_ancestry(root: Path, destination: Path) -> None:
 
 def final_path_for_descriptor(descriptor: int, fallback: Path) -> str:
     """Return the operating system's final path for one newly opened receipt."""
-    if os.name != "nt":
+    if sys.platform != "win32":
         return os.path.normcase(str(fallback.resolve(strict=True)))
     import ctypes
     import msvcrt
