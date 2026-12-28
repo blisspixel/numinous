@@ -15,6 +15,7 @@ import threading
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from typing import Any
 from unittest import mock
 
 sys.dont_write_bytecode = True
@@ -23,7 +24,7 @@ ROOT = Path(__file__).resolve().parent.parent
 DRIVER = ROOT / "scripts" / "mcp-play.py"
 
 
-def load_driver():
+def load_driver() -> Any:
     spec = importlib.util.spec_from_file_location("numinous_mcp_play", DRIVER)
     if spec is None or spec.loader is None:
         raise RuntimeError("could not load mcp-play.py")
@@ -90,7 +91,7 @@ def initialize_repository(root: Path) -> str:
     ).stdout.strip()
 
 
-def fake_artifact(driver, path: Path):
+def fake_artifact(driver: Any, path: Path) -> Any:
     digest = hashlib.sha256(path.read_bytes()).hexdigest()
     return driver.BuiltArtifact(
         path=path,
@@ -107,7 +108,7 @@ class McpPlayLifecycleTests(unittest.TestCase):
 
         class ReparsePath:
             @staticmethod
-            def lstat():
+            def lstat() -> Any:
                 return type(
                     "Metadata",
                     (),
@@ -115,7 +116,7 @@ class McpPlayLifecycleTests(unittest.TestCase):
                 )()
 
             @staticmethod
-            def is_symlink():
+            def is_symlink() -> bool:
                 return False
 
         with mock.patch.object(
@@ -240,7 +241,7 @@ class McpPlayLifecycleTests(unittest.TestCase):
                         return_value=bounded_parents,
                     ),
                 ):
-                    return driver._has_unbound_cargo_configuration(env)
+                    return bool(driver._has_unbound_cargo_configuration(env))
 
             self.assertTrue(configured({"CARGO_HOME": str(cargo_home)}))
             ancestor_config.unlink()
@@ -340,7 +341,9 @@ class McpPlayLifecycleTests(unittest.TestCase):
             binary.write_bytes(b"original executable")
             artifact = fake_artifact(driver, binary)
 
-            def replace_during_run(*_args, **kwargs):
+            def replace_during_run(
+                *_args: Any, **kwargs: Any
+            ) -> subprocess.CompletedProcess[bytes]:
                 binary.write_bytes(b"replacement executable")
                 response = {"jsonrpc": "2.0", "id": 1, "result": {}}
                 kwargs["stdout"].write((json.dumps(response) + "\n").encode())
@@ -362,16 +365,15 @@ class McpPlayLifecycleTests(unittest.TestCase):
         lock = threading.Lock()
         captured: list[tuple[Path, Path, Path, Path]] = []
 
-        def fake_run(*_args, **kwargs):
+        def fake_run(
+            *_args: Any, **kwargs: Any
+        ) -> subprocess.CompletedProcess[bytes]:
             env = kwargs["env"]
-            paths = tuple(
-                Path(env[name])
-                for name in (
-                    "NUMINOUS_JOURNEY",
-                    "NUMINOUS_SCORES",
-                    "NUMINOUS_CAIRN",
-                    "NUMINOUS_JOURNAL",
-                )
+            paths = (
+                Path(env["NUMINOUS_JOURNEY"]),
+                Path(env["NUMINOUS_SCORES"]),
+                Path(env["NUMINOUS_CAIRN"]),
+                Path(env["NUMINOUS_JOURNAL"]),
             )
             self.assertEqual(len({path.parent for path in paths}), 1)
             self.assertEqual(Path(env["HOME"]), paths[0].parent)
@@ -433,7 +435,9 @@ class McpPlayLifecycleTests(unittest.TestCase):
     def test_session_rejects_excess_output_before_decoding(self) -> None:
         driver = load_driver()
 
-        def fake_run(*_args, **kwargs):
+        def fake_run(
+            *_args: Any, **kwargs: Any
+        ) -> subprocess.CompletedProcess[bytes]:
             kwargs["stdout"].write(b"x" * (driver.MAX_RESPONSE_LINE_BYTES + 2))
             return subprocess.CompletedProcess(args=["fake-server"], returncode=0)
 

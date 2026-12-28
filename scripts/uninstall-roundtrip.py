@@ -361,7 +361,7 @@ def run(
             f"{step} failed with exit {result.returncode}\n"
             f"stdout:\n{result.stdout[-2000:]}\nstderr:\n{result.stderr[-2000:]}"
         )
-    return result.stdout
+    return str(result.stdout)
 
 
 def _pump_ready_bytes(
@@ -867,7 +867,7 @@ def main(argv: list[str] | None = None) -> int:
         checks = [{"name": "roundtrip", "passed": False, "detail": str(error)}]
 
     failed = [check for check in checks if not check["passed"]]
-    summary = {
+    summary: dict[str, Any] = {
         "suite": "uninstall-roundtrip",
         "passed": not failed,
         "platform": platform.system(),

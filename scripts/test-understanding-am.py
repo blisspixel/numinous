@@ -9,11 +9,12 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from typing import Any
 
 ROOT = Path(__file__).resolve().parent.parent
 
 
-def load(name: str, relative: str):
+def load(name: str, relative: str) -> Any:
     path = ROOT / relative
     spec = importlib.util.spec_from_file_location(name, path)
     if spec is None or spec.loader is None:
@@ -29,7 +30,7 @@ pipeline = load("numinous_understanding_am_pipeline", "scripts/understanding-am-
 
 
 class AuditorTests(unittest.TestCase):
-    def valid_registration(self) -> dict:
+    def valid_registration(self) -> dict[str, Any]:
         return {
             "schemaVersion": "numinous-understanding-registration-v1",
             "protocolVersion": "0.4-v6",

@@ -16,7 +16,7 @@ class SensoryPlatformProofTests(unittest.TestCase):
         self.workflow = WORKFLOW.read_text(encoding="utf-8")
         self.manifest = APP_MANIFEST.read_text(encoding="utf-8")
 
-    def test_contract_runs_once_in_every_local_and_ci_gate(self):
+    def test_contract_runs_once_in_every_local_and_ci_gate(self) -> None:
         # This file had no wiring check at all, so nothing noticed that the
         # release gate never ran it. A contract CI requires and verify skips is
         # a gate that reports success for work it did not judge.
@@ -32,11 +32,11 @@ class SensoryPlatformProofTests(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertEqual(path.read_text(encoding="utf-8").count(command), 1)
 
-    def test_probe_target_requires_the_disabled_feature(self):
+    def test_probe_target_requires_the_disabled_feature(self) -> None:
         self.assertIn('name = "sensory_platform"', self.manifest)
         self.assertIn('required-features = ["gpu-post"]', self.manifest)
 
-    def test_the_existing_build_matrix_owns_all_three_runtime_proofs(self):
+    def test_the_existing_build_matrix_owns_all_three_runtime_proofs(self) -> None:
         self.assertIn("os: [ubuntu-24.04, macos-latest, windows-latest]", self.workflow)
         self.assertIn("Linux direct App surface proof", self.workflow)
         self.assertIn("Native direct App surface proof", self.workflow)
@@ -54,12 +54,12 @@ class SensoryPlatformProofTests(unittest.TestCase):
                 "hosted CI must not claim physical pacing authority",
             )
 
-    def test_linux_has_a_window_server_and_vulkan_runtime(self):
+    def test_linux_has_a_window_server_and_vulkan_runtime(self) -> None:
         self.assertIn("libxkbcommon-x11-0 mesa-vulkan-drivers xvfb", self.workflow)
         self.assertIn("WGPU_BACKEND: vulkan", self.workflow)
         self.assertIn("xvfb-run -a cargo run", self.workflow)
 
-    def test_each_platform_retains_a_failure_receipt(self):
+    def test_each_platform_retains_a_failure_receipt(self) -> None:
         marker = "- name: Retain App surface proof"
         start = self.workflow.find(marker)
         self.assertNotEqual(start, -1)

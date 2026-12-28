@@ -19,7 +19,7 @@ import threading
 import time
 from datetime import date
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any, Callable, Iterator, cast
 
 ROOT = Path(__file__).resolve().parent.parent
 AGENT_ROOT = ROOT / ".agent"
@@ -55,7 +55,7 @@ CONSENT_TEXT = (
 )
 
 
-def load_local_module(name: str, path: Path):
+def load_local_module(name: str, path: Path) -> Any:
     """Load one repository script without changing its CLI filename."""
     spec = importlib.util.spec_from_file_location(name, path)
     if spec is None or spec.loader is None:
@@ -536,7 +536,7 @@ def load_state(path: Path) -> dict[str, Any]:
 def repository_commit() -> str:
     """Return the clean tracked repository revision used for every encounter."""
     try:
-        return study.repository_commit()
+        return str(study.repository_commit())
     except study.StudyError as error:
         raise CollectorError(str(error)) from error
 
@@ -544,7 +544,7 @@ def repository_commit() -> str:
 def study_source_sha256(revision: str) -> str:
     """Return the committed runtime-source identity for one exact revision."""
     try:
-        return study.study_source_identity(revision)
+        return str(study.study_source_identity(revision))
     except study.StudyError as error:
         raise CollectorError(str(error)) from error
 
@@ -564,7 +564,7 @@ def require_attempt_start_receipt(
         study.validate_attempt_start_receipt(receipt, expected_sha256)
     except study.StudyError as error:
         raise CollectorError(f"attempt start receipt is invalid: {error}") from error
-    return study.content_sha256(receipt)
+    return str(study.content_sha256(receipt))
 
 
 def require_committed_file(path: Path, label: str) -> None:
@@ -684,7 +684,7 @@ def project_mcp_result(
     tool: str,
     result: dict[str, Any],
     arguments: dict[str, Any],
-    expected_server_info: dict[str, Any],
+    expected_server_info: Any,
 ) -> dict[str, Any]:
     """Validate one exact MCP result schema and retain its public projection."""
     if tool not in MCP_RESULT_FIELDS:
@@ -1186,7 +1186,7 @@ def transition_thread_mutex(ledger: Path) -> threading.RLock:
 
 
 @contextlib.contextmanager
-def serialized_transition_file(ledger: Path):
+def serialized_transition_file(ledger: Path) -> Iterator[None]:
     """Serialize one complete cohort read, decision, receipt, and state transition."""
     marker_path = transition_path(ledger)
     marker = {
@@ -1238,14 +1238,16 @@ def serialized_transition_file(ledger: Path):
 
 
 @contextlib.contextmanager
-def serialized_transition(ledger: Path):
+def serialized_transition(ledger: Path) -> Iterator[None]:
     """Serialize one transition across threads and independent processes."""
     with transition_thread_mutex(ledger):
         with serialized_transition_file(ledger):
             yield
 
 
-def serialize_state_transition(handler: Callable[[argparse.Namespace], None]):
+def serialize_state_transition(
+    handler: Callable[[argparse.Namespace], None],
+) -> Callable[[argparse.Namespace], None]:
     """Wrap a mutating state command in the per-state transition mutex."""
 
     def serialized(args: argparse.Namespace) -> None:
@@ -1369,7 +1371,7 @@ def read_marker(path: Path, expected_fields: set[str], schema: str) -> dict[str,
 
 
 @contextlib.contextmanager
-def serialized_recovery_file(ledger: Path):
+def serialized_recovery_file(ledger: Path) -> Iterator[bool]:
     """Own the live transition marker throughout one dead-owner recovery."""
     recovery = recovery_path(ledger)
     recovery_marker = {
@@ -1431,14 +1433,16 @@ def serialized_recovery_file(ledger: Path):
 
 
 @contextlib.contextmanager
-def serialized_recovery(ledger: Path):
+def serialized_recovery(ledger: Path) -> Iterator[bool]:
     """Serialize recovery against same-process and cross-process mutations."""
     with transition_thread_mutex(ledger):
         with serialized_recovery_file(ledger) as reclaimed:
             yield reclaimed
 
 
-def serialize_recovery(handler: Callable[[argparse.Namespace, bool], None]):
+def serialize_recovery(
+    handler: Callable[[argparse.Namespace, bool], None],
+) -> Callable[[argparse.Namespace], None]:
     """Wrap recovery in a mutex and a live transition ownership claim."""
 
     def serialized(args: argparse.Namespace) -> None:
@@ -1589,7 +1593,9 @@ def read_verified_ledger(
     receipts, anchor = read_committed_receipts(ledger, manifest)
     if not receipts or anchor is None:
         return []
-    return study.verify_receipt_anchor(manifest, receipts, anchor)
+    return cast(
+        list[dict[str, Any]], study.verify_receipt_anchor(manifest, receipts, anchor)
+    )
 
 
 def remove_ledger_artifacts(ledger: Path, description: str) -> None:
@@ -1900,15 +1906,17 @@ def session_actions(
 
 def current_request_id(state: dict[str, Any]) -> str:
     """Bind a participant response to exactly one cursor and repair state."""
-    return study.content_sha256(
-        {
-            "schemaVersion": STATE_SCHEMA,
-            "sessionId": state["sessionId"],
-            "cursor": state["cursor"],
-            "repairPending": state["repairPending"],
-            "consentPending": state["consentPending"],
-            "manifestSha256": state["manifestSha256"],
-        }
+    return str(
+        study.content_sha256(
+            {
+                "schemaVersion": STATE_SCHEMA,
+                "sessionId": state["sessionId"],
+                "cursor": state["cursor"],
+                "repairPending": state["repairPending"],
+                "consentPending": state["consentPending"],
+                "manifestSha256": state["manifestSha256"],
+            }
+        )
     )
 
 
@@ -1969,7 +1977,7 @@ def resolved_action_call(
     """Resolve the one participant-authored Formula call from sealed prior evidence."""
     call = action["call"]
     if call["arguments"].get("expr") != "__PARTICIPANT_EXPRESSION__":
-        return call
+        return cast(dict[str, Any], call)
     constructions = [
         event
         for event in prior_events
@@ -2333,11 +2341,14 @@ def advance(
         def bound_tool_caller(
             tool: str, arguments: dict[str, Any]
         ) -> tuple[dict[str, Any], dict[str, Any]]:
-            return mcp_play.isolated_tool_call(
-                tool,
-                arguments,
-                expected_revision=state["numinousCommit"],
-                expected_source_sha256=source_sha256,
+            return cast(
+                tuple[dict[str, Any], dict[str, Any]],
+                mcp_play.isolated_tool_call(
+                    tool,
+                    arguments,
+                    expected_revision=state["numinousCommit"],
+                    expected_source_sha256=source_sha256,
+                ),
             )
 
         tool_caller = bound_tool_caller
@@ -2380,6 +2391,7 @@ def advance(
                 study.validate_mcp_build_receipt(build_receipt, binary_sha256)
             except study.StudyError as error:
                 raise CollectorError(f"isolated MCP build receipt differs: {error}") from error
+            assert isinstance(build_receipt, dict)
             if (
                 build_receipt["sourceRevision"] != state["numinousCommit"]
                 or build_receipt["studySourceSha256"]
@@ -3098,7 +3110,7 @@ def interruption_stage(
     if action["kind"] == "distractor":
         return "distractor"
     if action["kind"] == "probe":
-        return action["phase"]
+        return str(action["phase"])
     raise CollectorError("collector cursor has an unsupported interruption stage")
 
 
@@ -3106,12 +3118,14 @@ def terminal_request_sha256(
     state: dict[str, Any], action: str, request_id: str
 ) -> str:
     """Commit a terminal action to the exact participant request it settles."""
-    return study.content_sha256(
-        {
-            "sessionId": state["sessionId"],
-            "requestId": request_id,
-            "action": action,
-        }
+    return str(
+        study.content_sha256(
+            {
+                "sessionId": state["sessionId"],
+                "requestId": request_id,
+                "action": action,
+            }
+        )
     )
 
 
@@ -3226,6 +3240,7 @@ def command_withdraw(args: argparse.Namespace) -> None:
     state = load_state(state_path)
     participant = read_input(args.input)
     expected_withdrawal = withdrawal_request(state, False)
+    assert expected_withdrawal is not None
     if participant != {
         "requestId": expected_withdrawal["requestId"],
         "terminalAction": "withdraw",

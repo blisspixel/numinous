@@ -19,6 +19,8 @@ import tempfile
 from typing import BinaryIO
 import zipfile
 
+ArchiveStream = BinaryIO | tempfile.SpooledTemporaryFile[bytes]
+
 
 ROOT = Path(__file__).resolve().parent.parent
 VERSION_RE = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?$")
@@ -591,7 +593,7 @@ def reject_zip64_extra(extra: bytes) -> None:
         position += field_size
 
 
-def zip_archive_entry_count(source: BinaryIO) -> int:
+def zip_archive_entry_count(source: ArchiveStream) -> int:
     """Validate and count classic ZIP metadata before ZipFile constructs it."""
     size = source.seek(0, os.SEEK_END)
     tail_size = min(size, ZIP_END_RECORD_SIZE + ZIP_MAX_COMMENT_BYTES)
@@ -726,7 +728,9 @@ def parse_tar_number(field: bytes, label: str) -> int:
     return int(text, 8)
 
 
-def read_tar_payload(source: BinaryIO, declared_size: int, member_name: str) -> bytes:
+def read_tar_payload(
+    source: BinaryIO | gzip.GzipFile, declared_size: int, member_name: str
+) -> bytes:
     """Read one already-admitted tar payload exactly."""
     try:
         data = source.read(declared_size)
@@ -749,7 +753,7 @@ def canonical_tar_text(field: bytes, label: str) -> str:
 
 
 def tar_files(
-    snapshot: BinaryIO, admitted_directories: set[str] | None = None
+    snapshot: ArchiveStream, admitted_directories: set[str] | None = None
 ) -> dict[str, bytes]:
     """Read the canonical ustar subset without hidden extension processing."""
     files: dict[str, bytes] = {}
@@ -820,7 +824,7 @@ def tar_files(
     return files
 
 
-def copy_archive_snapshot(path: Path, snapshot: BinaryIO) -> str:
+def copy_archive_snapshot(path: Path, snapshot: ArchiveStream) -> str:
     """Copy one ordinary archive once and hash the exact immutable snapshot."""
     try:
         before = path.lstat()
@@ -855,7 +859,7 @@ def copy_archive_snapshot(path: Path, snapshot: BinaryIO) -> str:
 
 
 def archive_snapshot_files(
-    snapshot: BinaryIO,
+    snapshot: ArchiveStream,
     archive_name: str,
     admitted_directories: set[str] | None = None,
 ) -> dict[str, bytes]:
@@ -994,6 +998,12 @@ def verify_archive(
     version = metadata["version"]
     target = metadata["target"]
     kind = metadata["kind"]
+    if (
+        not isinstance(version, str)
+        or not isinstance(target, str)
+        or not isinstance(kind, str)
+    ):
+        raise ValueError("release metadata fields must be strings")
     if kind == "binaries":
         suffix = TARGETS.get(target, (None, None))[0]
         if suffix is None:
@@ -1363,12 +1373,13 @@ def inspect_pe(data: bytes) -> tuple[str, list[str]]:
     def directory(index: int) -> tuple[int, int]:
         if index >= directory_count:
             return 0, 0
-        return unpack_at(
+        rva, size = unpack_at(
             data,
             "<II",
             optional_offset + 112 + index * 8,
             "PE data directory",
         )
+        return rva, size
 
     imports: list[str] = []
     import_rva, import_size = directory(1)
@@ -1474,7 +1485,12 @@ def native_archive_inventory(
     target = metadata.get("target")
     version = metadata.get("version")
     revision = metadata.get("commit")
-    if metadata.get("kind") != "binaries" or target not in NATIVE_TARGETS:
+    if (
+        metadata.get("kind") != "binaries"
+        or not isinstance(target, str)
+        or target not in NATIVE_TARGETS
+        or not isinstance(version, str)
+    ):
         raise ValueError("verified archive is not a supported binary release")
     validate_version(version)
     if not isinstance(revision, str) or re.fullmatch(r"[0-9a-f]{40}", revision) is None:

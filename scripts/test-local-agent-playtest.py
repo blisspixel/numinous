@@ -12,9 +12,11 @@ import tempfile
 import unittest
 import urllib.error
 from contextlib import redirect_stdout
+from email.message import Message
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from threading import Thread
 from pathlib import Path
+from typing import Any
 from unittest import mock
 
 sys.dont_write_bytecode = True
@@ -23,7 +25,7 @@ ROOT = Path(__file__).resolve().parent.parent
 HARNESS_PATH = ROOT / "scripts" / "local-agent-playtest.py"
 
 
-def load_harness():
+def load_harness() -> Any:
     spec = importlib.util.spec_from_file_location(
         "numinous_local_agent_playtest", HARNESS_PATH
     )
@@ -38,7 +40,7 @@ def load_harness():
 HARNESS = load_harness()
 
 
-def tool_definition(name: str) -> dict:
+def tool_definition(name: str) -> dict[str, Any]:
     return {
         "name": name,
         "description": f"Use {name} as a bounded player action.",
@@ -51,8 +53,11 @@ def tool_definition(name: str) -> dict:
 
 
 def assistant_response(
-    *, content: str = "", calls: list[dict] | None = None, thinking: str | None = None
-) -> dict:
+    *,
+    content: str = "",
+    calls: list[dict[str, Any]] | None = None,
+    thinking: str | None = None,
+) -> dict[str, Any]:
     message = {
         "role": "assistant",
         "content": content,
@@ -71,16 +76,22 @@ def assistant_response(
     }
 
 
-def call(name: str, arguments: dict) -> dict:
+def call(name: str, arguments: dict[str, Any]) -> dict[str, Any]:
     return {"function": {"name": name, "arguments": arguments}}
 
 
 class FakeClient:
-    def __init__(self, responses: list[dict | Exception]) -> None:
+    def __init__(self, responses: list[dict[str, Any] | Exception]) -> None:
         self.responses = list(responses)
-        self.requests: list[dict] = []
+        self.requests: list[dict[str, Any]] = []
 
-    def chat(self, model, messages, tools, **options):
+    def chat(
+        self,
+        model: str,
+        messages: list[dict[str, Any]],
+        tools: list[dict[str, Any]],
+        **options: Any,
+    ) -> dict[str, Any]:
         self.requests.append(
             {
                 "model": model,
@@ -102,15 +113,15 @@ class FakeProfile:
         names = set(HARNESS.FIRST_CONTACT_TOOLS)
         names.update({"forget", "erase_journal", "broadcast_session", "scores"})
         self.definitions = [tool_definition(name) for name in sorted(names)]
-        self.calls: list[tuple[str, dict]] = []
+        self.calls: list[tuple[str, dict[str, Any]]] = []
 
-    def list_tools(self):
+    def list_tools(self) -> tuple[list[dict[str, Any]], dict[str, str]]:
         return self.definitions, {
             "schemaVersion": "numinous-mcp-development-build-receipt-v1",
             "binarySha256": "a" * 64,
         }
 
-    def call_tool(self, name, arguments):
+    def call_tool(self, name: str, arguments: dict[str, Any]) -> dict[str, Any]:
         self.calls.append((name, arguments))
         return {
             "content": [{"type": "text", "text": f"{name} answered."}],
@@ -125,7 +136,7 @@ class BoundaryTests(unittest.TestCase):
 
         class ReparsePath:
             @staticmethod
-            def lstat():
+            def lstat() -> Any:
                 return type(
                     "Metadata",
                     (),
@@ -133,7 +144,7 @@ class BoundaryTests(unittest.TestCase):
                 )()
 
             @staticmethod
-            def is_symlink():
+            def is_symlink() -> bool:
                 return False
 
         with mock.patch.object(
@@ -180,8 +191,8 @@ class BoundaryTests(unittest.TestCase):
         for version in ["0.12.6", "0.40.7", "0.12.6+build"]:
             with mock.patch.object(client, "_request", return_value={"version": version}):
                 client.require_full_context_support()
-        for version in ["0.12.5", "0.12.6-rc1", "unknown", None]:
-            with mock.patch.object(client, "_request", return_value={"version": version}):
+        for bad_version in ["0.12.5", "0.12.6-rc1", "unknown", None]:
+            with mock.patch.object(client, "_request", return_value={"version": bad_version}):
                 with self.assertRaisesRegex(HARNESS.LocalPlaytestError, "0.12.6"):
                     client.require_full_context_support()
 
@@ -197,7 +208,7 @@ class BoundaryTests(unittest.TestCase):
         for status, message, counts in cases:
             with self.subTest(message=message):
                 body = io.BytesIO(json.dumps({"error": message}).encode())
-                failure = urllib.error.HTTPError("", status, "PRIVATE REASON", {}, body)
+                failure = urllib.error.HTTPError("", status, "PRIVATE REASON", Message(), body)
                 with mock.patch.object(client._opener, "open", side_effect=failure):
                     with self.assertRaises(HARNESS.LocalPlaytestError) as caught:
                         client.chat("local:2b", [], [], seed=0, context_tokens=8192)
@@ -214,13 +225,13 @@ class BoundaryTests(unittest.TestCase):
         requests = []
 
         class Redirect(BaseHTTPRequestHandler):
-            def do_GET(self):
+            def do_GET(self) -> None:
                 requests.append(self.path)
                 self.send_response(302 if self.path == "/api/tags" else 200)
                 self.send_header("Location", "/next")
                 self.end_headers()
 
-            def log_message(self, *args):
+            def log_message(self, format: str, *args: Any) -> None:
                 pass
 
         with HTTPServer(("127.0.0.1", 0), Redirect) as server:
@@ -253,7 +264,7 @@ class BoundaryTests(unittest.TestCase):
 
     def test_model_must_be_installed_with_weights_and_tools(self) -> None:
         class InventoryClient:
-            def installed_models(self):
+            def installed_models(self) -> list[dict[str, Any]]:
                 return [
                     {
                         "name": "larger:24b",
@@ -269,7 +280,7 @@ class BoundaryTests(unittest.TestCase):
                     }
                 ]
 
-            def show_model(self, model):
+            def show_model(self, model: str) -> dict[str, Any]:
                 self.model = model
                 return {"capabilities": ["completion", "tools"]}
 
@@ -288,9 +299,9 @@ class BoundaryTests(unittest.TestCase):
             for field in ("remote_model", "remote_host"):
                 with self.subTest(source=source, field=field):
                     client = mock.Mock()
-                    alias = {"model": "alias:small", "size": 1, "digest": "a" * 64}
-                    local = {"model": "local:2b", "size": 2, "digest": "b" * 64}
-                    alias_details = {"capabilities": ["tools"]}
+                    alias: dict[str, Any] = {"model": "alias:small", "size": 1, "digest": "a" * 64}
+                    local: dict[str, Any] = {"model": "local:2b", "size": 2, "digest": "b" * 64}
+                    alias_details: dict[str, Any] = {"capabilities": ["tools"]}
                     (alias if source == "inventory" else alias_details)[field] = "remote"
                     client.installed_models.return_value = [alias, local]
                     client.show_model.side_effect = lambda name: (
@@ -307,11 +318,11 @@ class BoundaryTests(unittest.TestCase):
     def test_selected_model_requires_a_valid_local_digest(self) -> None:
         class InventoryClient:
             @staticmethod
-            def installed_models():
+            def installed_models() -> list[dict[str, Any]]:
                 return [{"name": "local:1b", "size": 1, "digest": "bad"}]
 
             @staticmethod
-            def show_model(_model):
+            def show_model(_model: str) -> dict[str, Any]:
                 raise AssertionError("an unverified local payload was inspected")
 
         with self.assertRaisesRegex(HARNESS.LocalPlaytestError, "digest"):
@@ -366,7 +377,9 @@ class BoundaryTests(unittest.TestCase):
 
 class LoopTests(unittest.TestCase):
     @staticmethod
-    def execute_playtest(client: FakeClient, profile: FakeProfile, **overrides):
+    def execute_playtest(
+        client: FakeClient, profile: FakeProfile, **overrides: Any
+    ) -> Any:
         arguments = {
             "model": "devstral-small-2:24b",
             "model_inventory": {
@@ -559,7 +572,7 @@ class LoopTests(unittest.TestCase):
 
     def test_overflow_exits_nonzero_and_prints_the_reason(self) -> None:
         class Client(FakeClient):
-            def require_full_context_support(self):
+            def require_full_context_support(self) -> None:
                 pass
 
         client = Client([HARNESS.ContextOverflow()])
@@ -633,7 +646,7 @@ class TranscriptTests(unittest.TestCase):
                 path = HARNESS.transcript_path("logs/visit.json")
                 original_link = HARNESS.os.link
 
-                def occupy_then_link(source, destination):
+                def occupy_then_link(source: Path, destination: Path) -> Any:
                     destination.write_text("existing", encoding="utf-8")
                     return original_link(source, destination)
 
