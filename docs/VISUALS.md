@@ -409,6 +409,47 @@ today, and these identities will follow the wing ruling (`ROOMS.md`):
 - **Planned:** HDR still capture after that pipeline exists, longer video
   export, and operating-system registration of the native URL scheme.
 
+## Emissive-art ablation harness (#570)
+
+An offline ablation layer in `crates/gpu/src/ablation.rs` (`SoftwarePostProcessor`,
+`BoundedPersistence`, `evaluate_ablation_suite`), parameterized `PostConfig` in
+`crates/gpu/src/post.rs` (`gpu-post` remains disabled by default), and the
+`emissive_ablation` example measure one visual layer at a time on three frozen
+rooms (`times-tables` at `t=0.25`, `mandelbrot` at `t=0.10`, `lorenz` at
+`t=0.35`) without altering shipped rendering, room math, or approved goldens.
+
+Local measurement on one Windows host (`NVIDIA GeForce RTX 4090`, Vulkan,
+`DiscreteGpu`, 240x140 65-frame 60 Hz flash loops plus 1080p/1440p timing):
+
+- **`times-tables` (sparse chord crossings):** `selective-emissive`
+  (`threshold=0.82`, `bloom=0.52`, `exposure=1.05`, `radius=0.65`,
+  `selective_floor=0.35`) and `tight-halo` (`0.86 / 0.42 / 1.04 / 0.50 / 0.40`)
+  keep the dark stage closer to `tone-map-only` (`0.005`-`0.006` vs `0.007` in
+  `current-post`), raise crossing contrast (`2.024`-`2.030` vs `1.997`), keep
+  secondary-mark retention above `0.94`, preserve `Era::Phosphor` monochrome
+  ordering and all four Eras, and record `0.0/s` whole-frame and regional
+  general/red flashes. Adding a subtle `wing-graded` tint slightly lowered
+  contrast (`2.017` vs `2.024`) while preserving monochrome order.
+- **`mandelbrot` (continuous field):** peak luminance stays below `threshold`,
+  so `current-post` matches `tone-map-only` (`0.524` peak, `4.554` contrast,
+  `0.0/s` whole and regional flashes) with no glare over continuous fields.
+- **`lorenz` (moving attractor trace):** whole-frame flashes stay `0.0/s`
+  across all six treatments; baseline regional general flashes (`11.0/s` at
+  240x140) drop to `9.0/s` under `selective-emissive` and `8.0/s` under
+  `tight-halo` (with dark stage `0.007` vs `0.014` in `current-post`).
+  `BoundedPersistence` decays monotonically by `exp(-dt / tau)` and resets to
+  exact zero on room change, parameter jump, pause, and reduced-motion still
+  without touching room simulation state.
+- **1080p / 1440p CPU vs GPU (`times-tables`):** single-threaded CPU software
+  halo takes `66.4 ms` p50 at 1080p (`51.8 MB` buffers) and `121.5 ms` p50 at
+  1440p (`103.7 MB`), while GPU `SensoryPostRenderer` (`selective-emissive`)
+  measures `8.83 ms` wall p50 (`0.037 ms` device) at 1080p and `19.60 ms` wall
+  p50 (`0.176 ms` device) at 1440p.
+
+These measurements are local ablation evidence, not a WCAG certification and
+not promotion of `gpu-post` to default. The 6-receipt physical promotion gate
+remains required before changing default rendering.
+
 ## Open questions
 1. Bloom approach: physically-based HDR bloom vs. a cheaper stylized glow, per performance budget on integrated GPUs.
 2. Deep-zoom precision for Mandelbrot: when to switch from f32 to emulated double-double / perturbation, and whether that forces a dedicated render path.

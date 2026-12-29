@@ -37,5 +37,9 @@ required-features = ["gpu-post"]
 name = "surface_spike"
 required-features = ["gpu-post"]
 
+[[example]]
+name = "emissive_ablation"
+required-features = ["gpu-post"]
+
 [lints]
 workspace = true

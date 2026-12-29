@@ -8,8 +8,8 @@ struct PostParams {
     threshold: f32,
     bloom_strength: f32,
     exposure: f32,
-    padding_0: f32,
-    padding_1: f32,
+    blur_radius_scale: f32,
+    selective_floor: f32,
     padding_2: f32,
 };
 
@@ -48,12 +48,17 @@ fn bright_pass(input: VertexOutput) -> @location(0) vec4<f32> {
         + textureSample(source_texture, linear_sampler, input.uv + vec2<f32>(offset.x, offset.y)).rgb
     ) * 0.25;
     let luminance = dot(color, vec3<f32>(0.2126, 0.7152, 0.0722));
+    var mask = 1.0;
+    if params.selective_floor > 0.0 {
+        let span = max(params.threshold - params.selective_floor, 0.0001);
+        mask = clamp((luminance - params.selective_floor) / span, 0.0, 1.0);
+    }
     let contribution = max(luminance - params.threshold, 0.0) / max(luminance, 0.0001);
-    return vec4<f32>(color * contribution, 1.0);
+    return vec4<f32>(color * contribution * mask, 1.0);
 }
 
 fn blur(input: VertexOutput, direction: vec2<f32>) -> vec4<f32> {
-    let step = params.inverse_source_size * direction;
+    let step = params.inverse_source_size * direction * params.blur_radius_scale;
     var color = textureSample(source_texture, linear_sampler, input.uv).rgb * 0.227027;
     color += textureSample(source_texture, linear_sampler, input.uv + step * 1.384615).rgb * 0.316216;
     color += textureSample(source_texture, linear_sampler, input.uv - step * 1.384615).rgb * 0.316216;
