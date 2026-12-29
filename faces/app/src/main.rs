@@ -3165,6 +3165,9 @@ impl ApplicationHandler for App {
                     if self.handle_bifurcation_key(&logical_key, repeat) {
                         return;
                     }
+                    if self.handle_huffman_key(&logical_key, repeat) {
+                        return;
+                    }
                     if self.overture_key(&logical_key) {
                         return;
                     }

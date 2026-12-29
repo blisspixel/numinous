@@ -76,8 +76,17 @@ pub mod gesture_score;
 pub mod graph_slope;
 pub mod hackenbush;
 pub mod hackenbush_oracle;
+pub mod huffman;
 pub mod humor;
 pub mod insights;
+pub use huffman::{
+    AttributionVerdict, DEFAULT_TACTILE_HEIGHT_MM, DEFAULT_TACTILE_WIDTH_MM, HuffmanCommand,
+    HuffmanDialDiff, HuffmanStudyReport, MIN_TACTILE_LINK_LENGTH_MM, MIN_TACTILE_MARGIN_MM,
+    MIN_TACTILE_NODE_SPACING_MM, StudyValidationError, TACTILE_MACHINE_PROVENANCE, TactileDiagram,
+    TactileLayoutError, TactileLink, TactileNode, audit_branch_explanation, compare_records,
+    next_merge_pair_matches_record, parse_lightest_pair_from_explorer_text, render_tactile_diagram,
+    validate_study_report,
+};
 pub use insights::{INSIGHTS, insight};
 pub mod interval;
 pub use interval::{Direction, Interval, WholeRatio};

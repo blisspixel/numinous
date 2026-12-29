@@ -5,6 +5,7 @@
 use std::cmp::Ordering;
 use std::fmt::Write as _;
 
+use crate::huffman::{HuffmanCommand, compare_records};
 use crate::room::{MAX_ROOM_POKES, Room, RoomInput};
 use crate::surface::Surface;
 
@@ -641,7 +642,13 @@ fn draw_bars(canvas: &mut dyn Surface, rec: &HuffmanRecord, seed: u64) {
     canvas.line(0, ay, width as i32 - 1, ay, '-');
 }
 
-fn draw_tree_overlay(canvas: &mut dyn Surface, rec: &HuffmanRecord, step: usize) {
+fn draw_tree_overlay(
+    canvas: &mut dyn Surface,
+    rec: &HuffmanRecord,
+    step: usize,
+    focus_symbol: Option<char>,
+    pending_pick: Option<usize>,
+) {
     let (width, height) = canvas.draw_bounds();
     if width < SYMBOL_COUNT * 2 || height < 8 {
         return;
@@ -651,9 +658,36 @@ fn draw_tree_overlay(canvas: &mut dyn Surface, rec: &HuffmanRecord, step: usize)
     let bar_w = (width / n).max(2);
     let mut node_pos: Vec<(i32, i32)> = vec![(0, 0); rec.nodes.len()];
     let leaf_y = (height as i32 - 2).max(1);
+    let bar_base_y = (height as i32 - 1).max(leaf_y);
+    let active_groups = rec.groups_at_step(clamped);
+    let focus_steps: Vec<usize> = focus_symbol
+        .and_then(|sym| rec.depth_adding_merges(sym))
+        .unwrap_or_default();
+    let pending_id = pending_pick.and_then(|slot| active_groups.get(slot).map(|g| g.id));
+    let lightest_ids = (
+        active_groups.first().map(|g| g.id),
+        active_groups.get(1).map(|g| g.id),
+    );
+    let max_leaf_w = rec
+        .weights
+        .iter()
+        .copied()
+        .fold(0.0_f64, f64::max)
+        .max(1e-9);
+
     for (i, pos) in node_pos.iter_mut().take(n).enumerate() {
         let x = ((i * bar_w) as i32 + 1).min(width as i32 - 1);
         *pos = (x, leaf_y);
+        let id = i as u8;
+        let is_highlighted = pending_id == Some(id)
+            || lightest_ids.0 == Some(id)
+            || lightest_ids.1 == Some(id)
+            || focus_symbol.is_some_and(|sym| sym.eq_ignore_ascii_case(&symbol_letter(i)));
+        let bar_h = ((rec.weights[i] / max_leaf_w) * (height as f64 * 0.22)).round() as i32;
+        if bar_h > 0 && x + 1 < width as i32 {
+            let mark = if is_highlighted { '#' } else { '=' };
+            canvas.line(x + 1, (bar_base_y - bar_h).max(1), x + 1, bar_base_y, mark);
+        }
         canvas.plot(x, leaf_y, symbol_letter(i));
     }
 
@@ -666,33 +700,122 @@ fn draw_tree_overlay(canvas: &mut dyn Surface, rec: &HuffmanRecord, step: usize)
         let mx = (lx + rx) / 2;
         let my = leaf_y - ((join.step as i32 * span_y) / (total_steps as i32 + 1));
         node_pos[join.merged.id as usize] = (mx, my);
+        let on_focus = focus_steps.contains(&join.step);
+        let is_hot = join.step == clamped
+            || on_focus
+            || pending_id == Some(join.merged.id)
+            || lightest_ids.0 == Some(join.merged.id)
+            || lightest_ids.1 == Some(join.merged.id);
         canvas.line(lx, ly, mx, my, '/');
         canvas.line(rx, ry, mx, my, '\\');
-        canvas.plot(mx, my, if join.step == clamped { '#' } else { '=' });
+        canvas.plot(mx, my, if is_hot { '#' } else { '=' });
+    }
+}
+
+fn draw_branch_explorer_canvas(
+    canvas: &mut dyn Surface,
+    rec: &HuffmanRecord,
+    step: usize,
+    focus_symbol: Option<char>,
+    pending_pick: Option<usize>,
+) {
+    let (width, height) = canvas.draw_bounds();
+    if width < 16 || height < 8 {
+        return;
+    }
+    let clamped = step.min(rec.joins.len());
+    let groups = rec.groups_at_step(clamped);
+    let max_w = groups
+        .iter()
+        .map(|g| g.weight)
+        .fold(0.0_f64, f64::max)
+        .max(1e-9);
+    let row_step = ((height - 2) / groups.len().max(1)).clamp(1, 3);
+    let bar_x0 = 11i32.min(width as i32 - 4);
+    let bar_span = (width as i32 - bar_x0 - 2).max(2);
+
+    for (idx, group) in groups.iter().enumerate() {
+        let y = 1 + (idx * row_step) as i32;
+        if y >= height as i32 - 1 {
+            break;
+        }
+        let slot_digit = char::from(b'1' + (idx as u8).min(7));
+        canvas.plot(1, y, slot_digit);
+        for (c_idx, ch) in group.label.chars().take(7).enumerate() {
+            canvas.plot(3 + c_idx as i32, y, ch);
+        }
+        let len = ((group.weight / max_w) * bar_span as f64).round().max(1.0) as i32;
+        let is_focus = focus_symbol
+            .is_some_and(|sym| group.label.contains(sym.to_ascii_uppercase()));
+        let is_next_pair = clamped < rec.joins.len() && idx < 2;
+        let mark = if pending_pick == Some(idx) || is_focus || is_next_pair {
+            '#'
+        } else {
+            '='
+        };
+        canvas.line(bar_x0, y, (bar_x0 + len).min(width as i32 - 1), y, mark);
+    }
+}
+
+fn draw_step_table_canvas(canvas: &mut dyn Surface, rec: &HuffmanRecord, step: usize) {
+    let (width, height) = canvas.draw_bounds();
+    if width < 16 || height < 8 {
+        return;
+    }
+    let clamped = step.min(rec.joins.len());
+    let row_step = ((height - 2) / JOIN_COUNT.max(1)).clamp(1, 3);
+    let bar_x0 = 12i32.min(width as i32 - 4);
+    let bar_span = (width as i32 - bar_x0 - 2).max(2);
+
+    for join in &rec.joins {
+        let y = 1 + ((join.step - 1) * row_step) as i32;
+        if y >= height as i32 - 1 {
+            break;
+        }
+        let step_digit = char::from(b'0' + (join.step as u8).min(9));
+        canvas.plot(1, y, step_digit);
+        for (c_idx, ch) in join.merged.label.chars().take(8).enumerate() {
+            canvas.plot(3 + c_idx as i32, y, ch);
+        }
+        let len = (join.merged.weight.clamp(0.0, 1.0) * bar_span as f64)
+            .round()
+            .max(1.0) as i32;
+        let mark = if join.step == clamped {
+            '#'
+        } else if join.step < clamped {
+            '='
+        } else {
+            '-'
+        };
+        canvas.line(bar_x0, y, (bar_x0 + len).min(width as i32 - 1), y, mark);
     }
 }
 
 #[derive(Debug, Clone)]
 struct InteractiveState {
     hand: Option<(f64, f64)>,
+    previous_hand: Option<(f64, f64)>,
     pointer_count: u64,
     step: usize,
     view: HuffmanView,
     focus_symbol: Option<char>,
     pending_pick: Option<usize>,
     last_guess: Option<PairGuessOutcome>,
+    compare_dial: bool,
     used_decision_controls: bool,
 }
 
 fn replay_interactive_state(t: f64, seed: u64, inputs: &[RoomInput]) -> InteractiveState {
     let mut state = InteractiveState {
         hand: None,
+        previous_hand: None,
         pointer_count: 0,
         step: 0,
         view: HuffmanView::Bars,
         focus_symbol: None,
         pending_pick: None,
         last_guess: None,
+        compare_dial: false,
         used_decision_controls: false,
     };
 
@@ -701,86 +824,169 @@ fn replay_interactive_state(t: f64, seed: u64, inputs: &[RoomInput]) -> Interact
             RoomInput::PointerDown { x, y, .. } | RoomInput::PointerMove { x, y, .. }
                 if x.is_finite() && y.is_finite() =>
             {
-                state.hand = Some((x.clamp(0.0, 1.0), y.clamp(0.0, 1.0)));
+                let next_hand = (x.clamp(0.0, 1.0), y.clamp(0.0, 1.0));
+                if state.hand != Some(next_hand) {
+                    state.previous_hand = state.hand;
+                }
+                state.hand = Some(next_hand);
                 state.pointer_count = state.pointer_count.saturating_add(1);
                 state.pending_pick = None;
                 state.last_guess = None;
             }
-            RoomInput::Key { ch } => match ch {
-                ']' | 'n' | 'N' | '>' => {
-                    state.used_decision_controls = true;
-                    if state.view == HuffmanView::Bars {
-                        state.view = HuffmanView::TreePanel;
-                    }
-                    state.step = (state.step + 1).min(JOIN_COUNT);
-                    state.pending_pick = None;
-                    state.last_guess = None;
-                }
-                '[' | 'p' | 'P' | '<' => {
-                    state.used_decision_controls = true;
-                    if state.view == HuffmanView::Bars {
-                        state.view = HuffmanView::TreePanel;
-                    }
-                    state.step = state.step.saturating_sub(1);
-                    state.pending_pick = None;
-                    state.last_guess = None;
-                }
-                'v' | 'V' | 't' | 'T' => {
-                    state.used_decision_controls = true;
-                    state.view = match state.view {
-                        HuffmanView::Bars => HuffmanView::TreePanel,
-                        HuffmanView::TreePanel => HuffmanView::BranchExplorer,
-                        HuffmanView::BranchExplorer => HuffmanView::StepTable,
-                        HuffmanView::StepTable => HuffmanView::Bars,
-                    };
-                }
-                '0' | 'r' | 'R' => {
-                    state.step = 0;
-                    state.view = HuffmanView::Bars;
-                    state.focus_symbol = None;
-                    state.pending_pick = None;
-                    state.last_guess = None;
-                    state.used_decision_controls = false;
-                }
-                'a'..='h' | 'A'..='H' => {
-                    state.used_decision_controls = true;
-                    state.focus_symbol = Some(ch.to_ascii_uppercase());
-                    if state.view == HuffmanView::Bars {
-                        state.view = HuffmanView::BranchExplorer;
-                    }
-                }
-                '1'..='8' => {
-                    state.used_decision_controls = true;
-                    if state.view == HuffmanView::Bars {
-                        state.view = HuffmanView::BranchExplorer;
-                    }
-                    let slot = (ch as u8 - b'1') as usize;
-                    if let Some(first_slot) = state.pending_pick.take() {
-                        let rec = HuffmanRecord::from_dial(t, state.hand, seed);
-                        let groups = rec.groups_at_step(state.step);
-                        if let (Some(first), Some(second)) = (groups.get(first_slot), groups.get(slot))
-                        {
-                            let outcome = rec.evaluate_pair_guess(state.step, first.id, second.id);
-                            let advance = matches!(
-                                outcome,
-                                PairGuessOutcome::ExactReplay { .. }
-                                    | PairGuessOutcome::EquivalentTie { .. }
-                            );
-                            state.last_guess = Some(outcome);
-                            if advance {
-                                state.step = (state.step + 1).min(JOIN_COUNT);
+            RoomInput::Key { ch } => {
+                if let Some(cmd) = HuffmanCommand::from_key(ch) {
+                    match cmd {
+                        HuffmanCommand::StepForward => {
+                            state.used_decision_controls = true;
+                            if state.view == HuffmanView::Bars {
+                                state.view = HuffmanView::TreePanel;
                             }
-                        } else {
-                            state.last_guess = Some(PairGuessOutcome::InvalidSelection {
-                                explanation: "Selected group index out of range.".to_string(),
-                            });
+                            state.step = (state.step + 1).min(JOIN_COUNT);
+                            state.pending_pick = None;
+                            state.last_guess = None;
                         }
-                    } else {
-                        state.pending_pick = Some(slot);
+                        HuffmanCommand::StepBack => {
+                            state.used_decision_controls = true;
+                            if state.view == HuffmanView::Bars {
+                                state.view = HuffmanView::TreePanel;
+                            }
+                            state.step = state.step.saturating_sub(1);
+                            state.pending_pick = None;
+                            state.last_guess = None;
+                        }
+                        HuffmanCommand::CycleView => {
+                            state.used_decision_controls = true;
+                            state.compare_dial = false;
+                            state.pending_pick = None;
+                            state.last_guess = None;
+                            state.view = match state.view {
+                                HuffmanView::Bars => HuffmanView::TreePanel,
+                                HuffmanView::TreePanel => HuffmanView::BranchExplorer,
+                                HuffmanView::BranchExplorer => HuffmanView::StepTable,
+                                HuffmanView::StepTable => HuffmanView::Bars,
+                            };
+                        }
+                        HuffmanCommand::CycleFocusSymbol => {
+                            state.used_decision_controls = true;
+                            state.compare_dial = false;
+                            state.pending_pick = None;
+                            state.last_guess = None;
+                            state.focus_symbol = match state.focus_symbol {
+                                None => Some(SYMBOL_LETTERS[0]),
+                                Some(sym) => SYMBOL_LETTERS
+                                    .iter()
+                                    .position(|&c| c == sym)
+                                    .and_then(|i| SYMBOL_LETTERS.get(i + 1).copied()),
+                            };
+                            if state.view == HuffmanView::Bars {
+                                state.view = HuffmanView::BranchExplorer;
+                            }
+                        }
+                        HuffmanCommand::ToggleDialCompare => {
+                            state.used_decision_controls = true;
+                            state.compare_dial = !state.compare_dial;
+                            if state.view == HuffmanView::Bars {
+                                state.view = HuffmanView::BranchExplorer;
+                            }
+                        }
+                        HuffmanCommand::Reset => {
+                            state.step = 0;
+                            state.view = HuffmanView::Bars;
+                            state.focus_symbol = None;
+                            state.pending_pick = None;
+                            state.last_guess = None;
+                            state.compare_dial = false;
+                            state.used_decision_controls = false;
+                        }
+                        HuffmanCommand::PickSlot(slot) => {
+                            state.used_decision_controls = true;
+                            state.compare_dial = false;
+                            if state.view == HuffmanView::Bars {
+                                state.view = HuffmanView::BranchExplorer;
+                            }
+                            if let Some(first_slot) = state.pending_pick.take() {
+                                let rec = HuffmanRecord::from_dial(t, state.hand, seed);
+                                let groups = rec.groups_at_step(state.step);
+                                if let (Some(first), Some(second)) =
+                                    (groups.get(first_slot), groups.get(slot))
+                                {
+                                    let outcome =
+                                        rec.evaluate_pair_guess(state.step, first.id, second.id);
+                                    let advance = matches!(
+                                        outcome,
+                                        PairGuessOutcome::ExactReplay { .. }
+                                            | PairGuessOutcome::EquivalentTie { .. }
+                                    );
+                                    state.last_guess = Some(outcome);
+                                    if advance {
+                                        state.step = (state.step + 1).min(JOIN_COUNT);
+                                    }
+                                } else {
+                                    state.last_guess = Some(PairGuessOutcome::InvalidSelection {
+                                        explanation: "Selected group index out of range."
+                                            .to_string(),
+                                    });
+                                }
+                            } else {
+                                state.pending_pick = Some(slot);
+                            }
+                        }
                     }
+                    continue;
                 }
-                _ => {}
-            },
+                match ch {
+                    ']' | 'n' | 'N' | '>' => {
+                        state.used_decision_controls = true;
+                        if state.view == HuffmanView::Bars {
+                            state.view = HuffmanView::TreePanel;
+                        }
+                        state.step = (state.step + 1).min(JOIN_COUNT);
+                        state.pending_pick = None;
+                        state.last_guess = None;
+                    }
+                    '[' | 'p' | 'P' | '<' => {
+                        state.used_decision_controls = true;
+                        if state.view == HuffmanView::Bars {
+                            state.view = HuffmanView::TreePanel;
+                        }
+                        state.step = state.step.saturating_sub(1);
+                        state.pending_pick = None;
+                        state.last_guess = None;
+                    }
+                    't' | 'T' => {
+                        state.used_decision_controls = true;
+                        state.compare_dial = false;
+                        state.pending_pick = None;
+                        state.last_guess = None;
+                        state.view = match state.view {
+                            HuffmanView::Bars => HuffmanView::TreePanel,
+                            HuffmanView::TreePanel => HuffmanView::BranchExplorer,
+                            HuffmanView::BranchExplorer => HuffmanView::StepTable,
+                            HuffmanView::StepTable => HuffmanView::Bars,
+                        };
+                    }
+                    '0' | 'r' | 'R' => {
+                        state.step = 0;
+                        state.view = HuffmanView::Bars;
+                        state.focus_symbol = None;
+                        state.pending_pick = None;
+                        state.last_guess = None;
+                        state.compare_dial = false;
+                        state.used_decision_controls = false;
+                    }
+                    'a'..='h' | 'A'..='H' => {
+                        state.used_decision_controls = true;
+                        state.compare_dial = false;
+                        state.pending_pick = None;
+                        state.last_guess = None;
+                        state.focus_symbol = Some(ch.to_ascii_uppercase());
+                        if state.view == HuffmanView::Bars {
+                            state.view = HuffmanView::BranchExplorer;
+                        }
+                    }
+                    _ => {}
+                }
+            }
             RoomInput::PointerUp { .. }
             | RoomInput::PointerCancel
             | RoomInput::PointerDown { .. }
@@ -867,7 +1073,24 @@ impl Room for HuffmanTree {
             return;
         }
         let rec = HuffmanRecord::from_dial(t, state.hand, self.seed);
-        draw_tree_overlay(canvas, &rec, state.step);
+        match state.view {
+            HuffmanView::Bars => {}
+            HuffmanView::TreePanel => {
+                draw_tree_overlay(canvas, &rec, state.step, state.focus_symbol, state.pending_pick);
+            }
+            HuffmanView::BranchExplorer => {
+                draw_branch_explorer_canvas(
+                    canvas,
+                    &rec,
+                    state.step,
+                    state.focus_symbol,
+                    state.pending_pick,
+                );
+            }
+            HuffmanView::StepTable => {
+                draw_step_table_canvas(canvas, &rec, state.step);
+            }
+        }
     }
 
     fn status_input(&self, t: f64, inputs: &[RoomInput]) -> Option<String> {
@@ -884,6 +1107,11 @@ impl Room for HuffmanTree {
         }
 
         let rec = HuffmanRecord::from_dial(t, state.hand, self.seed);
+        if state.compare_dial {
+            let baseline = HuffmanRecord::from_dial(t, state.previous_hand, self.seed);
+            let diff = compare_records(&baseline, &rec);
+            return Some(diff.short_status());
+        }
         if let Some(outcome) = &state.last_guess {
             let line = match outcome {
                 PairGuessOutcome::ExactReplay { step, labels, .. } => {
@@ -1355,5 +1583,84 @@ mod tests {
         assert_eq!(explorer_commands, held_out.len());
         assert_eq!(false_links, 0);
         assert_eq!(rejected_valid_ties, 0);
+    }
+
+    #[test]
+    fn four_views_render_distinct_canvases_and_match_text_next_merge() {
+        let room = HuffmanTree::new();
+        let t = 0.55;
+        let rec = room.decision_record(t, None);
+
+        let mut bars = Canvas::new(48, 24);
+        room.render(&mut bars, t);
+
+        let step_key = RoomInput::Key {
+            ch: char::from(46),
+        };
+        let cycle_key = RoomInput::Key { ch: 'v' };
+
+        let mut tree = Canvas::new(48, 24);
+        room.render_input(&mut tree, t, &[step_key]);
+
+        let mut explorer = Canvas::new(48, 24);
+        room.render_input(&mut explorer, t, &[step_key, cycle_key]);
+
+        let mut table = Canvas::new(48, 24);
+        room.render_input(&mut table, t, &[step_key, cycle_key, cycle_key]);
+
+        let bars_text = bars.to_text();
+        let tree_text = tree.to_text();
+        let explorer_text = explorer.to_text();
+        let table_text = table.to_text();
+
+        assert_ne!(bars_text, tree_text);
+        assert_ne!(tree_text, explorer_text);
+        assert_ne!(explorer_text, table_text);
+        assert_ne!(tree_text, table_text);
+
+        // Reset key 'z' restores the exact unscored bar render.
+        let mut reset = Canvas::new(48, 24);
+        room.render_input(
+            &mut reset,
+            t,
+            &[step_key, cycle_key, RoomInput::Key { ch: 'z' }],
+        );
+        assert_eq!(reset.to_text(), bars_text);
+
+        // Visual BranchExplorer rows 1 and 2 must match the text explorer's lightest pair.
+        let groups_at_1 = rec.groups_at_step(1);
+        let explorer_lines: Vec<&str> = explorer_text.lines().collect();
+        let row1 = explorer_lines
+            .iter()
+            .find(|line| line.trim_start().starts_with("1 "))
+            .expect("slot 1 row rendered");
+        let row2 = explorer_lines
+            .iter()
+            .find(|line| line.trim_start().starts_with("2 "))
+            .expect("slot 2 row rendered");
+        assert!(row1.contains(&groups_at_1[0].label), "row1={row1}");
+        assert!(row2.contains(&groups_at_1[1].label), "row2={row2}");
+
+        // Dial hand change + compare toggle 'i' reports bounded diff status.
+        let diff_status = room
+            .status_input(
+                t,
+                &[
+                    RoomInput::PointerDown {
+                        x: 0.05,
+                        y: 0.5,
+                        t: 0.0,
+                    },
+                    RoomInput::PointerMove {
+                        x: 0.95,
+                        y: 0.5,
+                        t: 0.2,
+                    },
+                    RoomInput::Key { ch: 'i' },
+                ],
+            )
+            .expect("diff status");
+        assert!(diff_status.starts_with("DIFF "), "got {diff_status}");
+        assert!(diff_status.chars().count() <= 56);
     }
 }
