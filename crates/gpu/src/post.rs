@@ -63,6 +63,101 @@ pub struct PostFrame {
     pub gpu_time_ms: Option<f64>,
 }
 
+/// Explicit post-processing parameters for controlled one-variable visual ablations (#570).
+///
+/// [`PostConfig::default`] preserves the exact baseline Sensory Lift parameters
+/// (`threshold = 0.72`, `bloom_strength = 0.78`, `exposure = 1.08`,
+/// `blur_radius_scale = 1.0`, `selective_floor = 0.0`).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct PostConfig {
+    /// Linear luminance threshold above which pixels contribute to the bright pass.
+    pub threshold: f32,
+    /// Additive weight applied to the blurred bloom buffer before tone mapping.
+    pub bloom_strength: f32,
+    /// Linear exposure gain applied before exponential tone mapping.
+    pub exposure: f32,
+    /// Multiplier on the 5-tap separable blur kernel step (`1.0` = baseline extent).
+    pub blur_radius_scale: f32,
+    /// Optional selective emissive mask floor (`0.0` disables masking; values in
+    /// `(0, threshold)` attenuate dim HUD/secondary marks from entering bloom).
+    pub selective_floor: f32,
+}
+
+impl Default for PostConfig {
+    fn default() -> Self {
+        Self::baseline()
+    }
+}
+
+impl PostConfig {
+    /// Baseline Sensory Lift parameters (`threshold=0.72, bloom=0.78, exposure=1.08`).
+    #[must_use]
+    pub const fn baseline() -> Self {
+        Self {
+            threshold: 0.72,
+            bloom_strength: 0.78,
+            exposure: 1.08,
+            blur_radius_scale: 1.0,
+            selective_floor: 0.0,
+        }
+    }
+
+    /// Tone-map-only control (`bloom_strength = 0.0`) isolating bloom from exposure/mapping.
+    #[must_use]
+    pub const fn tone_map_only() -> Self {
+        Self {
+            bloom_strength: 0.0,
+            ..Self::baseline()
+        }
+    }
+
+    /// Selective emissive bracket targeting bright crossings while keeping dim secondary marks crisp.
+    #[must_use]
+    pub const fn selective_emissive() -> Self {
+        Self {
+            threshold: 0.82,
+            bloom_strength: 0.52,
+            exposure: 1.05,
+            blur_radius_scale: 0.65,
+            selective_floor: 0.35,
+        }
+    }
+
+    /// Narrower glow-extent bracket for controlled extent ablation.
+    #[must_use]
+    pub const fn tight_halo() -> Self {
+        Self {
+            threshold: 0.86,
+            bloom_strength: 0.42,
+            exposure: 1.04,
+            blur_radius_scale: 0.50,
+            selective_floor: 0.40,
+        }
+    }
+
+    /// Validate that every parameter is finite and within safe bounds.
+    ///
+    /// # Errors
+    /// Returns [`RenderError::DeviceLimit`] when a parameter is non-finite or out of range.
+    pub fn validate(self) -> Result<(), RenderError> {
+        let ok = self.threshold.is_finite()
+            && self.threshold >= 0.0
+            && self.bloom_strength.is_finite()
+            && (0.0..=4.0).contains(&self.bloom_strength)
+            && self.exposure.is_finite()
+            && (0.1..=4.0).contains(&self.exposure)
+            && self.blur_radius_scale.is_finite()
+            && (0.1..=4.0).contains(&self.blur_radius_scale)
+            && self.selective_floor.is_finite()
+            && self.selective_floor >= 0.0
+            && self.selective_floor <= self.threshold;
+        if !ok {
+            return Err(RenderError::DeviceLimit("valid post-processing parameters"));
+        }
+        Ok(())
+    }
+}
+
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
 struct PostParams {
@@ -70,17 +165,21 @@ struct PostParams {
     threshold: f32,
     bloom_strength: f32,
     exposure: f32,
-    padding: [f32; 3],
+    blur_radius_scale: f32,
+    selective_floor: f32,
+    padding_2: f32,
 }
 
 impl PostParams {
-    fn new(width: u32, height: u32) -> Self {
+    fn from_config(width: u32, height: u32, config: PostConfig) -> Self {
         Self {
             inverse_source_size: [1.0 / width as f32, 1.0 / height as f32],
-            threshold: 0.72,
-            bloom_strength: 0.78,
-            exposure: 1.08,
-            padding: [0.0; 3],
+            threshold: config.threshold,
+            bloom_strength: config.bloom_strength,
+            exposure: config.exposure,
+            blur_radius_scale: config.blur_radius_scale,
+            selective_floor: config.selective_floor,
+            padding_2: 0.0,
         }
     }
 }
@@ -195,6 +294,8 @@ struct PostResources {
     _bright_texture: wgpu::Texture,
     _blur_texture: wgpu::Texture,
     _bloom_texture: wgpu::Texture,
+    full_params: wgpu::Buffer,
+    half_params: wgpu::Buffer,
     linearize_bind: wgpu::BindGroup,
     bright_bind: wgpu::BindGroup,
     horizontal_bind: wgpu::BindGroup,
@@ -272,13 +373,21 @@ impl PostResources {
 
         let full_params = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("sensory-full-params"),
-            contents: bytemuck::bytes_of(&PostParams::new(layout.width, layout.height)),
-            usage: wgpu::BufferUsages::UNIFORM,
+            contents: bytemuck::bytes_of(&PostParams::from_config(
+                layout.width,
+                layout.height,
+                PostConfig::default(),
+            )),
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
         });
         let half_params = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("sensory-half-params"),
-            contents: bytemuck::bytes_of(&PostParams::new(layout.half_width, layout.half_height)),
-            usage: wgpu::BufferUsages::UNIFORM,
+            contents: bytemuck::bytes_of(&PostParams::from_config(
+                layout.half_width,
+                layout.half_height,
+                PostConfig::default(),
+            )),
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
         });
 
         let linearize_bind = create_source_bind(
@@ -344,6 +453,8 @@ impl PostResources {
             _bright_texture: bright_texture,
             _blur_texture: blur_texture,
             _bloom_texture: bloom_texture,
+            full_params,
+            half_params,
             linearize_bind,
             bright_bind,
             horizontal_bind,
@@ -355,6 +466,13 @@ impl PostResources {
             bloom_view,
             timestamps,
         }
+    }
+
+    fn write_params(&self, queue: &wgpu::Queue, config: PostConfig) {
+        let full = PostParams::from_config(self.layout.width, self.layout.height, config);
+        let half = PostParams::from_config(self.layout.half_width, self.layout.half_height, config);
+        queue.write_buffer(&self.full_params, 0, bytemuck::bytes_of(&full));
+        queue.write_buffer(&self.half_params, 0, bytemuck::bytes_of(&half));
     }
 }
 
@@ -489,6 +607,25 @@ impl SensoryPostRenderer {
         height: u32,
         rgba: &[u8],
     ) -> Result<PostFrame, RenderError> {
+        self.process_rgba_with_config(width, height, rgba, PostConfig::default())
+    }
+
+    /// Apply HDR bright-pass bloom and tone mapping with an explicit [`PostConfig`].
+    ///
+    /// Reuses allocated textures, bind groups, uniforms, query buffers, and readback
+    /// buffers across parameter ablations whenever frame dimensions are unchanged.
+    ///
+    /// # Errors
+    /// Returns a typed error for invalid input, invalid parameters, unsupported
+    /// limits, mapping failures, or device validation failures.
+    pub fn process_rgba_with_config(
+        &mut self,
+        width: u32,
+        height: u32,
+        rgba: &[u8],
+        config: PostConfig,
+    ) -> Result<PostFrame, RenderError> {
+        config.validate()?;
         let device = self.context.device.clone();
         let layout = PostLayout::validate(width, height, &device.limits())?;
         if rgba.len() != layout.tight_byte_len {
@@ -512,7 +649,7 @@ impl SensoryPostRenderer {
                     self.capabilities.timestamp_queries,
                 ));
             }
-            self.process_frame(&device, rgba)
+            self.process_frame(&device, rgba, config)
         });
         if result.is_err() {
             self.resources = None;
@@ -524,9 +661,11 @@ impl SensoryPostRenderer {
         &mut self,
         device: &wgpu::Device,
         rgba: &[u8],
+        config: PostConfig,
     ) -> Result<PostFrame, RenderError> {
         let resources = self.resources.as_ref().ok_or(RenderError::HostAllocation)?;
         let layout = resources.post.layout;
+        resources.post.write_params(&self.context.queue, config);
         write_input(&self.context.queue, &resources.post, rgba);
 
         let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
@@ -1340,6 +1479,48 @@ mod tests {
             select_surface_format(&[wgpu::TextureFormat::Rgba8Unorm]),
             None
         );
+    }
+
+    #[test]
+    fn post_config_defaults_match_baseline_and_reject_invalid_values() {
+        let base = super::PostConfig::default();
+        assert_eq!(base, super::PostConfig::baseline());
+        assert_eq!(base.threshold, 0.72);
+        assert_eq!(base.bloom_strength, 0.78);
+        assert_eq!(base.exposure, 1.08);
+        assert_eq!(base.blur_radius_scale, 1.0);
+        assert_eq!(base.selective_floor, 0.0);
+        assert!(base.validate().is_ok());
+        assert!(super::PostConfig::tone_map_only().validate().is_ok());
+        assert!(super::PostConfig::selective_emissive().validate().is_ok());
+        assert!(super::PostConfig::tight_halo().validate().is_ok());
+
+        let invalid_cases = [
+            super::PostConfig {
+                threshold: -0.1,
+                ..base
+            },
+            super::PostConfig {
+                bloom_strength: f32::NAN,
+                ..base
+            },
+            super::PostConfig {
+                exposure: 0.0,
+                ..base
+            },
+            super::PostConfig {
+                blur_radius_scale: 0.0,
+                ..base
+            },
+            super::PostConfig {
+                selective_floor: 0.9,
+                threshold: 0.72,
+                ..base
+            },
+        ];
+        for bad in invalid_cases {
+            assert!(bad.validate().is_err(), "expected invalid config rejection");
+        }
     }
 
     #[test]

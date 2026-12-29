@@ -9,11 +9,13 @@
 use bytemuck::{Pod, Zeroable};
 use wgpu::util::DeviceExt;
 
+pub mod ablation;
 #[cfg(feature = "gpu-post")]
 mod post;
 #[cfg(feature = "gpu-post")]
 pub use post::{
-    PostCapabilities, PostFrame, SensoryPostRenderer, SensorySurfaceFrame, SensorySurfaceRenderer,
+    PostCapabilities, PostConfig, PostFrame, SensoryPostRenderer, SensorySurfaceFrame,
+    SensorySurfaceRenderer,
 };
 mod sdf;
 pub use sdf::{TorusSdfRenderer, TorusSdfUniforms, cpu_reference_frame, torus_sdf_uniforms};
