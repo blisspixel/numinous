@@ -115,6 +115,9 @@ Designed, and Hypothesis have the meanings defined in [RESEARCH.md](RESEARCH.md)
 - [SHARED_BIT_SPIKE.md](SHARED_BIT_SPIKE.md) the shared-bit Euclidean tensor
   geometry mathematical oracle, musical-interval findings, and why no forced
   Studio capsule or new Studio editor shipped in this slice.
+- [TWO_STRANDS_PARALLAX.md](TWO_STRANDS_PARALLAX.md) the `two-strands` off-axis
+  frustum shear, rotate/slice baseline comparison, reduced-motion static controls,
+  and depth-parallax invariants (#541).
 - Studio experiment guides, each with its bundled `.num` capsules in
   [experiments/](experiments/):
   [Returning home](experiments/returning-home.md) (full motion, near returns, a
@@ -245,6 +248,7 @@ in doubt, this table decides where a thing belongs.
 | The bundled soundtrack's layout, license, and cache | [RADIO_ASSETS.md](RADIO_ASSETS.md) |
 | The Studio, its readings, and the authoring model | [STUDIO.md](STUDIO.md) |
 | Shared-bit Euclidean tensor geometry oracle and Studio playability spike decision | [SHARED_BIT_SPIKE.md](SHARED_BIT_SPIKE.md) |
+| Two Strands off-axis depth parallax, rotate/slice baseline comparison, and invariants | [TWO_STRANDS_PARALLAX.md](TWO_STRANDS_PARALLAX.md) |
 | Route Lab, its solvers, authoring, and route creations | [ROUTE_LAB.md](ROUTE_LAB.md) |
 | The creator platform, the remix loop, the gallery, community curation | [CREATOR.md](CREATOR.md) |
 | Lore, the Codex, easter eggs, the ARG | [LORE.md](LORE.md) |
