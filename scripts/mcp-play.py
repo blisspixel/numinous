@@ -29,7 +29,7 @@ from typing import Any
 ROOT = Path(__file__).resolve().parent.parent
 
 
-def load_source_integrity():
+def load_source_integrity() -> Any:
     """Load the shared exact-source verifier without modifying import paths."""
     path = ROOT / "scripts" / "understanding-source.py"
     spec = importlib.util.spec_from_file_location("numinous_mcp_source", path)
@@ -136,7 +136,7 @@ class BuiltArtifact:
     path: Path
     sha256: str
     receipt: dict[str, Any]
-    owner: tempfile.TemporaryDirectory = field(repr=False, compare=False)
+    owner: tempfile.TemporaryDirectory[str] = field(repr=False, compare=False)
 
 
 _BUILD_LOCK = threading.Lock()

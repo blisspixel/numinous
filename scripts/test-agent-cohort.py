@@ -11,11 +11,12 @@ import importlib.util
 import sys
 import unittest
 from pathlib import Path
+from typing import Any
 
 ROOT = Path(__file__).resolve().parent.parent
 
 
-def load_module(name: str, relative: str):
+def load_module(name: str, relative: str) -> Any:
     path = ROOT / relative
     spec = importlib.util.spec_from_file_location(name, path)
     if spec is None or spec.loader is None:
@@ -34,15 +35,20 @@ first_contact = load_module(
 )
 
 
-def aha_step(beat: str | None, earn=None, reveal=None, kind: str | None = None) -> dict:
-    engineered: dict = {}
+def aha_step(
+    beat: str | None,
+    earn: Any = None,
+    reveal: Any = None,
+    kind: str | None = None,
+) -> dict[str, Any]:
+    engineered: dict[str, Any] = {}
     if beat is not None:
         engineered["beat"] = beat
     if earn is not None:
         engineered["earn"] = earn
     if kind is not None:
         engineered["kind"] = kind
-    structured: dict = {"engineeredAha": engineered}
+    structured: dict[str, Any] = {"engineeredAha": engineered}
     if reveal is not None:
         structured["reveal"] = reveal
     return {"ok": True, "structured": structured, "text": ""}

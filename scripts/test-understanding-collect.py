@@ -16,6 +16,7 @@ import tempfile
 import threading
 import unittest
 from pathlib import Path
+from typing import Any, Callable, cast
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -23,7 +24,7 @@ COLLECTOR = ROOT / "scripts" / "understanding-collect.py"
 sys.dont_write_bytecode = True
 
 
-def load_collector():
+def load_collector() -> Any:
     spec = importlib.util.spec_from_file_location(
         "numinous_understanding_collect", COLLECTOR
     )
@@ -41,7 +42,7 @@ RUNNER_REVISION = "1" * 40
 RUNNER_SOURCE_SHA256 = "2" * 64
 
 
-def binary_build_receipt() -> dict:
+def binary_build_receipt() -> dict[str, Any]:
     return {
         "schemaVersion": study.MCP_BUILD_RECEIPT_SCHEMA,
         "sourceRevision": RUNNER_REVISION,
@@ -61,7 +62,7 @@ def binary_build_receipt() -> dict:
     }
 
 
-def fake_driver_artifact(path: Path):
+def fake_driver_artifact(path: Path) -> Any:
     digest = hashlib.sha256(path.read_bytes()).hexdigest()
     return collector.mcp_play.BuiltArtifact(
         path=path,
@@ -73,11 +74,11 @@ def fake_driver_artifact(path: Path):
 
 def fake_tool_call(
     tool: str,
-    arguments: dict,
+    arguments: dict[str, Any],
     *,
     expected_revision: str | None = None,
     expected_source_sha256: str | None = None,
-) -> tuple[dict, dict]:
+) -> tuple[dict[str, Any], dict[str, Any]]:
     """Return a stable public result without starting the Rust server."""
     visible = f"public result for {tool}"
     server_info = {"name": "numinous", "version": "0.2.0"}
@@ -165,7 +166,7 @@ def fake_tool_call(
     )
 
 
-def passing_calibration_audit(bank: dict) -> dict:
+def passing_calibration_audit(bank: dict[str, Any]) -> dict[str, Any]:
     records = []
     ordinal = 0
     for probe in bank["probes"]:
@@ -222,13 +223,16 @@ def passing_calibration_audit(bank: dict) -> dict:
         for probe in bank["probes"]
         for reviewer in range(1, study.CALIBRATION_RELEVANCE_REVIEWERS + 1)
     ]
-    return study.calibrate_bank(
-        bank,
-        records,
-        relevance,
-        "5" * 64,
-        RUNNER_REVISION,
-        RUNNER_SOURCE_SHA256,
+    return cast(
+        dict[str, Any],
+        study.calibrate_bank(
+            bank,
+            records,
+            relevance,
+            "5" * 64,
+            RUNNER_REVISION,
+            RUNNER_SOURCE_SHA256,
+        ),
     )
 
 
@@ -285,7 +289,7 @@ class CollectorTests(unittest.TestCase):
     def tearDown(self) -> None:
         self.temporary.cleanup()
 
-    def header(self) -> dict:
+    def header(self) -> dict[str, Any]:
         return {
             "schemaVersion": study.EVENT_SCHEMA,
             "type": "session",
@@ -310,7 +314,9 @@ class CollectorTests(unittest.TestCase):
             "capabilityPolicy": "collector-only-no-repository-web-or-tools",
         }
 
-    def answer_pending(self, action: dict, state: dict | None = None) -> dict:
+    def answer_pending(
+        self, action: dict[str, Any], state: dict[str, Any] | None = None
+    ) -> dict[str, Any]:
         state = state or self.state
         request_id = collector.current_request_id(state)
         if action["kind"] == "condition_response":
@@ -333,7 +339,7 @@ class CollectorTests(unittest.TestCase):
             }
         raise AssertionError(f"unexpected pending action {action['kind']}")
 
-    def advance_to_probe(self) -> dict:
+    def advance_to_probe(self) -> dict[str, Any]:
         output = collector.advance(
             self.state,
             self.bank,
@@ -352,7 +358,7 @@ class CollectorTests(unittest.TestCase):
                 self.answer_pending(action),
                 tool_caller=fake_tool_call,
             )
-        return output
+        return cast(dict[str, Any], output)
 
     def withdrawal_case(
         self, name: str, *, include_response: bool = True
@@ -408,7 +414,7 @@ class CollectorTests(unittest.TestCase):
         )
 
     def start_case(
-        self, name: str, pair: dict | None = None
+        self, name: str, pair: dict[str, Any] | None = None
     ) -> tuple[Path, Path, Path, Path, argparse.Namespace]:
         pair = pair or self.pair
         root = Path(self.temporary.name)
@@ -814,7 +820,7 @@ class CollectorTests(unittest.TestCase):
         original_write = collector.write_state
         failed = False
 
-        def fail_consent_state(path: Path, state: dict) -> None:
+        def fail_consent_state(path: Path, state: dict[str, Any]) -> None:
             nonlocal failed
             if not failed and state["consentPending"] is False:
                 failed = True
@@ -1285,7 +1291,9 @@ class CollectorTests(unittest.TestCase):
             reason_code="context-lost",
         )
 
-        def invoke(handler, args) -> Exception | None:
+        def invoke(
+            handler: Callable[[argparse.Namespace], Any], args: argparse.Namespace
+        ) -> Exception | None:
             try:
                 handler(args)
             except Exception as error:
@@ -1384,7 +1392,9 @@ class CollectorTests(unittest.TestCase):
             input="-",
         )
 
-        def respond(payload: dict, target: argparse.Namespace = bound) -> dict:
+        def respond(
+            payload: dict[str, Any], target: argparse.Namespace = bound
+        ) -> dict[str, Any]:
             output = io.StringIO()
             with (
                 self.command_patches(tool=True),
@@ -1392,7 +1402,7 @@ class CollectorTests(unittest.TestCase):
                 contextlib.redirect_stdout(output),
             ):
                 collector.command_respond(target)
-            return json.loads(output.getvalue())
+            return cast(dict[str, Any], json.loads(output.getvalue()))
 
         expression = "sin(4*x)"
         sessions_by_id = {
@@ -1401,7 +1411,7 @@ class CollectorTests(unittest.TestCase):
 
         def run_session(
             session_id: str, target_state_path: Path, target_bound: argparse.Namespace
-        ) -> dict:
+        ) -> dict[str, Any]:
             state = collector.load_state(target_state_path)
             respond(
                 {
@@ -1489,8 +1499,8 @@ class CollectorTests(unittest.TestCase):
         binary = Path(self.temporary.name) / "numinous-mcp-test"
         binary.write_bytes(b"test-binary")
 
-        def completed_with_output(payload):
-            def run(*_args, **kwargs):
+        def completed_with_output(payload: str) -> Callable[..., Any]:
+            def run(*_args: Any, **kwargs: Any) -> Any:
                 kwargs["stdout"].write(payload.encode("utf-8"))
                 return collector.subprocess.CompletedProcess(
                     args=[str(binary)], returncode=0
@@ -1952,7 +1962,9 @@ class CollectorTests(unittest.TestCase):
     def test_full_session_uses_twenty_real_isolated_tool_processes(self) -> None:
         calls = []
 
-        def counted_isolated_call(tool: str, arguments: dict) -> tuple[dict, dict]:
+        def counted_isolated_call(
+            tool: str, arguments: dict[str, Any]
+        ) -> tuple[dict[str, Any], dict[str, Any]]:
             initialization, result = collector.mcp_play.isolated_tool_call(
                 tool, arguments
             )
@@ -2356,7 +2368,7 @@ class CollectorTests(unittest.TestCase):
 
         def collect(
             session_id: str, ordinal: int, prior_state: Path | None = None
-        ) -> tuple[Path, dict]:
+        ) -> tuple[Path, dict[str, Any]]:
             state_path = root / f"state-{ordinal}.json"
             start = argparse.Namespace(
                 bank=bank_path,
@@ -2416,7 +2428,7 @@ class CollectorTests(unittest.TestCase):
                             input="-",
                         )
                     )
-                final_output: dict = {}
+                final_output: dict[str, Any] = {}
                 while True:
                     state = collector.load_state(state_path)
                     if state["complete"]:

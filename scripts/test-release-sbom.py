@@ -9,6 +9,7 @@ from pathlib import Path
 import tempfile
 import unittest
 from copy import deepcopy
+from typing import Any, cast
 
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -28,7 +29,7 @@ SERDE_ID = "registry+https://github.com/rust-lang/crates.io-index#serde@1.0.228"
 SERDE_CHECKSUM = "b" * 64
 
 
-def fixture_metadata() -> dict[str, object]:
+def fixture_metadata() -> dict[str, Any]:
     return {
         "packages": [
             {
@@ -83,12 +84,15 @@ checksum = "{SERDE_CHECKSUM}"
 '''.encode("utf-8")
 
 
-def fixture_document() -> dict[str, object]:
-    return sbom.build_sbom(fixture_metadata(), fixture_lock(), VERSION, REVISION, EPOCH)
+def fixture_document() -> dict[str, Any]:
+    return cast(
+        dict[str, Any],
+        sbom.build_sbom(fixture_metadata(), fixture_lock(), VERSION, REVISION, EPOCH),
+    )
 
 
-def fixture_native_inventory() -> list[dict[str, object]]:
-    records = []
+def fixture_native_inventory() -> list[dict[str, Any]]:
+    records: list[dict[str, Any]] = []
     for target, (binary_format, architecture) in sorted(
         sbom.PACKAGE.NATIVE_TARGETS.items()
     ):
@@ -347,7 +351,7 @@ class ReleaseSbomTests(unittest.TestCase):
         self.assertNotEqual(document["documentNamespace"], changed["documentNamespace"])
 
     def test_native_inventory_identity_and_shape_fail_closed(self) -> None:
-        cases: list[tuple[str, list[dict[str, object]], str]] = []
+        cases: list[tuple[str, list[dict[str, Any]], str]] = []
         incomplete = fixture_native_inventory()[:-1]
         cases.append(("incomplete", incomplete, "every release executable"))
         repeated = fixture_native_inventory()

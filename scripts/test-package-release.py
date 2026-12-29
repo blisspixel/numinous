@@ -16,6 +16,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+from typing import Any, cast
 import unittest
 from unittest import mock
 import zipfile
@@ -659,7 +660,7 @@ class ReleasePackageTests(unittest.TestCase):
             original_open = Path.open
             archive_open_count = 0
 
-            def record_open(path: Path, *args: object, **kwargs: object) -> object:
+            def record_open(path: Path, *args: Any, **kwargs: Any) -> Any:
                 nonlocal archive_open_count
                 if path == archive:
                     archive_open_count += 1
@@ -970,8 +971,8 @@ class ReleasePackageTests(unittest.TestCase):
             def record_zip_read(
                 archive: zipfile.ZipFile,
                 member: zipfile.ZipInfo,
-                *args: object,
-                **kwargs: object,
+                *args: Any,
+                **kwargs: Any,
             ) -> bytes:
                 zip_reads.append(member.filename)
                 return original_zip_read(archive, member, *args, **kwargs)
@@ -985,7 +986,7 @@ class ReleasePackageTests(unittest.TestCase):
                 member_name: str,
             ) -> bytes:
                 tar_reads.append(member_name)
-                return original_tar_read(source, declared_size, member_name)
+                return cast(bytes, original_tar_read(source, declared_size, member_name))
 
             with mock.patch.object(
                 zipfile.ZipFile,

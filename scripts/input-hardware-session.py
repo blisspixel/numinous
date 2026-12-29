@@ -20,7 +20,7 @@ import sys
 import tempfile
 import time
 from types import ModuleType
-from typing import Any, Callable, Iterator, NoReturn, Sequence
+from typing import Any, Callable, Iterator, NoReturn, Sequence, cast
 
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -782,7 +782,7 @@ def read_receipt(path: Path) -> dict[str, Any]:
     except (OSError, SessionError, UnicodeError, json.JSONDecodeError) as error:
         raise SessionError(f"receipt could not be read: {error}") from error
     validate_receipt(value)
-    return value
+    return cast(dict[str, Any], value)
 
 
 def validate_matrix(receipts: Sequence[dict[str, Any]]) -> dict[str, Any]:
@@ -875,7 +875,7 @@ def reject_link_like_ancestry(root: Path, destination: Path) -> None:
 
 def final_path_for_descriptor(descriptor: int, fallback: Path) -> str:
     """Return the operating system's final path for one newly opened receipt."""
-    if os.name != "nt":
+    if sys.platform != "win32":
         return os.path.normcase(str(fallback.resolve(strict=True)))
     import ctypes
     import msvcrt

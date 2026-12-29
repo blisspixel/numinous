@@ -1415,10 +1415,12 @@ impl LoopPlayer {
     /// Interactive faces should call this from their ordinary update loop.
     /// Destruction then happens on the control thread, never in audio time.
     pub fn service(&self) {
-        let (retired_source, retired_oneshots) = self.state.lock().map_or_else(
-            |_| (None, [None, None, None]),
-            |mut state| (state.service_transitions(), state.service_oneshots()),
-        );
+        let (retired_source, retired_oneshots) = self
+            .state
+            .lock()
+            .map_or((None, [None, None, None]), |mut state| {
+                (state.service_transitions(), state.service_oneshots())
+            });
         drop(retired_source);
         drop(retired_oneshots);
     }

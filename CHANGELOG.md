@@ -5,6 +5,10 @@ project uses evidence-labeled milestones (see [ROADMAP.md](docs/ROADMAP.md)), no
 
 ## [Unreleased]
 
+### Changed
+- **Rust toolchain 1.101.0 (`rust-toolchain.toml`, `Cargo.toml`, `.github/workflows/*.yml`, `scripts/install.{ps1,sh}`, `VERIFY.md`, `docs/ENGINEERING.md`, `docs/ROADMAP.md`):** bumped the pinned Rust toolchain and compiler floor from `1.100.1` (`1.100`) to `1.101.0` (`1.101`), and simplified `AudioOutput::service` in `crates/audio/src/lib.rs` to use `Result::map_or` for Rust 1.101.0 Clippy.
+- **Python strict-typing ratchet (`scripts/python-quality.py`):** annotated all 21 remaining mutable verification scripts (`input-hardware-session.py`, `local-agent-playtest.py`, `mcp-play.py`, `package-release.py`, `release-sbom.py`, `test-agent-cohort.py`, `test-dependency-migration-performance.py`, `test-input-hardware-session.py`, `test-local-agent-playtest.py`, `test-mcp-play.py`, `test-package-release.py`, `test-release-sbom.py`, `test-release-workflow.py`, `test-sensory-platform-proof.py`, `test-sensory-platform-set.py`, `test-understanding-am.py`, `test-understanding-collect.py`, `test-understanding-study.py`, `understanding-collect.py`, `understanding-study.py`, `uninstall-roundtrip.py`) without `# type: ignore`, raising `STRICT` from 40 to 61 of 62 Python gates (`dependency-migration-performance.py` remains unmodified because `docs/evidence/dependency-migration-2026-08-02.json` binds `runnerSourceSha256` to its exact source bytes).
+
 ## [0.5.0-alpha.30] - 2026-12-26
 
 ### Added

@@ -83,6 +83,24 @@ def job_block(workflow: str, name: str) -> str:
 class ReleaseWorkflowTests(unittest.TestCase):
     """Keep provenance publication narrow, ordered, and reproducible."""
 
+    workflow: str
+    package_workflow: str
+    attest_workflow: str
+    ci_workflow: str
+    nightly_workflow: str
+    verify: str
+    header: str
+    package_header: str
+    validate_release: str
+    audit: str
+    attest_validate: str
+    attest_packages: str
+    attest: str
+    release_artifacts: str
+    publish: str
+    supply_chain: str
+    codeql: str
+
     @classmethod
     def setUpClass(cls) -> None:
         cls.workflow = WORKFLOW_PATH.read_text(encoding="utf-8")
@@ -174,6 +192,7 @@ class ReleaseWorkflowTests(unittest.TestCase):
             self.codeql,
         )
         self.assertIsNotNone(permissions)
+        assert permissions is not None
         self.assertEqual(
             set(permissions.group("body").splitlines()),
             {
@@ -483,6 +502,7 @@ class ReleaseWorkflowTests(unittest.TestCase):
             self.attest,
         )
         self.assertIsNotNone(permissions)
+        assert permissions is not None
         self.assertEqual(
             set(permissions.group("body").splitlines()),
             {
