@@ -118,6 +118,9 @@ Designed, and Hypothesis have the meanings defined in [RESEARCH.md](RESEARCH.md)
 - [TWO_STRANDS_PARALLAX.md](TWO_STRANDS_PARALLAX.md) the `two-strands` off-axis
   frustum shear, rotate/slice baseline comparison, reduced-motion static controls,
   and depth-parallax invariants (#541).
+- [HUFFMAN_SEVEN_DECISIONS.md](HUFFMAN_SEVEN_DECISIONS.md) the `huffman-tree`
+  bounded seven-decision record, four coordinated views, non-colliding App controls,
+  dial-turn perturbation diff, and local tactile diagram with separate key (#569).
 - Studio experiment guides, each with its bundled `.num` capsules in
   [experiments/](experiments/):
   [Returning home](experiments/returning-home.md) (full motion, near returns, a

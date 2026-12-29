@@ -78,6 +78,40 @@ impl App {
         true
     }
 
+    /// Huffman Tree owns only its non-colliding seven-decision keys during ordinary room play.
+    pub(super) fn handle_huffman_key(&mut self, key: &Key, repeat: bool) -> bool {
+        if self.rooms[self.current].meta().id != "huffman-tree"
+            || self.modal_mode_active()
+            || self.menu.is_open()
+            || self.show_help
+            || self.show_journey
+            || self.console.is_open()
+            || self.the_show
+            || self.paused
+            || self.chosen_experiment
+            || self.room_wager.is_some()
+            || self.project_resume.is_some()
+            || self.share_naming.is_some()
+            || self.gallery.is_some()
+        {
+            return false;
+        }
+        let Key::Character(text) = key else {
+            return false;
+        };
+        let mut characters = text.chars();
+        let Some(ch) = characters.next().map(|ch| ch.to_ascii_lowercase()) else {
+            return false;
+        };
+        if characters.next().is_some() || !numinous_core::HuffmanCommand::accepts_key(ch) {
+            return false;
+        }
+        if !repeat {
+            self.record_room_key(ch, false);
+        }
+        true
+    }
+
     pub(super) fn route_lab_accepts_keys(&self) -> bool {
         self.rooms[self.current].meta().id == "route-lab"
             && !self.modal_mode_active()
@@ -1661,6 +1695,81 @@ mod bifurcation_keyboard_tests {
         assert_ne!(app.rooms[app.current].meta().id, "bifurcation");
         for text in ["i", "z", "t", "v", "c", "g", ",", "."] {
             assert!(!app.handle_bifurcation_key(&Key::Character(text.into()), false));
+        }
+    }
+
+    fn huffman_app(label: &str) -> App {
+        let mut app = crate::tests::headless(label);
+        app.close_menu();
+        let index = app
+            .rooms
+            .iter()
+            .position(|room| room.meta().id == "huffman-tree")
+            .expect("huffman-tree room registered");
+        app.current = index;
+        app.reset_current_room();
+        app
+    }
+
+    #[test]
+    fn huffman_keys_step_predict_compare_and_ignore_repeats() {
+        let mut app = huffman_app("huffman-keys");
+        assert!(app.handle_huffman_key(&Key::Character(".".into()), false));
+        let s1 = status(&app);
+        assert!(s1.contains("TREE 1/7"), "{s1}");
+
+        // Held repeat is consumed without double-stepping.
+        let count_before_repeat = app.inputs.len();
+        assert!(app.handle_huffman_key(&Key::Character(".".into()), true));
+        assert_eq!(app.inputs.len(), count_before_repeat);
+
+        // Step backward, cycle view to BranchExplorer, predict lightest pair (1 + 2).
+        assert!(app.handle_huffman_key(&Key::Character(",".into()), false));
+        assert!(app.handle_huffman_key(&Key::Character("v".into()), false));
+        assert!(app.handle_huffman_key(&Key::Character("1".into()), false));
+        assert!(app.handle_huffman_key(&Key::Character("2".into()), false));
+        let ok = status(&app);
+        assert!(ok.contains("J1 OK"), "{ok}");
+
+        // Cycle focused symbol, toggle dial compare, and reset cleanly to Bars.
+        assert!(app.handle_huffman_key(&Key::Character("c".into()), false));
+        assert!(status(&app).starts_with("A:d="), "{}", status(&app));
+        assert!(app.handle_huffman_key(&Key::Character("i".into()), false));
+        assert!(status(&app).starts_with("DIFF "), "{}", status(&app));
+        assert!(app.handle_huffman_key(&Key::Character("z".into()), false));
+        assert!(status(&app).contains("avg="), "{}", status(&app));
+    }
+
+    #[test]
+    fn huffman_keys_yield_to_modals_global_commands_and_other_rooms() {
+        let mut app = huffman_app("huffman-global");
+        for key in [
+            Key::Named(NamedKey::ArrowLeft),
+            Key::Named(NamedKey::ArrowRight),
+            Key::Named(NamedKey::Escape),
+            Key::Character("q".into()),
+            Key::Character("m".into()),
+            Key::Character("[".into()),
+            Key::Character("]".into()),
+            Key::Character("e".into()),
+            Key::Character("r".into()),
+            Key::Character("n".into()),
+            Key::Character("p".into()),
+            Key::Character("a".into()),
+            Key::Character("d".into()),
+            Key::Character("0".into()),
+            Key::Character("9".into()),
+        ] {
+            assert!(!app.handle_huffman_key(&key, false));
+        }
+        app.show_help = true;
+        assert!(!app.handle_huffman_key(&Key::Character(".".into()), false));
+        app.show_help = false;
+
+        app.switch(1);
+        assert_ne!(app.rooms[app.current].meta().id, "huffman-tree");
+        for text in [",", ".", "v", "c", "i", "z", "1", "2"] {
+            assert!(!app.handle_huffman_key(&Key::Character(text.into()), false));
         }
     }
 }
