@@ -8,7 +8,7 @@ import importlib.util
 from pathlib import Path
 import platform
 import tempfile
-from typing import Any
+from typing import Any, cast
 import unittest
 from unittest import mock
 
@@ -100,12 +100,12 @@ def sample_receipt(
         "observations": observations,
         "limitations": list(SESSION.LIMITATIONS),
     }
-    return SESSION.attach_content_id(body)
+    return cast(dict[str, Any], SESSION.attach_content_id(body))
 
 
 def reidentify(receipt: dict[str, Any]) -> dict[str, Any]:
     body = {name: value for name, value in receipt.items() if name != "contentId"}
-    return SESSION.attach_content_id(body)
+    return cast(dict[str, Any], SESSION.attach_content_id(body))
 
 
 class InputHardwareSessionTests(unittest.TestCase):
@@ -234,7 +234,7 @@ class InputHardwareSessionTests(unittest.TestCase):
             original_verify = SESSION.PACKAGE.verify_archive
 
             def verify_then_swap(path: Path, checksum: Path) -> dict[str, bytes]:
-                files = original_verify(path, checksum)
+                files = cast(dict[str, bytes], original_verify(path, checksum))
                 path.write_bytes(replacement_archive.read_bytes())
                 return files
 
@@ -407,7 +407,7 @@ class InputHardwareSessionTests(unittest.TestCase):
             SESSION.validate_matrix(failed)
 
     def test_receipt_json_types_and_controller_names_are_strict(self) -> None:
-        mutations = (
+        mutations: tuple[tuple[str, Any, str], ...] = (
             ("schemaVersion", True, "schema"),
             ("schemaVersion", 1.0, "schema"),
             ("result", [], "result"),

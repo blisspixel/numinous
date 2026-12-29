@@ -8,11 +8,11 @@ code to be.
 Linting is applied to all of them at once, because the whole directory is clean
 and keeping it clean costs nothing.
 
-Typing is a ratchet rather than a sweep. Twenty-two of the sixty-two scripts do
-not pass `mypy --strict` yet, and retrofitting them in one pass would mean
-hundreds of hurried annotations and ignore comments, which buys the appearance
-of rigor and none of it. So the strict set below starts with every file that
-already passes and can only grow:
+Typing is a ratchet rather than a sweep. Sixty-one of the sixty-two scripts pass
+`mypy --strict` and sit in `STRICT` below (`dependency-migration-performance.py`
+remains unmodified because `docs/evidence/dependency-migration-2026-08-02.json`
+binds `runnerSourceSha256` to its exact source bytes). The strict set can only
+grow:
 
   - a declared file that stops passing fails this gate, which is the guarantee;
   - an undeclared file that already passes also fails it, which is what stops
@@ -65,33 +65,54 @@ STRICT: Final[frozenset[str]] = frozenset(
         "flagship-goldens.py",
         "game-truth.py",
         "gate_cli.py",
+        "input-hardware-session.py",
+        "local-agent-playtest.py",
         "mcp-example.py",
+        "mcp-play.py",
         "no-color.py",
+        "package-release.py",
         "python-quality.py",
         "reduced-motion.py",
         "release-engagement-smoke.py",
+        "release-sbom.py",
         "run-exact-test.py",
         "sensory-platform-set.py",
         "study-parity.py",
+        "test-agent-cohort.py",
         "test-agent-interoperability.py",
         "test-agent-plugin.py",
         "test-am-soak.py",
         "test-catalog-scorecard.py",
         "test-clean-machine-release.py",
         "test-creator-parity.py",
+        "test-dependency-migration-performance.py",
         "test-game-truth.py",
         "test-gate-cli.py",
         "test-ignored-tests-run-somewhere.py",
+        "test-input-hardware-session.py",
+        "test-local-agent-playtest.py",
+        "test-mcp-play.py",
         "test-no-color.py",
+        "test-package-release.py",
         "test-python-quality.py",
         "test-reduced-motion.py",
         "test-release-engagement-smoke.py",
+        "test-release-sbom.py",
+        "test-release-workflow.py",
         "test-run-exact-test.py",
+        "test-sensory-platform-proof.py",
+        "test-sensory-platform-set.py",
+        "test-understanding-am.py",
+        "test-understanding-collect.py",
+        "test-understanding-study.py",
         "test-uninstall-roundtrip.py",
         "test-workflow-pins.py",
         "understanding-am-auditor.py",
         "understanding-am-pipeline.py",
+        "understanding-collect.py",
         "understanding-source.py",
+        "understanding-study.py",
+        "uninstall-roundtrip.py",
         "validate-agent-plugin.py",
     }
 )

@@ -12,6 +12,7 @@ import json
 from pathlib import Path
 import tempfile
 from types import ModuleType
+from typing import Any, Callable
 import unittest
 
 
@@ -38,7 +39,7 @@ def digest(label: str) -> str:
     return hashlib.sha256(label.encode("utf-8")).hexdigest()
 
 
-def summary(value: float, samples: int = 120) -> dict[str, object]:
+def summary(value: float, samples: int = 120) -> dict[str, Any]:
     return {
         "raw": [value] * samples,
         "p50": value,
@@ -47,7 +48,7 @@ def summary(value: float, samples: int = 120) -> dict[str, object]:
     }
 
 
-def valid_receipt(operating_system: str, width: int, height: int) -> dict[str, object]:
+def valid_receipt(operating_system: str, width: int, height: int) -> dict[str, Any]:
     budget = SET.TARGETS[(width, height)]
     architecture = "aarch64" if operating_system == "macos" else "x86_64"
     apple = operating_system == "macos"
@@ -130,12 +131,12 @@ def valid_receipt(operating_system: str, width: int, height: int) -> dict[str, o
     }
 
 
-def record(receipt: dict[str, object]) -> tuple[dict[str, object], bytes]:
+def record(receipt: dict[str, Any]) -> tuple[dict[str, Any], bytes]:
     data = (json.dumps(receipt, indent=2, sort_keys=True) + "\n").encode("utf-8")
     return receipt, data
 
 
-def valid_records() -> list[tuple[dict[str, object], bytes]]:
+def valid_records() -> list[tuple[dict[str, Any], bytes]]:
     return [
         record(valid_receipt(operating_system, width, height))
         for operating_system in SET.OPERATING_SYSTEMS
@@ -178,7 +179,7 @@ class SensoryPlatformSetTests(unittest.TestCase):
         )
 
     def test_receipt_validation_recomputes_claims_and_rejects_false_authority(self) -> None:
-        mutations = (
+        mutations: tuple[tuple[str, Callable[[dict[str, Any]], Any]], ...] = (
             ("unknown field", lambda item: item.update({"extra": True})),
             ("boolean schema version", lambda item: item.update({"schemaVersion": True})),
             ("debug build", lambda item: item["build"].update({"profile": "debug"})),

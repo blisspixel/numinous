@@ -166,7 +166,9 @@ class SavedWindowsRegistration:
 
 def _registry_snapshot(key: str) -> RegistryTree | None:
     """Read typed data; only a missing root key means absence, in any locale."""
-    import winreg
+    import winreg as _winreg
+
+    winreg: Any = _winreg
 
     def read(handle: Any) -> RegistryTree:
         children_count, values_count, _ = winreg.QueryInfoKey(handle)
@@ -186,7 +188,7 @@ def _registry_snapshot(key: str) -> RegistryTree | None:
     try:
         handle = winreg.OpenKey(winreg.HKEY_CURRENT_USER, key[5:])
     except OSError as error:
-        if error.winerror in (2, 3):
+        if getattr(error, "winerror", None) in (2, 3):
             return None
         raise RoundtripError(f"could not open Windows registration: {error}") from error
     try:
@@ -198,7 +200,9 @@ def _registry_snapshot(key: str) -> RegistryTree | None:
 
 def _prune_registry_additions(key: str, original: RegistryTree) -> None:
     """Remove added data after import, without deleting a captured original key."""
-    import winreg
+    import winreg as _winreg
+
+    winreg: Any = _winreg
 
     def prune(path: str, expected: RegistryTree) -> None:
         with winreg.OpenKey(
@@ -361,7 +365,7 @@ def run(
             f"{step} failed with exit {result.returncode}\n"
             f"stdout:\n{result.stdout[-2000:]}\nstderr:\n{result.stderr[-2000:]}"
         )
-    return result.stdout
+    return str(result.stdout)
 
 
 def _pump_ready_bytes(
@@ -867,7 +871,7 @@ def main(argv: list[str] | None = None) -> int:
         checks = [{"name": "roundtrip", "passed": False, "detail": str(error)}]
 
     failed = [check for check in checks if not check["passed"]]
-    summary = {
+    summary: dict[str, Any] = {
         "suite": "uninstall-roundtrip",
         "passed": not failed,
         "platform": platform.system(),

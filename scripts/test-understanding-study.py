@@ -12,6 +12,7 @@ import tempfile
 import threading
 import unittest
 from pathlib import Path
+from typing import Any, cast
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -19,7 +20,7 @@ RUNNER = ROOT / "scripts" / "understanding-study.py"
 sys.dont_write_bytecode = True
 
 
-def load_runner():
+def load_runner() -> Any:
     spec = importlib.util.spec_from_file_location(
         "numinous_understanding_study", RUNNER
     )
@@ -70,7 +71,7 @@ def initialize_repository(root: Path) -> str:
     ).stdout.strip()
 
 
-def binary_build_receipt() -> dict:
+def binary_build_receipt() -> dict[str, Any]:
     return {
         "schemaVersion": study.MCP_BUILD_RECEIPT_SCHEMA,
         "sourceRevision": "1" * 40,
@@ -90,15 +91,17 @@ def binary_build_receipt() -> dict:
     }
 
 
-def wrong_answer(probe: dict) -> int | float | str:
+def wrong_answer(probe: dict[str, Any]) -> int | float | str:
     schema = probe["answerSchema"]
     expected = study.oracle_answer(probe["oracle"])
     if schema["type"] == "number":
         return float(expected) + 1.0
-    return next(choice for choice in schema["enum"] if choice != expected)
+    return str(next(choice for choice in schema["enum"] if choice != expected))
 
 
-def calibration_inputs(bank: dict) -> tuple[list[dict], list[dict]]:
+def calibration_inputs(
+    bank: dict[str, Any],
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     records = []
     ordinal = 0
     for probe in bank["probes"]:
@@ -148,24 +151,27 @@ def calibration_inputs(bank: dict) -> tuple[list[dict], list[dict]]:
     return records, relevance
 
 
-def passing_calibration_audit(bank: dict) -> dict:
+def passing_calibration_audit(bank: dict[str, Any]) -> dict[str, Any]:
     records, relevance = calibration_inputs(bank)
-    return study.calibrate_bank(
-        bank,
-        records,
-        relevance,
-        "5" * 64,
-        RUNNER_REVISION,
-        RUNNER_SOURCE_SHA256,
+    return cast(
+        dict[str, Any],
+        study.calibrate_bank(
+            bank,
+            records,
+            relevance,
+            "5" * 64,
+            RUNNER_REVISION,
+            RUNNER_SOURCE_SHA256,
+        ),
     )
 
 
 def session_records(
-    bank: dict,
-    pair: dict,
-    session: dict,
+    bank: dict[str, Any],
+    pair: dict[str, Any],
+    session: dict[str, Any],
     correct: bool,
-) -> list[dict]:
+) -> list[dict[str, Any]]:
     session_id = session["sessionId"]
     condition = session["condition"]
     records = [
@@ -197,8 +203,9 @@ def session_records(
     ]
     room_specs = study.encounter_rooms()
 
-    def append_tool(room: str, sequence: int, call: dict) -> None:
+    def append_tool(room: str, sequence: int, call: dict[str, Any]) -> None:
         role = call["role"]
+        structured: dict[str, Any]
         if role == "reveal":
             structured = {"reveal": "same public Reveal"}
         elif call["tool"] == "plot_expression":
@@ -346,15 +353,15 @@ def session_records(
 
 
 def cohort_records(
-    bank: dict,
-    manifest: dict,
+    bank: dict[str, Any],
+    manifest: dict[str, Any],
     selected_orders: dict[str, range] | None = None,
-) -> list[dict]:
+) -> list[dict[str, Any]]:
     selected_orders = selected_orders or {
         "gpt-6.2-sol": range(1, 11),
         "gpt-6.1-terra": range(1, 11),
     }
-    records: list[dict] = []
+    records: list[dict[str, Any]] = []
     for pair in manifest["pairs"]:
         if pair["order"] not in selected_orders[pair["modelFamily"]]:
             continue
@@ -507,7 +514,7 @@ class ProbeBankTests(unittest.TestCase):
                     return b""
                 if arguments[:2] == ["ls-files", "-v"]:
                     return b"H Cargo.toml\0"
-                return real_git(root, arguments, environment)
+                return cast(bytes, real_git(root, arguments, environment))
 
             with (
                 mock.patch.object(study, "ROOT", repository),
@@ -772,7 +779,7 @@ class ProbeBankTests(unittest.TestCase):
         commitment = study.calibration_receipt_commitment(
             self.bank, RUNNER_REVISION, RUNNER_SOURCE_SHA256
         )
-        events = []
+        events: list[dict[str, Any]] = []
         for cell, record in zip(commitment["cells"], records, strict=True):
             delivery = {
                 "schemaVersion": study.CALIBRATION_EVENT_SCHEMA,

@@ -18,12 +18,12 @@ from collections import defaultdict
 from datetime import date, datetime
 from fractions import Fraction
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any, Iterable, cast
 
 ROOT = Path(__file__).resolve().parent.parent
 
 
-def load_source_integrity():
+def load_source_integrity() -> Any:
     """Load the shared exact-source verifier without modifying import paths."""
     path = ROOT / "scripts" / "understanding-source.py"
     spec = importlib.util.spec_from_file_location("numinous_understanding_source", path)
@@ -355,7 +355,7 @@ def repository_commit() -> str:
         )
     except source_integrity.SourceIntegrityError as error:
         raise StudyError(f"could not identify the repository revision: {error}") from error
-    return revision
+    return str(revision)
 
 
 def study_source_identity(revision: str) -> str:
@@ -377,7 +377,7 @@ def study_source_identity(revision: str) -> str:
 def current_study_source_identity() -> tuple[str, str]:
     """Return the clean commit and stable runtime-source tree commitment."""
     revision = repository_commit()
-    return revision, study_source_identity(revision)
+    return str(revision), study_source_identity(revision)
 
 
 def receipt_genesis(manifest: dict[str, Any]) -> str:
@@ -409,9 +409,10 @@ def seal_records(
             "eventSha256": content_sha256(event),
             "event": event,
         }
-        receipt = {**envelope, "receiptSha256": content_sha256(envelope)}
+        receipt_sha256 = content_sha256(envelope)
+        receipt = {**envelope, "receiptSha256": receipt_sha256}
         receipts.append(receipt)
-        previous = receipt["receiptSha256"]
+        previous = receipt_sha256
     return receipts
 
 
@@ -1048,7 +1049,11 @@ def validate_bank(bank: Any) -> dict[str, Any]:
         prompt = probe.get("prompt")
         if not isinstance(probe_id, str) or not probe_id or probe_id in probe_ids:
             raise StudyError("probe ids must be unique nonempty strings")
-        if (phase, room) not in expected_counts:
+        if (
+            not isinstance(phase, str)
+            or not isinstance(room, str)
+            or (phase, room) not in expected_counts
+        ):
             raise StudyError(f"probe {probe_id} has an invalid phase or room")
         if not isinstance(prompt, str) or not prompt.strip() or len(prompt) > 1024:
             raise StudyError(f"probe {probe_id} has no prompt")
@@ -1567,19 +1572,19 @@ def redact_value(value: Any, replacements: tuple[str, ...]) -> tuple[Any, int]:
         removed += max(0, len(value) - len(clean_items))
         return clean_items, removed
     if isinstance(value, str):
-        clean, count = ABSOLUTE_PATH.subn("<ABSOLUTE_PATH>", value)
+        clean_text, count = ABSOLUTE_PATH.subn("<ABSOLUTE_PATH>", value)
         for replacement in replacements:
             if replacement and re.search(
-                re.escape(replacement), clean, flags=re.IGNORECASE
+                re.escape(replacement), clean_text, flags=re.IGNORECASE
             ):
-                clean = re.sub(
+                clean_text = re.sub(
                     re.escape(replacement),
                     "<HOST_IDENTIFIER>",
-                    clean,
+                    clean_text,
                     flags=re.IGNORECASE,
                 )
                 count += 1
-        clean, network_count = redact_network_addresses(clean)
+        clean_text, network_count = redact_network_addresses(clean_text)
         count += network_count
         for pattern, marker in (
             (EMAIL_VALUE, "<EMAIL>"),
@@ -1588,13 +1593,13 @@ def redact_value(value: Any, replacements: tuple[str, ...]) -> tuple[Any, int]:
             (PRIVATE_ASSIGNMENT, "<PRIVATE_ASSIGNMENT>"),
             (KNOWN_SECRET_VALUE, "<CREDENTIAL>"),
         ):
-            replaced = pattern.sub(marker, clean)
-            count += int(replaced != clean)
-            clean = replaced
-        if len(clean) > 65_536:
-            clean = clean[:65_536] + "<TRUNCATED>"
+            replaced = pattern.sub(marker, clean_text)
+            count += int(replaced != clean_text)
+            clean_text = replaced
+        if len(clean_text) > 65_536:
+            clean_text = clean_text[:65_536] + "<TRUNCATED>"
             count += 1
-        return clean, count
+        return clean_text, count
     return value, 0
 
 
@@ -1876,7 +1881,9 @@ EVENT_PROCESSING_FIELDS = frozenset({"_sourceIndex", "redactedFieldCount"})
 
 def exact_int(value: Any, field: str, minimum: int, maximum: int) -> int:
     """Return a bounded integer while rejecting booleans."""
-    if isinstance(value, bool) or not isinstance(value, int):
+    if isinstance(value, bool):
+        raise StudyError(f"{field} must be an integer")
+    if not isinstance(value, int):
         raise StudyError(f"{field} must be an integer")
     if not minimum <= value <= maximum:
         raise StudyError(f"{field} must be in {minimum}..{maximum}")
@@ -2269,7 +2276,7 @@ def encounter_rooms(spec: dict[str, Any] | None = None) -> dict[str, dict[str, A
 
 def condition_calls(room: dict[str, Any], condition: str) -> list[dict[str, Any]]:
     """Return exact MCP calls in the delivery order for one arm."""
-    calls = room["calls"]
+    calls = cast(list[dict[str, Any]], room["calls"])
     if room["id"] == "formula-jam":
         if condition == CONDITIONS[0]:
             return calls
@@ -2303,7 +2310,7 @@ def validate_generation_answer(room: dict[str, Any], answer: Any) -> str:
     choices = {choice.casefold(): choice for choice in schema["enum"]}
     if normalized not in choices:
         raise StudyError(f"{room['id']} generation answer is outside the frozen schema")
-    return choices[normalized]
+    return str(choices[normalized])
 
 
 def validate_feedback_evidence(
@@ -2385,8 +2392,8 @@ def validate_tool_events(
         room_events = sorted(grouped[room], key=lambda item: item["_sourceIndex"])
         sequences = [event.get("sequence") for event in room_events]
         roles = [event.get("role") for event in room_events]
-        expected_calls = condition_calls(rooms[room], session["condition"])
-        expected_roles = [call["role"] for call in expected_calls]
+        expected_room_calls = condition_calls(rooms[room], session["condition"])
+        expected_roles = [call["role"] for call in expected_room_calls]
         if sequences != list(range(1, TOOL_CALLS_PER_ROOM + 1)):
             raise StudyError(
                 f"session {session['sessionId']} {room} call sequence is invalid"
@@ -2395,7 +2402,7 @@ def validate_tool_events(
             raise StudyError(
                 f"session {session['sessionId']} {room} role order is invalid"
             )
-        for event, expected_call in zip(room_events, expected_calls, strict=True):
+        for event, expected_call in zip(room_events, expected_room_calls, strict=True):
             if event["tool"] != expected_call["tool"]:
                 raise StudyError(f"session {session['sessionId']} {room} tool differs")
             dynamic_formula = (
@@ -3237,10 +3244,10 @@ def analyze_events(
             )
 
     for model in MODEL_FAMILIES:
-        selected_for_model = [
+        model_pairs = [
             pair for pair in selected_pairs if pair["modelFamily"] == model
         ]
-        last_order = max(pair["order"] for pair in selected_for_model)
+        last_order = max(pair["order"] for pair in model_pairs)
         consumed = sorted(
             (
                 pair
@@ -3348,12 +3355,12 @@ def analyze_events(
     pair_results: list[dict[str, Any]] = []
     differences: dict[str, list[float]] = {model: [] for model in MODEL_FAMILIES}
     room_differences: dict[str, list[float]] = {room: [] for room in ROOMS}
-    room_differences_by_family = {
+    room_differences_by_family: dict[str, dict[str, list[float]]] = {
         room: {model: [] for model in MODEL_FAMILIES} for room in ROOMS
     }
     late_differences: dict[str, list[float]] = {model: [] for model in MODEL_FAMILIES}
     late_room_differences: dict[str, list[float]] = {room: [] for room in ROOMS}
-    late_room_differences_by_family = {
+    late_room_differences_by_family: dict[str, dict[str, list[float]]] = {
         room: {model: [] for model in MODEL_FAMILIES} for room in ROOMS
     }
     complete_case_differences: dict[str, list[float]] = {
@@ -3835,7 +3842,7 @@ def audit_receipts(
             (pair for pair in manifest["pairs"] if pair["modelFamily"] == model),
             key=lambda pair: pair["order"],
         )
-        qualifying = []
+        qualifying: list[dict[str, Any]] = []
         consumed = []
         for pair in ordered:
             pair_id = pair["pairId"]
@@ -3942,16 +3949,23 @@ def calibrate_bank(
             1,
             CALIBRATION_REPLICATES_PER_MODEL,
         )
-        key = (record.get("probeId"), record.get("modelFamily"), replicate)
+        probe_id = record.get("probeId")
+        model_family = record.get("modelFamily")
+        if not isinstance(probe_id, str) or not isinstance(model_family, str):
+            raise StudyError("calibration response identity is invalid or duplicated")
+        key = (probe_id, model_family, replicate)
         if key not in expected_keys or key in observed:
             raise StudyError("calibration response identity is invalid or duplicated")
         expected_ordinal = ordered_keys.index(key) + 1
         context_id = record.get("contextId")
         attempt_start_receipt = record.get("attemptStartReceiptSha256")
         backend_revision = record.get("backendRevision")
+        record_date = record.get("date")
+        if not isinstance(record_date, str):
+            raise StudyError("calibration response date is invalid")
         try:
-            date.fromisoformat(record.get("date"))
-        except (TypeError, ValueError) as error:
+            date.fromisoformat(record_date)
+        except ValueError as error:
             raise StudyError("calibration response date is invalid") from error
         if (
             record.get("modelIdentifier") != key[1]
@@ -4014,12 +4028,15 @@ def calibrate_bank(
             1,
             CALIBRATION_RELEVANCE_REVIEWERS,
         )
-        key = (record.get("probeId"), reviewer)
+        rel_probe_id = record.get("probeId")
         reviewer_id = record.get("reviewerId")
         rationale = record.get("rationale")
+        if not isinstance(rel_probe_id, str):
+            raise StudyError("calibration relevance judgment is invalid")
+        rel_key = (rel_probe_id, reviewer)
         if (
-            key not in expected_relevance
-            or key in relevance
+            rel_key not in expected_relevance
+            or rel_key in relevance
             or not isinstance(reviewer_id, str)
             or not SHA256_HEX.fullmatch(reviewer_id)
             or (
@@ -4033,7 +4050,7 @@ def calibrate_bank(
         ):
             raise StudyError("calibration relevance judgment is invalid")
         reviewer_ids[reviewer] = reviewer_id
-        relevance[key] = record
+        relevance[rel_key] = record
     if set(relevance) != expected_relevance or len(set(reviewer_ids.values())) != len(
         reviewer_ids
     ):

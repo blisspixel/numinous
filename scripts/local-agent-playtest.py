@@ -87,7 +87,15 @@ class ContextOverflow(LocalPlaytestError):
 class RefuseRedirects(urllib.request.HTTPRedirectHandler):
     """Keep requests on the explicitly selected loopback origin."""
 
-    def redirect_request(self, req, fp, code, msg, headers, newurl):
+    def redirect_request(
+        self,
+        req: urllib.request.Request,
+        fp: Any,
+        code: int,
+        msg: str,
+        headers: Any,
+        newurl: str,
+    ) -> urllib.request.Request | None:
         return None
 
 
@@ -133,7 +141,7 @@ def is_redirecting_path(path: Path) -> bool:
     return path.is_symlink() or bool(reparse_flag and attributes & reparse_flag)
 
 
-def load_mcp_driver():
+def load_mcp_driver() -> Any:
     """Load the repository MCP driver without modifying import paths."""
     spec = importlib.util.spec_from_file_location("numinous_local_mcp_play", MCP_DRIVER)
     if spec is None or spec.loader is None:
@@ -429,7 +437,7 @@ def select_tools(
     definitions: list[dict[str, Any]], palette: str
 ) -> list[dict[str, Any]]:
     """Convert selected MCP definitions into Ollama function tools."""
-    selected = []
+    selected: list[dict[str, Any]] = []
     seen: set[str] = set()
     for definition in definitions:
         name = definition.get("name")
@@ -824,7 +832,7 @@ def run_playtest(
     finished = datetime.now(timezone.utc)
     detail = model_details.get("details")
     capabilities = model_details.get("capabilities")
-    report = {
+    report: dict[str, Any] = {
         "schema": "numinous-local-agent-playtest-v1",
         "startedAt": started.isoformat(),
         "finishedAt": finished.isoformat(),

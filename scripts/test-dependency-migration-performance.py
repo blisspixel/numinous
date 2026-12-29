@@ -14,6 +14,7 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from typing import Any
 
 
 SCRIPT = Path(__file__).with_name("dependency-migration-performance.py")
@@ -28,7 +29,7 @@ def measurement(
     before: list[float],
     after: list[float],
     limit: float,
-) -> dict[str, object]:
+) -> dict[str, Any]:
     before_stats = performance.summarize_ms(before)
     after_stats = performance.summarize_ms(after)
     ratio = after_stats["p50Ms"] / before_stats["p50Ms"]
@@ -54,7 +55,7 @@ def measurement(
     }
 
 
-def valid_receipt() -> dict[str, object]:
+def valid_receipt() -> dict[str, Any]:
     measurements = []
     before_samples = [round(10.0 + index / 10.0, 6) for index in range(20)]
     after_samples = [round(10.5 + index / 10.0, 6) for index in range(20)]

@@ -248,7 +248,8 @@ def normalize_license_expression(value: Any, cargo_id: str) -> str:
             take(")")
             return False
         if (
-            token in (None, ")", "AND", "OR", "WITH")
+            token is None
+            or token in (")", "AND", "OR", "WITH")
             or LICENSE_TOKEN.fullmatch(token) is None
             or token not in SUPPORTED_LICENSE_IDS
         ):
@@ -677,8 +678,8 @@ def build_sbom(
             }
         )
         for imported_name in record["imports"]:
-            key = (target, imported_name)
-            package = native_packages.get(key)
+            import_key = (target, imported_name)
+            package = native_packages.get(import_key)
             if package is None:
                 package = {
                     "SPDXID": native_spdx_id("NativeImport", target, imported_name),
@@ -694,7 +695,7 @@ def build_sbom(
                     "name": imported_name,
                     "primaryPackagePurpose": "LIBRARY",
                 }
-                native_packages[key] = package
+                native_packages[import_key] = package
             relationships.append(
                 {
                     "relatedSpdxElement": package["SPDXID"],
