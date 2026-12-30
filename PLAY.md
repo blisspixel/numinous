@@ -94,9 +94,9 @@ Invoke-WebRequest -UseBasicParsing -Uri https://raw.githubusercontent.com/blissp
 ```
 
 Published packages run on Ubuntu 24.04 or newer (glibc 2.39), macOS 15
-Sequoia or newer, and 64-bit Windows. Apple silicon and Intel packages are
-both built and smoked on macOS 26 runners (`macos-26` and `macos-26-intel`)
-targeting macOS 15.0.
+Sequoia or newer, and 64-bit Windows. Apple silicon packages build on
+`macos-26` and Intel packages build on `macos-15-intel`, both targeting
+macOS 15.0.
 
 Open the installed **Numinous** launcher, or run `numinous-app` in a new
 terminal. Run `numinous` for terminal play. From a source checkout:
