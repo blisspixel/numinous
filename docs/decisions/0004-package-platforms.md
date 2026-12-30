@@ -34,3 +34,12 @@ Amendment, 2026-12-07: release packaging moved to the current `macos-26` and
 `macos-26-intel` hosted runners while keeping `MACOSX_DEPLOYMENT_TARGET` at
 15.0 and Linux packaging on `ubuntu-24.04` (glibc 2.39). Raising the macOS or
 glibc runtime floors remains a separate product decision.
+
+Amendment, 2026-12-30: the Intel package returns to `macos-15-intel`. On
+`macos-26-intel`, main CI cancelled `package x86_64-apple-darwin` after the
+30 minute job timeout in 6 of 53 attempt-1 runs from 2026-12-15 through
+2026-12-29. Surviving job metadata placed the stall in `Build release
+binaries` or `actions/checkout`, not in the smoke steps; cancelled job logs
+were missing (`BlobNotFound`), matching the hosted-runner report in
+actions/runner-images#15582. Apple silicon `macos-26` had zero cancellations
+in the same window, so it stays. `MACOSX_DEPLOYMENT_TARGET` remains 15.0.

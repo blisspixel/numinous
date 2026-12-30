@@ -48,9 +48,9 @@ dependency updates, even when their package version stays the same.
   `%USERPROFILE%\.cargo\bin`; if a fresh shell does not see `cargo`, add that
   to `PATH`.
 - **Published packages** run on Ubuntu 24.04 or newer (glibc 2.39), macOS 15
-  Sequoia or newer, and 64-bit Windows. Apple silicon and Intel packages are
-  both built and smoked on macOS 26 runners (`macos-26` and `macos-26-intel`),
-  with `MACOSX_DEPLOYMENT_TARGET` set to 15.0.
+  Sequoia or newer, and 64-bit Windows. Apple silicon packages build on
+  `macos-26` and Intel packages build on `macos-15-intel`, with
+  `MACOSX_DEPLOYMENT_TARGET` set to 15.0.
 - Optional, for the local coverage gate: `cargo install cargo-llvm-cov`.
 - Optional, for the local supply-chain gate: `cargo install cargo-deny`.
 - **Python 3.11 or newer**, for the 0.4 study runner and collector regressions.
