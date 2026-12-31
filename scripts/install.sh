@@ -845,8 +845,8 @@ release_target() {
     machine="$(uname -m)"
     case "$os:$machine" in
         linux:x86_64 | linux:amd64) printf '%s' x86_64-unknown-linux-gnu ;;
-        macos:x86_64) printf '%s' x86_64-apple-darwin ;;
         macos:arm64 | macos:aarch64) printf '%s' aarch64-apple-darwin ;;
+        macos:x86_64) fail "Intel macOS is not a published package; use Apple silicon or build from source" ;;
         *) fail "no published release supports $os $machine; re-run with --source" ;;
     esac
 }

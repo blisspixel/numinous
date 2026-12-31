@@ -93,10 +93,10 @@ Invoke-WebRequest -UseBasicParsing -Uri https://raw.githubusercontent.com/blissp
   -Soundtrack numinous-<tag>-soundtrack.tar.gz -AttestedSoundtrackSha256 <soundtrack-sha256>
 ```
 
-Published packages run on Ubuntu 24.04 or newer (glibc 2.39), macOS 15
-Sequoia or newer, and 64-bit Windows. Apple silicon packages build on
-`macos-26` and Intel packages build on `macos-15-intel`, both targeting
-macOS 15.0.
+Published packages run on Ubuntu 24.04 or newer (glibc 2.39), Apple silicon
+macOS 15 Sequoia or newer, and 64-bit Windows. The macOS package is Apple
+silicon only, built and smoked on `macos-26` targeting macOS 15.0. Intel
+macOS is not a published package.
 
 Open the installed **Numinous** launcher, or run `numinous-app` in a new
 terminal. Run `numinous` for terminal play. From a source checkout:

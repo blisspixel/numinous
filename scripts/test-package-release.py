@@ -171,7 +171,6 @@ class FontArchiveTests(unittest.TestCase):
         native = {
             "x86_64-pc-windows-msvc": pe_fixture(),
             "x86_64-unknown-linux-gnu": elf_fixture(),
-            "x86_64-apple-darwin": mach_fixture(),
             "aarch64-apple-darwin": mach_fixture(0x0100000C),
         }[target]
         suffix = PACKAGE.TARGETS[target][0]
@@ -561,13 +560,6 @@ class ReleasePackageTests(unittest.TestCase):
                 ["libc.so.6", "libm.so.6"],
             ),
             (
-                mach_fixture(),
-                "x86_64-apple-darwin",
-                "Mach-O",
-                "x86_64",
-                ["/usr/lib/libSystem.B.dylib", "@rpath/libexample.dylib"],
-            ),
-            (
                 mach_fixture(0x0100000C),
                 "aarch64-apple-darwin",
                 "Mach-O",
@@ -598,9 +590,7 @@ class ReleasePackageTests(unittest.TestCase):
         self,
     ) -> None:
         with self.assertRaisesRegex(ValueError, "does not match"):
-            PACKAGE.inspect_native_binary(
-                mach_fixture(0x0100000C), "x86_64-apple-darwin"
-            )
+            PACKAGE.inspect_native_binary(mach_fixture(), "aarch64-apple-darwin")
         malformed_elf = bytearray(elf_fixture())
         struct.pack_into("<Q", malformed_elf, 32, len(malformed_elf))
         with self.assertRaisesRegex(ValueError, "program headers"):
@@ -620,10 +610,12 @@ class ReleasePackageTests(unittest.TestCase):
             PACKAGE.inspect_native_binary(
                 bytes(ambiguous_dynamic_elf), "x86_64-unknown-linux-gnu"
             )
-        malformed_mach = bytearray(mach_fixture())
+        malformed_mach = bytearray(mach_fixture(0x0100000C))
         struct.pack_into("<I", malformed_mach, 36, 7)
         with self.assertRaisesRegex(ValueError, "command size"):
-            PACKAGE.inspect_native_binary(bytes(malformed_mach), "x86_64-apple-darwin")
+            PACKAGE.inspect_native_binary(
+                bytes(malformed_mach), "aarch64-apple-darwin"
+            )
         malformed_pe = bytearray(pe_fixture())
         malformed_pe[0x240:0x400] = b"A" * (0x400 - 0x240)
         with self.assertRaisesRegex(ValueError, "terminator"):

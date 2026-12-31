@@ -62,7 +62,6 @@ PROVENANCE_PREDICATE: Final[str] = "https://slsa.dev/provenance/v1"
 TARGETS: Final[dict[tuple[str, str], tuple[str, str]]] = {
     ("Windows", "x86_64"): ("x86_64-pc-windows-msvc", "zip"),
     ("Linux", "x86_64"): ("x86_64-unknown-linux-gnu", "tar.gz"),
-    ("Darwin", "x86_64"): ("x86_64-apple-darwin", "tar.gz"),
     ("Darwin", "arm64"): ("aarch64-apple-darwin", "tar.gz"),
 }
 

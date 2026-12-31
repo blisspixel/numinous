@@ -122,12 +122,11 @@ class ReleaseLookupTests(unittest.TestCase):
 
 class ArtifactNameTests(unittest.TestCase):
     def test_every_published_target_has_an_archive_shape(self) -> None:
-        # The four targets the release workflow publishes must each be
+        # The three targets the release workflow publishes must each be
         # installable by this gate, or a platform silently loses its evidence.
         published = {
             "x86_64-pc-windows-msvc",
             "x86_64-unknown-linux-gnu",
-            "x86_64-apple-darwin",
             "aarch64-apple-darwin",
         }
         self.assertEqual({target for target, _ in MODULE.TARGETS.values()}, published)

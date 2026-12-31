@@ -33,7 +33,6 @@ WINDOWS_RESERVED_SEGMENTS = frozenset(
 TARGETS = {
     "x86_64-pc-windows-msvc": (".exe", "zip"),
     "x86_64-unknown-linux-gnu": ("", "tar.gz"),
-    "x86_64-apple-darwin": ("", "tar.gz"),
     "aarch64-apple-darwin": ("", "tar.gz"),
 }
 BINARIES = ("numinous", "numinous-app", "numinous-mcp")
@@ -80,7 +79,6 @@ TAR_BLOCK_BYTES = 512
 NATIVE_TARGETS = {
     "x86_64-pc-windows-msvc": ("PE", "x86_64"),
     "x86_64-unknown-linux-gnu": ("ELF", "x86_64"),
-    "x86_64-apple-darwin": ("Mach-O", "x86_64"),
     "aarch64-apple-darwin": ("Mach-O", "aarch64"),
 }
 
