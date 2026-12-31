@@ -429,17 +429,17 @@ class ReleaseWorkflowTests(unittest.TestCase):
                 job_block(self.package_workflow, name),
             )
 
-    def test_package_matrix_keeps_intel_off_macos_26_intel(self) -> None:
-        # The Intel macOS 26 hosted image stalled mid-checkout or mid-cargo
-        # build until the package job timeout cancelled main CI. Keep Intel on
-        # macos-15-intel; Apple silicon stays on macos-26. Decision 4 records
-        # the evidence.
+    def test_package_matrix_uses_newest_ga_macos_images(self) -> None:
+        # Package runners stay on the newest GA OS images. Decision 4 records
+        # macos-26-intel as the current Intel x64 label and macos-26 for
+        # Apple silicon.
         package = job_block(self.package_workflow, "package-binaries")
-        self.assertIn("          - os: macos-15-intel\n", package)
+        self.assertIn("          - os: macos-26-intel\n", package)
         self.assertIn("            target: x86_64-apple-darwin\n", package)
         self.assertIn("          - os: macos-26\n", package)
         self.assertIn("            target: aarch64-apple-darwin\n", package)
-        self.assertNotIn("          - os: macos-26-intel\n", package)
+        self.assertNotIn("          - os: macos-15-intel\n", package)
+        self.assertNotIn("          - os: macos-15\n", package)
 
     def test_attestation_is_tag_only_and_follows_the_closed_read_only_audit(
         self,

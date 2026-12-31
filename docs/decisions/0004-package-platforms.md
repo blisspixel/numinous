@@ -43,3 +43,10 @@ binaries` or `actions/checkout`, not in the smoke steps; cancelled job logs
 were missing (`BlobNotFound`), matching the hosted-runner report in
 actions/runner-images#15582. Apple silicon `macos-26` had zero cancellations
 in the same window, so it stays. `MACOSX_DEPLOYMENT_TARGET` remains 15.0.
+
+Amendment, 2026-12-31: package runners stay on the newest GA OS images.
+GitHub's hosted-runner reference lists Intel labels `macos-15-intel` and
+`macos-26-intel`; the actions/runner-images Available Images table names
+`macos-26-intel` for macOS 26 x64. The Intel package returns to
+`macos-26-intel`. Apple silicon stays on `macos-26`. Runtime floor remains
+`MACOSX_DEPLOYMENT_TARGET` 15.0.
