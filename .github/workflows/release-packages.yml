@@ -39,10 +39,6 @@ jobs:
           # Ubuntu 24.04 links glibc 2.39. That is the Linux package floor.
           - os: ubuntu-24.04
             target: x86_64-unknown-linux-gnu
-          # Newest GA Intel x64 image in GitHub's hosted-runner table and the
-          # actions/runner-images Available Images list.
-          - os: macos-26-intel
-            target: x86_64-apple-darwin
           - os: macos-26
             target: aarch64-apple-darwin
           - os: windows-latest
@@ -50,8 +46,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     env:
-      # macOS 26 runners build and smoke both Apple silicon and Intel packages
-      # while targeting macOS 15.0 Sequoia as the runtime floor.
+      # Apple silicon packages build on macos-26 targeting macOS 15.0 Sequoia.
+      # Intel macOS is not a published package.
       MACOSX_DEPLOYMENT_TARGET: "15.0"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -260,7 +256,6 @@ jobs:
           revision="$(git rev-parse "${GITHUB_SHA}^{commit}")"
           archives=(
             "dist/numinous-v${version}-aarch64-apple-darwin.tar.gz"
-            "dist/numinous-v${version}-x86_64-apple-darwin.tar.gz"
             "dist/numinous-v${version}-x86_64-pc-windows-msvc.zip"
             "dist/numinous-v${version}-x86_64-unknown-linux-gnu.tar.gz"
           )

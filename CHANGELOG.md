@@ -5,11 +5,10 @@ project uses evidence-labeled milestones (see [ROADMAP.md](docs/ROADMAP.md)), no
 
 ## [Unreleased]
 
-### Fixed
-- **Intel macOS release package runner (`.github/workflows/release-packages.yml`):** move `package x86_64-apple-darwin` from `macos-26-intel` back to `macos-15-intel`. Hosted `macos-26-intel` jobs were stalling mid-checkout or mid-`cargo build` until the 30 minute job timeout cancelled the package (6 of 53 main CI attempt-1 runs from 2026-12-15 through 2026-12-29); Apple silicon `macos-26` stays. Runtime floor remains `MACOSX_DEPLOYMENT_TARGET=15.0`.
+### Removed
+- **Intel macOS published packages:** drop `x86_64-apple-darwin` from the release matrix, attestation subjects, SBOM native inventory, installer target map, clean-machine gate, and packaged player docs. Keep Apple silicon on `macos-26` with `MACOSX_DEPLOYMENT_TARGET=15.0`. Linux and Windows packages are unchanged.
 
 ### Changed
-- **Newest GA Intel macOS package runner (`.github/workflows/release-packages.yml`):** move `package x86_64-apple-darwin` from `macos-15-intel` to `macos-26-intel`, the newest GA Intel x64 label in GitHub's hosted-runner reference and the actions/runner-images Available Images table. Apple silicon stays on `macos-26`. Runtime floor remains `MACOSX_DEPLOYMENT_TARGET=15.0`.
 - **Rust toolchain 1.101.0 (`rust-toolchain.toml`, `Cargo.toml`, `.github/workflows/*.yml`, `scripts/install.{ps1,sh}`, `VERIFY.md`, `docs/ENGINEERING.md`, `docs/ROADMAP.md`):** bumped the pinned Rust toolchain and compiler floor from `1.100.1` (`1.100`) to `1.101.0` (`1.101`), and simplified `AudioOutput::service` in `crates/audio/src/lib.rs` to use `Result::map_or` for Rust 1.101.0 Clippy.
 - **Python strict-typing ratchet (`scripts/python-quality.py`):** annotated all 21 remaining mutable verification scripts (`input-hardware-session.py`, `local-agent-playtest.py`, `mcp-play.py`, `package-release.py`, `release-sbom.py`, `test-agent-cohort.py`, `test-dependency-migration-performance.py`, `test-input-hardware-session.py`, `test-local-agent-playtest.py`, `test-mcp-play.py`, `test-package-release.py`, `test-release-sbom.py`, `test-release-workflow.py`, `test-sensory-platform-proof.py`, `test-sensory-platform-set.py`, `test-understanding-am.py`, `test-understanding-collect.py`, `test-understanding-study.py`, `understanding-collect.py`, `understanding-study.py`, `uninstall-roundtrip.py`) without `# type: ignore`, raising `STRICT` from 40 to 61 of 62 Python gates (`dependency-migration-performance.py` remains unmodified because `docs/evidence/dependency-migration-2026-08-02.json` binds `runnerSourceSha256` to its exact source bytes).
 

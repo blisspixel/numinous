@@ -166,8 +166,6 @@ def target_for_host(system: str, machine: str) -> str:
         return "x86_64-pc-windows-msvc"
     if system == "linux" and machine in {"amd64", "x86_64"}:
         return "x86_64-unknown-linux-gnu"
-    if system == "darwin" and machine in {"amd64", "x86_64"}:
-        return "x86_64-apple-darwin"
     if system == "darwin" and machine in {"arm64", "aarch64"}:
         return "aarch64-apple-darwin"
     raise SessionError(f"this host is not a supported release target: {system}/{machine}")

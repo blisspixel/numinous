@@ -210,8 +210,8 @@ Designed, and Hypothesis have the meanings defined in [RESEARCH.md](RESEARCH.md)
   the decision behind route capsules, explicit lineage, and project chains
   that keep a question with its network.
 - [Package platforms](decisions/0004-package-platforms.md), the decision behind
-  the Ubuntu 24.04 package floor, the macOS 15 deployment target, and keeping
-  the Intel Mac package through August 2027.
+  the Ubuntu 24.04 package floor, the macOS 15 deployment target, and Apple
+  silicon as the only published macOS package.
 - [No magenta](decisions/0005-no-magenta.md), the decision replacing the
   magenta spectral ink with teal and rejecting new magenta room accents.
 - [No companion](decisions/0006-no-companion.md), the decision keeping the

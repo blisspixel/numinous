@@ -515,7 +515,7 @@ specified and tested.
   `numinous update` stages the matching installer, waits for the running CLI to
   exit, and installs the latest published release. The release SBOM joins the
   exact locked Rust graph with hashes, formats, architectures, and direct
-  header-declared imports from all twelve packaged PE, ELF, and Mach-O
+  header-declared imports from all nine packaged PE, ELF, and Mach-O
   executables. Runtime-resolved native versions and soundtrack contents remain
   outside that inventory. Artifacts are not yet platform-signed.
 - **Current sharing:** PNG postcards, short-loop APNG bundles, `.num` Studio

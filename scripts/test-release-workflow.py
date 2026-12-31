@@ -429,17 +429,15 @@ class ReleaseWorkflowTests(unittest.TestCase):
                 job_block(self.package_workflow, name),
             )
 
-    def test_package_matrix_uses_newest_ga_macos_images(self) -> None:
-        # Package runners stay on the newest GA OS images. Decision 4 records
-        # macos-26-intel as the current Intel x64 label and macos-26 for
-        # Apple silicon.
+    def test_package_matrix_publishes_apple_silicon_only_on_macos(self) -> None:
+        # Published macOS packages are Apple silicon only. Decision 4 records
+        # the drop of Intel macOS.
         package = job_block(self.package_workflow, "package-binaries")
-        self.assertIn("          - os: macos-26-intel\n", package)
-        self.assertIn("            target: x86_64-apple-darwin\n", package)
         self.assertIn("          - os: macos-26\n", package)
         self.assertIn("            target: aarch64-apple-darwin\n", package)
-        self.assertNotIn("          - os: macos-15-intel\n", package)
-        self.assertNotIn("          - os: macos-15\n", package)
+        self.assertNotIn("x86_64-apple-darwin", package)
+        self.assertNotIn("macos-26-intel", package)
+        self.assertNotIn("macos-15-intel", package)
 
     def test_attestation_is_tag_only_and_follows_the_closed_read_only_audit(
         self,
@@ -491,12 +489,12 @@ class ReleaseWorkflowTests(unittest.TestCase):
         )
         for target, extension in (
             ("aarch64-apple-darwin", "tar.gz"),
-            ("x86_64-apple-darwin", "tar.gz"),
             ("x86_64-pc-windows-msvc", "zip"),
             ("x86_64-unknown-linux-gnu", "tar.gz"),
         ):
             archive = f'"dist/numinous-v${{version}}-{target}.{extension}"'
             self.assertEqual(self.audit.count(archive), 1)
+        self.assertNotIn("x86_64-apple-darwin", self.audit)
         self.assertEqual(
             self.audit.count('"dist/numinous-v${version}-soundtrack.tar.gz"'), 1
         )
@@ -533,14 +531,16 @@ class ReleaseWorkflowTests(unittest.TestCase):
         self.assertEqual(len(manifests), 2)
         input_names = re.findall(r'"(numinous-[^\"]+)"', manifests[0])
         final_names = re.findall(r'"(numinous-[^\"]+)"', manifests[1])
-        self.assertEqual(len(input_names), 12)
-        self.assertEqual(len(final_names), 14)
+        self.assertEqual(len(input_names), 10)
+        self.assertEqual(len(final_names), 12)
         self.assertEqual(input_names, sorted(input_names))
         normalized_final_names = [
             name.replace("${GITHUB_REF_NAME}", "v${version}")
             for name in final_names
         ]
         self.assertEqual(normalized_final_names, sorted(normalized_final_names))
+        self.assertTrue(all("x86_64-apple-darwin" not in name for name in input_names))
+        self.assertTrue(all("x86_64-apple-darwin" not in name for name in final_names))
         subjects = re.findall(
             r"(?ms)^          subject-path: \|\n(?P<body>(?:^            [^\n]+\n)+)",
             self.attest,
@@ -554,7 +554,6 @@ class ReleaseWorkflowTests(unittest.TestCase):
             subjects[1].splitlines(),
             [
                 "            dist/numinous-${{ github.ref_name }}-aarch64-apple-darwin.tar.gz",
-                "            dist/numinous-${{ github.ref_name }}-x86_64-apple-darwin.tar.gz",
                 "            dist/numinous-${{ github.ref_name }}-x86_64-pc-windows-msvc.zip",
                 "            dist/numinous-${{ github.ref_name }}-x86_64-unknown-linux-gnu.tar.gz",
             ],

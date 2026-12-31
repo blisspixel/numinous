@@ -292,7 +292,7 @@ def normalize_license_expression(value: Any, cargo_id: str) -> str:
 def load_native_inventory(
     directory: Path, release_version: str
 ) -> list[dict[str, Any]]:
-    """Load all four verified binary archives through the shared package verifier."""
+    """Load every verified binary archive through the shared package verifier."""
     try:
         directory_stat = directory.lstat()
     except OSError as error:

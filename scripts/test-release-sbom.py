@@ -99,7 +99,6 @@ def fixture_native_inventory() -> list[dict[str, Any]]:
         suffix = sbom.PACKAGE.TARGETS[target][0]
         imported = {
             "aarch64-apple-darwin": "/usr/lib/libSystem.B.dylib",
-            "x86_64-apple-darwin": "/usr/lib/libSystem.B.dylib",
             "x86_64-pc-windows-msvc": "kernel32.dll",
             "x86_64-unknown-linux-gnu": "libc.so.6",
         }[target]
@@ -271,8 +270,8 @@ class ReleaseSbomTests(unittest.TestCase):
             list(reversed(inventory)),
         )
         self.assertEqual(sbom.render_sbom(document), sbom.render_sbom(reordered))
-        self.assertEqual(len(document["files"]), 12)
-        self.assertEqual(len(document["packages"]), 20)
+        self.assertEqual(len(document["files"]), 9)
+        self.assertEqual(len(document["packages"]), 16)
         release = next(
             package
             for package in document["packages"]
@@ -290,7 +289,7 @@ class ReleaseSbomTests(unittest.TestCase):
             for package in document["packages"]
             if package.get("primaryPackagePurpose") == "APPLICATION"
         }
-        self.assertEqual(len(artifacts), 12)
+        self.assertEqual(len(artifacts), 9)
         relationships = {
             (
                 item["spdxElementId"],

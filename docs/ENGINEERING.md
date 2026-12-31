@@ -260,12 +260,12 @@ access`, and every room on the flash and color-free lists must appear in
 fans out the quality, house-style, dependency-review, supply-chain,
 RustSec audit, CodeQL, coverage, and three-platform build jobs, probes the
 upcoming Ubuntu 26.04 runner with a locked workspace check, and calls the
-release workflow to build and audit all four native packages. Linux jobs pin
-`ubuntu-24.04`. Published Linux packages link glibc 2.39. macOS packages are
-built and smoked on `macos-26` and `macos-26-intel` with
+release workflow to build and audit all three native packages. Linux jobs pin
+`ubuntu-24.04`. Published Linux packages link glibc 2.39. The macOS package is
+Apple silicon only, built and smoked on `macos-26` with
 `MACOSX_DEPLOYMENT_TARGET` set to 15.0 so macOS 15 Sequoia and newer remain
-supported. [Decision 4](decisions/0004-package-platforms.md) records that
-choice and the newest-GA runner policy.
+supported on that architecture. [Decision 4](decisions/0004-package-platforms.md)
+records that choice and the drop of Intel macOS.
 CodeQL analyzes
 Rust and workflow code with the extended security query suite. Its analysis and
 ordinary-run upload must complete, but the presence of an alert does not itself
@@ -431,7 +431,7 @@ Nothing merges red. On every PR, blocking:
     exclusive evidence creation, exact verification, and a complete
     current-workspace integration. Twenty release-package regressions also
     parse bounded 64-bit PE, ELF, and Mach-O headers, require the exact three
-    binaries on each of four targets, bind executable hashes and architectures,
+    binaries on each of three targets, bind executable hashes and architectures,
     and retain unique direct native imports.
 17. Nineteen workflow contract regressions pin both invocations of the official
     attestation action, keep the reusable package and audit boundary read-only,

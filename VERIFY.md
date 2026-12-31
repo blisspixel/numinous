@@ -47,10 +47,11 @@ dependency updates, even when their package version stays the same.
   from <https://rustup.rs>. On Windows, cargo lands in
   `%USERPROFILE%\.cargo\bin`; if a fresh shell does not see `cargo`, add that
   to `PATH`.
-- **Published packages** run on Ubuntu 24.04 or newer (glibc 2.39), macOS 15
-  Sequoia or newer, and 64-bit Windows. Apple silicon and Intel packages are
-  both built and smoked on macOS 26 runners (`macos-26` and `macos-26-intel`),
-  with `MACOSX_DEPLOYMENT_TARGET` set to 15.0.
+- **Published packages** run on Ubuntu 24.04 or newer (glibc 2.39), Apple
+  silicon macOS 15 Sequoia or newer, and 64-bit Windows. The macOS package is
+  Apple silicon only, built and smoked on `macos-26`, with
+  `MACOSX_DEPLOYMENT_TARGET` set to 15.0. Intel macOS is not a published
+  package.
 - Optional, for the local coverage gate: `cargo install cargo-llvm-cov`.
 - Optional, for the local supply-chain gate: `cargo install cargo-deny`.
 - **Python 3.11 or newer**, for the 0.4 study runner and collector regressions.
@@ -225,11 +226,11 @@ Tagged releases created after this gate was introduced publish one GitHub
 keyless SLSA build-provenance attestation whose subject set contains every
 binary and soundtrack archive. The release audit also creates one deterministic
 SPDX 2.3 document from the complete locked, all-feature Cargo graph and all
-twelve packaged executables. It records workspace and dependency relationships,
+nine packaged executables. It records workspace and dependency relationships,
 declared licenses, package URLs, Cargo registry checksums, exact executable
 hashes, PE, ELF, or Mach-O format, target architecture, and direct
 header-declared native imports. A separate keyless SBOM attestation uses that
-document as its predicate for the four binary archives it describes. The
+document as its predicate for the three binary archives it describes. The
 soundtrack retains build provenance but is deliberately not an SBOM subject.
 Before any platform build starts, the tag gate dereferences annotated tags,
 matches the workspace
@@ -273,7 +274,7 @@ Explicitly supplied internal packaging fixtures remain caller-trusted; see the
 gh attestation verify PATH_TO_ARCHIVE --predicate-type https://slsa.dev/provenance/v1 --repo blisspixel/numinous --source-ref refs/tags/TAG --source-digest TAG_COMMIT_SHA --signer-workflow blisspixel/numinous/.github/workflows/release-attest.yml --signer-digest TAG_COMMIT_SHA --deny-self-hosted-runners
 ```
 
-Verify the SBOM attestation separately for one of the four binary archives:
+Verify the SBOM attestation separately for one of the three binary archives:
 
 ```
 gh attestation verify PATH_TO_ARCHIVE --predicate-type https://spdx.dev/Document/v2.3 --repo blisspixel/numinous --source-ref refs/tags/TAG --source-digest TAG_COMMIT_SHA --signer-workflow blisspixel/numinous/.github/workflows/release-attest.yml --signer-digest TAG_COMMIT_SHA --deny-self-hosted-runners
@@ -361,7 +362,7 @@ failed receipt is retained but the command exits nonzero. Validate one receipt
 with `input-hardware-session.py validate RECEIPT`. After collecting sessions,
 validate the release matrix with `input-hardware-session.py matrix RECEIPT...`.
 The matrix passes only with unique successful receipts for one release version
-and commit across Windows x64, Linux x64, macOS Intel, and macOS Apple silicon.
+and commit across Windows x64, Linux x64, and macOS Apple silicon.
 It also requires all Xbox, PlayStation, and generic legend profiles across at
 least three distinctly named models, with one consistent profile per model.
 

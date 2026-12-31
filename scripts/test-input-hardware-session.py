@@ -26,7 +26,6 @@ SPEC.loader.exec_module(SESSION)
 TARGET_HOSTS = {
     "x86_64-pc-windows-msvc": ("windows", "amd64"),
     "x86_64-unknown-linux-gnu": ("linux", "x86_64"),
-    "x86_64-apple-darwin": ("darwin", "x86_64"),
     "aarch64-apple-darwin": ("darwin", "arm64"),
 }
 
@@ -359,7 +358,7 @@ class InputHardwareSessionTests(unittest.TestCase):
                 SESSION.read_receipt(duplicate)
 
     def test_matrix_requires_all_targets_profiles_and_unique_passes(self) -> None:
-        profiles = ("xbox", "playstation", "generic", "xbox")
+        profiles = ("xbox", "playstation", "generic")
         receipts = [
             sample_receipt(
                 target=target,
@@ -372,7 +371,7 @@ class InputHardwareSessionTests(unittest.TestCase):
         ]
         matrix = SESSION.validate_matrix(receipts)
         self.assertEqual(matrix["result"], "pass")
-        self.assertEqual(matrix["sessionCount"], 4)
+        self.assertEqual(matrix["sessionCount"], 3)
 
         with self.assertRaisesRegex(SESSION.SessionError, "release target"):
             SESSION.validate_matrix(receipts[:-1])
